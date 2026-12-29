@@ -1,0 +1,111 @@
+// ----------------------------------------------------------------------------------
+//  Name:    schema-logic.test.ts
+//  Author:  Mark Casey
+//
+//  Purpose: Tests sample generation, draft migration, design edits, data validation,
+//           schema inference and JSON diffing.
+// ----------------------------------------------------------------------------------
+
+// ── Imports ─────────────────────────────────────────────
+import { describe, expect, it } from 'vitest';
+import { validateAll } from '../validator';
+import { buildTree, indexTree, nodeForPath, type Seg } from '../schema-model';
+import { deleteNode, findRefs, renameKey } from '../schema-edits';
+import { TEMPLATES } from '../templates';
+import { generateSample } from '../sample';
+import { migrate } from '../migrate';
+import { inferSchema } from '../infer';
+import { diffJson } from '../json-diff';
+import { DRAFTS } from '../drafts';
+
+// ── Tests ──────────────────────────────────────────────────
+describe.each(TEMPLATES.map((t) => [t.id, t] as const))('template %s', (_id, t) => {
+
+  it.each(DRAFTS.map((d) => d.id))('generates a valid sample in %s', (d) => {
+
+    const s = t.build(d);
+    expect(validateAll(JSON.stringify(s), JSON.stringify(generateSample(s, s)), d).dataValid).toBe(true);
+
+  });
+
+  it.each(DRAFTS.map((d) => d.id))('survives a migration round trip from %s', (d) => {
+
+    const s = t.build(d);
+    const other = d === '2020-12' ? 'draft-07' : '2020-12';
+    const back = migrate(migrate(s, d, other).schema, other, d).schema;
+    expect(validateAll(JSON.stringify(back), JSON.stringify(generateSample(s, s)), d).dataValid).toBe(true);
+
+  });
+
+});
+
+describe('design edits', () => {
+
+  const start = () => {
+
+    let text = JSON.stringify(TEMPLATES[2].build('2020-12'), null, 2);
+    const value = () => JSON.parse(text);
+    const node = (p: Seg[]) => nodeForPath(indexTree(buildTree(value(), '2020-12')), p)!;
+    return { get text() {
+
+      return text;
+
+    }, set text(t) {
+
+      text = t;
+
+    }, value, node };
+
+  };
+
+  it('renaming a definition updates its $refs', () => {
+
+    const d = start();
+    d.text = (renameKey(d.text, d.value(), d.node(['$defs', 'address']), 'addr') as { text: string }).text;
+    expect(findRefs(d.value()).every((r) => r.ref === '#/$defs/addr')).toBe(true);
+
+  });
+
+  it('deleting a property removes it from required', () => {
+
+    const d = start();
+    d.text = deleteNode(d.text, d.value(), d.node(['properties', 'billing'])).text;
+    expect(d.value().required).not.toContain('billing');
+
+  });
+
+});
+
+describe('validation', () => {
+
+  it('reports each data error', () => {
+
+    const r = validateAll('{"type":"object","properties":{"a":{"type":"string"}},"additionalProperties":false}', '{"a":1,"b":2}', '2020-12');
+    expect(r.dataProblems).toHaveLength(2);
+
+  });
+
+  it('reports JSON syntax errors in the schema', () => {
+
+    expect(validateAll('{"type": ', '', '2020-12').schemaUsable).toBe(false);
+
+  });
+
+});
+
+describe('inference and diff', () => {
+
+  it('infers properties and formats', () => {
+
+    const s = inferSchema([{ a: 'x@y.co' }], '2020-12', { required: 'present', formats: true, closed: false, enums: false }) as { properties: Record<string, { format?: string }> };
+    expect(s.properties.a.format).toBe('email');
+
+  });
+
+  it('lists changes between two documents', () => {
+
+    expect(diffJson({ a: 1 }, { a: 2, b: 1 })).toHaveLength(2);
+
+  });
+
+});
