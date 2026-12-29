@@ -58,6 +58,10 @@ export const ICON: Record<string, string> = {
 export const canHaveProps = (s: unknown) => s === true || (isObj(s) && !s.$ref && (typesOf(s).length === 0 || typesOf(s).includes('object')));
 const canHaveItems = (s: unknown) => isObj(s) && !s.$ref && (typesOf(s).length === 0 || typesOf(s).includes('array'));
 
+// Row windowing: above VIRTUAL_MIN rows only the rows on screen (plus OVERSCAN) are rendered.
+// ROW_H and LIST_PAD must match .row height and .design top padding in styles.css.
+const ROW_H = 28, LIST_PAD = 6, OVERSCAN = 20, VIRTUAL_MIN = 300;
+
 export function DesignView(p: DesignProps) {
 
   const { tree, selectedId, onSelect, apply, draft, renaming, setRenaming, readOnly } = p;
@@ -66,6 +70,7 @@ export function DesignView(p: DesignProps) {
   const [drag, setDrag] = useState<{ node: TreeNode; over?: string } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [find, setFind] = useState('');
+  const [port, setPort] = useState({ top: 0, h: 800 });
   const q = find.trim().toLowerCase();
 
   // While finding: the nodes that match (name, title or $ref) and their ancestors.
@@ -137,11 +142,49 @@ export function DesignView(p: DesignProps) {
 
   }, [tree, open, keep]);
 
+  const virtual = rows.length > VIRTUAL_MIN;
+
+  // Track the list's height so the window covers the screen.
+  useEffect(() => {
+
+    const el = listRef.current!;
+    const ro = new ResizeObserver(() => setPort((v) => ({ ...v, h: el.clientHeight })));
+    ro.observe(el);
+    return () => ro.disconnect();
+
+  }, []);
+
   // Keep the selected row in view and make sure its ancestors are open.
   useEffect(() => {
 
-    const el = listRef.current?.querySelector(`[data-id="${CSS.escape(selectedId)}"]`);
-    el?.scrollIntoView({ block: 'nearest' });
+    const list = listRef.current;
+    const i = rows.findIndex((r) => r.node.id === selectedId);
+
+    if (!list || i < 0) {
+
+      return;
+
+    }
+
+    if (virtual) {
+
+      const y = LIST_PAD + i * ROW_H;
+
+      if (y < list.scrollTop) {
+
+        list.scrollTop = y;
+
+      } else if (y + ROW_H > list.scrollTop + list.clientHeight) {
+
+        list.scrollTop = y + ROW_H - list.clientHeight;
+
+      }
+
+      return;
+
+    }
+
+    list.querySelector(`[data-id="${CSS.escape(selectedId)}"]`)?.scrollIntoView({ block: 'nearest' });
 
   }, [selectedId, rows]);
   useEffect(() => {
@@ -170,6 +213,9 @@ export function DesignView(p: DesignProps) {
   }, [selectedId]);
 
   const selIndex = rows.findIndex((r) => r.node.id === selectedId);
+  const first = virtual ? Math.max(0, Math.floor((port.top - LIST_PAD) / ROW_H) - OVERSCAN) : 0;
+  const last = virtual ? Math.min(rows.length, Math.ceil((port.top + port.h) / ROW_H) + OVERSCAN) : rows.length;
+  const shown = first <= selIndex && selIndex < last;
   const sel = rows[selIndex]?.node;
 
   const onKey = (e: React.KeyboardEvent) => {
@@ -350,9 +396,11 @@ export function DesignView(p: DesignProps) {
         {q && <span className="find-count" aria-live="polite">{keep?.count ?? 0} found</span>}
       </label>
       <div className="design" tabIndex={0} onKeyDown={onKey} ref={listRef}
-        role="tree" aria-label="Schema structure" aria-activedescendant={selIndex >= 0 ? `tn-${selIndex}` : undefined}>
-        {rows.map(({ node, level, guides }, i) => (
-          <Row key={node.id} domId={`tn-${i}`} node={node} level={level} guides={guides} p={p}
+        role="tree" aria-label="Schema structure" aria-activedescendant={selIndex >= 0 && shown ? `tn-${selIndex}` : undefined}
+        onScroll={virtual ? (e) => setPort({ top: e.currentTarget.scrollTop, h: e.currentTarget.clientHeight }) : undefined}>
+        {first > 0 && <div style={{ height: first * ROW_H }} aria-hidden />}
+        {rows.slice(first, last).map(({ node, level, guides }, j) => (
+          <Row key={node.id} domId={`tn-${first + j}`} node={node} level={level} guides={guides} p={p}
             selected={node.id === selectedId}
             open={isOpen(node, level)}
             toggle={() => setOpen({ ...open, [node.id]: !isOpen(node, level) })}
@@ -371,6 +419,7 @@ export function DesignView(p: DesignProps) {
             }}
             renaming={renaming === node.id} />
         ))}
+        {last < rows.length && <div style={{ height: (rows.length - last) * ROW_H }} aria-hidden />}
         {menu && <NodeMenu {...menu} p={p} draft={draft} close={() => {
 
           setMenu(null); listRef.current?.focus();
