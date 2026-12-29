@@ -1135,7 +1135,7 @@ export default function App() {
           }} />
           <div style={{ height: problemsH }} className="problems-wrap">
             <ProblemsPanel result={result} tab={tab} onTab={setTab} hasData={hasData}
-              onSchemaProblem={revealSchema} onDataProblem={revealData} onShowRule={showRule} />
+              onSchemaProblem={revealSchema} onDataProblem={revealData} onShowRule={showRule} onExplain={openHelp} />
           </div>
         </main>
         {sideOpen && (

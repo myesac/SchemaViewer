@@ -9,7 +9,8 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { AlertTriangle, CircleCheck, CircleX, Crosshair } from 'lucide-react';
+import { AlertTriangle, BookOpen, CircleCheck, CircleX, Crosshair } from 'lucide-react';
+import { getKeyword } from '../lib/keywords';
 import type { Problem, ValidationResult } from '../lib/validator';
 
 interface Props {
@@ -19,10 +20,11 @@ interface Props {
   onSchemaProblem(p: Problem): void;
   onDataProblem(p: Problem): void;
   onShowRule(p: Problem): void;
+  onExplain(keyword: string): void;
   hasData: boolean;
 }
 
-export function ProblemsPanel({ result, tab, onTab, onSchemaProblem, onDataProblem, onShowRule, hasData }: Props) {
+export function ProblemsPanel({ result, tab, onTab, onSchemaProblem, onDataProblem, onShowRule, onExplain, hasData }: Props) {
 
   const list = tab === 'schema' ? result.schemaProblems : result.dataProblems;
   const errs = (l: Problem[]) => l.filter((p) => p.severity === 'error').length;
@@ -39,7 +41,17 @@ export function ProblemsPanel({ result, tab, onTab, onSchemaProblem, onDataProbl
       <div className="problems-list">
         {list.length === 0 && <Empty tab={tab} result={result} hasData={hasData} />}
         {list.map((p) => (
-          <div key={p.id} className={`problem ${p.severity}`} onClick={() => (tab === 'schema' ? onSchemaProblem(p) : onDataProblem(p))}>
+          <div key={p.id} className={`problem ${p.severity}`} role="button" tabIndex={0} aria-label={`${p.severity}: ${p.message} at ${p.path || '/'}`}
+            onClick={() => (tab === 'schema' ? onSchemaProblem(p) : onDataProblem(p))}
+            onKeyDown={(e) => {
+
+              if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+
+                e.preventDefault(); (tab === 'schema' ? onSchemaProblem : onDataProblem)(p);
+
+              }
+
+            }}>
             {p.severity === 'error' ? <CircleX size={15} /> : <AlertTriangle size={15} />}
             <span className="msg">{p.message}</span>
             <code className="path">{p.path || '/'}</code>
@@ -50,6 +62,15 @@ export function ProblemsPanel({ result, tab, onTab, onSchemaProblem, onDataProbl
 
               }}>
                 <Crosshair size={13} /> rule
+              </button>
+            )}
+            {p.keyword && getKeyword(p.keyword) && (
+              <button className="rule" title={`What "${p.keyword}" means`} onClick={(e) => {
+
+                e.stopPropagation(); onExplain(p.keyword!);
+
+              }}>
+                <BookOpen size={13} /> explain
               </button>
             )}
           </div>
