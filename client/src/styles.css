@@ -1180,7 +1180,10 @@ input {
 }
 
 .row-actions button {
+    min-width: 24px;
+    min-height: 24px;
     padding: 2px 4px;
+    justify-content: center;
     background: transparent;
     border-color: transparent;
     color: var(--muted);
@@ -1189,6 +1192,13 @@ input {
 .row-actions button:hover {
     color: var(--text);
     background: var(--raised);
+}
+
+/* Touch screens have no hover, so keep row actions visible */
+@media (pointer: coarse) {
+    .row .row-actions {
+        display: flex;
+    }
 }
 
 .reflink {
