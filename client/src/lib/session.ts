@@ -20,7 +20,7 @@ import type { Draft } from './drafts';
 const SESSION_KEY = 'schema-explorer.session.v1';
 // path: the file in the open folder (relative), when the document has been saved there.
 export interface Doc { path?: string; name: string }
-export type SideTab = 'inspector' | 'help' | 'files';
+export type SideTab = 'inspector' | 'help' | 'files' | 'git';
 export interface Session {
   schemaText: string; dataText: string; draft: Draft; doc: Doc; savedText: string; theme: 'dark' | 'light'; helpOpen: boolean;
   sideTab?: SideTab; dataPath?: string; dataSaved?: string; mode?: 'design' | 'split' | 'code'; dataOpen?: boolean; designView?: 'tree' | 'diagram';

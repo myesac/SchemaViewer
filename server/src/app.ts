@@ -4,7 +4,7 @@
 //
 //  Purpose: Builds the Schema Explorer Express app. Schemas and data live in the user's
 //           own folder (opened in the browser), so the server only serves the built
-//           client. Kept free of process start-up so it can be tested.
+//           client and relays git requests to GitHub. Kept free of process start-up so it can be tested.
 //
 //  Exported API:
 //   • AppOptions                   → interface
@@ -12,12 +12,14 @@
 //
 //  HTTP routes:
 //   • GET    /api/health            → { ok: true }
+//   • *      /git-proxy/github.com/… → relays git requests to GitHub (see git-proxy.ts)
 //   • GET    /*                     → the built client (when clientDist exists), gzipped
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
 import express from 'express';
 import compression from 'compression';
+import { gitProxy } from './git-proxy.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -35,6 +37,8 @@ export interface AppOptions {
 export function createApp(options: AppOptions = {}): express.Express {
 
   const app = express();
+  // Git traffic is already compressed and must stream untouched.
+  app.use('/git-proxy', gitProxy());
   app.use(compression());
 
   app.get('/api/health', (_req, res) => {

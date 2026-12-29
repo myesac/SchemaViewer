@@ -12,7 +12,7 @@
 // ── Imports ─────────────────────────────────────────────
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BookOpen, FilePlus2, FolderOpen, Download, Files, Moon, Save, Sun, Upload, WandSparkles, AlertTriangle,
+  BookOpen, GitBranch, FilePlus2, FolderOpen, Download, Files, Moon, Save, Sun, Upload, WandSparkles, AlertTriangle,
   GitCompare, ListTree, Workflow,
   Network, Columns2, Code2, FlaskConical, PanelRight, SlidersHorizontal, X, Plus, PackagePlus, Wrench,
 } from 'lucide-react';
@@ -38,6 +38,7 @@ import { ProblemsPanel } from './components/ProblemsPanel';
 import { HelpPanel } from './components/HelpPanel';
 import { ConfirmDialog, NewDialog, SaveDialog, type Ask } from './components/Dialogs';
 import { FilesPanel } from './components/FilesPanel';
+import { GitPanel } from './components/GitPanel';
 import { Splitter } from './components/Splitter';
 import { DesignView, type Op } from './components/DesignView';
 import { Inspector } from './components/Inspector';
@@ -364,6 +365,56 @@ export default function App() {
     } catch (e) {
 
       notify(`${file.path}: ${(e as Error).message}`, 'err');
+
+    }
+
+  };
+
+  // After a clone or pull: re-read the file list and the open files. Unsaved edits are kept.
+  const reloadFromDisk = async () => {
+
+    if (!workspace) {
+
+      return;
+
+    }
+
+    const files = await workspace.scan();
+    setWsFiles([...files]);
+    const present = new Set(files.map((f) => f.path));
+
+    if (doc.path) {
+
+      if (present.has(doc.path)) {
+
+        const t = await workspace.read(doc.path);
+        setSavedText(t);
+
+        if (!dirty) {
+
+          setSchemaText(t);
+
+        }
+
+      } else {
+
+        setDoc({ name: doc.name }); setSavedText('');
+        notify(`${doc.path} is no longer in the folder; the editor keeps its text unsaved.`, 'err');
+
+      }
+
+    }
+
+    if (dataPath && present.has(dataPath)) {
+
+      const t = await workspace.read(dataPath);
+      setDataSaved(t);
+
+      if (!dataDirty) {
+
+        setDataText(t);
+
+      }
 
     }
 
@@ -1144,16 +1195,25 @@ export default function App() {
               <button role="tab" aria-selected={sideTab === 'inspector'} className={sideTab === 'inspector' ? 'active' : ''} onClick={() => setSideTab('inspector')}><SlidersHorizontal size={14} /> Inspector</button>
               <button role="tab" aria-selected={sideTab === 'help'} className={sideTab === 'help' ? 'active' : ''} onClick={() => setSideTab('help')}><BookOpen size={14} /> Help</button>
               <button role="tab" aria-selected={sideTab === 'files'} className={sideTab === 'files' ? 'active' : ''} onClick={() => setSideTab('files')}><Files size={14} /> Files</button>
+              <button role="tab" aria-selected={sideTab === 'git'} className={sideTab === 'git' ? 'active' : ''} onClick={() => setSideTab('git')}><GitBranch size={14} /> Git</button>
               <div className="spacer" />
               <button className="icon" onClick={() => setSideOpen(false)} title="Close sidebar"><X size={15} /></button>
             </div>
             {sideTab === 'inspector'
               ? <Inspector usages={usagesOf(schemaValue, selected.path)} onSelectPath={(p) => selectPath(p)} key={selected.id} node={selected} value={schemaValue} draft={draft} apply={apply} readOnly={!syntaxOk}
                 onHelp={openHelp} onGoToRef={goToRef} onShowInCode={(p) => selectPath(p, true)} />
-              : sideTab === 'files'
-                ? <FilesPanel workspace={workspace} needsAccess={wsNeedsAccess} supported={isFolderAccessSupported()} files={wsFiles}
-                  schemaPath={doc.path} dataPath={dataPath} onOpenFolder={openFolder} onReconnect={reconnectFolder} onRefresh={refreshFiles} onOpenFile={openWsFile} />
-                : <HelpPanel draft={draft} focus={focusKw} onClose={() => setSideOpen(false)} />}
+              : sideTab === 'git'
+                ? <GitPanel workspace={workspace} ready={wsReady} docPath={doc.path} unsaved={dirty || dataDirty} onSave={save} onFolderChanged={reloadFromDisk} notify={notify}
+                  onCompare={(c, text) => setDiff({ title: `Compare · ${doc.path}`, left: { label: `${c.oid.slice(0, 7)} · ${c.message.split('\n')[0]}`, text }, right: { label: 'Editor', text: schemaText } })}
+                  onRestore={(c, text) => {
+
+                    setSchemaText(text); notify(`Loaded ${c.oid.slice(0, 7)} into the editor. Save to keep it.`);
+
+                  }} />
+                : sideTab === 'files'
+                  ? <FilesPanel workspace={workspace} needsAccess={wsNeedsAccess} supported={isFolderAccessSupported()} files={wsFiles}
+                    schemaPath={doc.path} dataPath={dataPath} onOpenFolder={openFolder} onReconnect={reconnectFolder} onRefresh={refreshFiles} onOpenFile={openWsFile} />
+                  : <HelpPanel draft={draft} focus={focusKw} onClose={() => setSideOpen(false)} />}
           </aside>
         )}
       </div>

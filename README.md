@@ -16,7 +16,15 @@ Schemas and data are files in a folder on your own computer. Click **Folder** (o
 - The **Files** tab in the sidebar lists the folder's schemas (`*.schema.json`, or any file with a json-schema.org `$schema`) and data files. Click one to open it; "as data" / "as schema" opens it in the other pane.
 - **Save** (Ctrl+S) writes the schema, and the data file if it has changes. The first save asks for a file name; sub-folders are allowed (`common/address.schema.json`).
 - Opening local folders needs Chrome or Edge. In other browsers, Open and Download work with single files.
-- Git pull/push is planned; until then, use git on the folder yourself.
+
+## Git
+The **Git** tab in the sidebar works with GitHub from the browser:
+- **Clone**: open an empty folder, paste an `https://github.com/owner/repo` URL.
+- **Pull** fast-forwards the folder from GitHub. If both sides have new commits, resolve it with git on your computer.
+- **Commit & push**: tick the changed files, write a message. Unsaved editor changes are not included until you save.
+- **History**: commits that changed the open schema; compare any of them with the editor, or load one back.
+- **Git settings** holds a GitHub fine-grained personal access token (Contents: read and write) and your commit name and email. They are remembered in this browser on this computer; use *Forget token* to remove it.
+- GitHub does not accept git requests from web pages directly, so they go through this app's server (`/git-proxy`), which only forwards to github.com and stores nothing. Without HTTPS to the server, the token crosses the network in plain text.
 
 ## Shortcuts
 | Keys | Action |

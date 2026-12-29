@@ -32,7 +32,7 @@ async function folder() {
   });
   const ws = new Workspace(f.root);
   await ws.scan();
-  return { ws, files: f.files };
+  return { ws, text: f.text };
 
 }
 
@@ -89,9 +89,9 @@ describe('Workspace', () => {
 
   it('writes new files into sub-folders and reads them back', async () => {
 
-    const { ws, files } = await folder();
+    const { ws, text } = await folder();
     await ws.write('people/bob.json', '{"home":{}}');
-    expect(files.get('people/bob.json')).toBe('{"home":{}}');
+    expect(text('people/bob.json')).toBe('{"home":{}}');
     expect(await ws.read('people/bob.json')).toBe('{"home":{}}');
 
   });
