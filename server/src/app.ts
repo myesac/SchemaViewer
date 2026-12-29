@@ -12,11 +12,12 @@
 //
 //  HTTP routes:
 //   • GET    /api/health            → { ok: true }
-//   • GET    /*                     → the built client (when clientDist exists)
+//   • GET    /*                     → the built client (when clientDist exists), gzipped
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
 import express from 'express';
+import compression from 'compression';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -34,6 +35,7 @@ export interface AppOptions {
 export function createApp(options: AppOptions = {}): express.Express {
 
   const app = express();
+  app.use(compression());
 
   app.get('/api/health', (_req, res) => {
 
@@ -45,7 +47,9 @@ export function createApp(options: AppOptions = {}): express.Express {
   if (options.clientDist && fs.existsSync(options.clientDist)) {
 
     const dist = options.clientDist;
-    app.use(express.static(dist));
+    // Hashed build files never change, so browsers may keep them for a year; index.html is always revalidated.
+    app.use('/assets', express.static(path.join(dist, 'assets'), { immutable: true, maxAge: '1y' }));
+    app.use(express.static(dist, { maxAge: 0 }));
     app.get(/^\/(?!api).*/, (_req, res) => res.sendFile(path.join(dist, 'index.html')));
 
   }
