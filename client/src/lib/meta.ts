@@ -1,11 +1,21 @@
-// Builds a lightweight "editing" meta-schema for the selected draft. Monaco's JSON language
-// service uses it for keyword autocomplete and hover docs in the schema editor.
+// ----------------------------------------------------------------------------------
+//  Name:    meta.ts
+//  Author:  Mark Casey
+//
+//  Purpose: Builds the editing meta-schema Monaco uses for completion and hovers.
+//
+//  Exported API:
+//   • editingMetaSchema()          → function
+// ----------------------------------------------------------------------------------
+
+// ── Imports ─────────────────────────────────────────────
 import { KEYWORDS, FORMATS, TYPES, kindFor, exampleFor, type Kind } from './keywords';
 import { draftLabel, type Draft } from './drafts';
 
 const REF = { $ref: '#/definitions/schema' };
 
 function valueSchema(kind: Kind): Record<string, unknown> {
+
   switch (kind) {
     case 'schema': return REF;
     case 'schemaMap': return { type: 'object', additionalProperties: REF, defaultSnippets: [{ label: '{ }', body: { '$1': {} } }] };
@@ -24,17 +34,29 @@ function valueSchema(kind: Kind): Record<string, unknown> {
     case 'format': return { anyOf: [{ enum: FORMATS }, { type: 'string' }] };
     default: return {};
   }
+
 }
 
 export function editingMetaSchema(draft: Draft) {
+
   const properties: Record<string, unknown> = {};
+
   for (const k of KEYWORDS) {
-    if (!k.drafts.includes(draft)) continue;
+
+    if (!k.drafts.includes(draft)) {
+
+      continue;
+
+    }
+
     const note = k.notes?.[draft] ? `\n\n**${draftLabel(draft)}:** ${k.notes[draft]}` : '';
     properties[k.name] = {
       ...valueSchema(kindFor(k, draft)),
       markdownDescription: `**${k.name}**: ${k.summary}${note}\n\n\`\`\`json\n${exampleFor(k, draft)}\n\`\`\``,
     };
+
   }
+
   return { definitions: { schema: { type: ['object', 'boolean'], properties } }, ...REF };
+
 }

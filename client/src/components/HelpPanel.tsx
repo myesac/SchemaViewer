@@ -1,3 +1,14 @@
+// ----------------------------------------------------------------------------------
+//  Name:    HelpPanel.tsx
+//  Author:  Mark Casey
+//
+//  Purpose: Searchable keyword reference for the selected draft.
+//
+//  Exported API:
+//   • HelpPanel()                  → function
+// ----------------------------------------------------------------------------------
+
+// ── Imports ─────────────────────────────────────────────
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, Search, X } from 'lucide-react';
 import { CATEGORIES, KEYWORDS, exampleFor, type Keyword } from '../lib/keywords';
@@ -6,20 +17,37 @@ import { DRAFTS, draftLabel, type Draft } from '../lib/drafts';
 interface Props { draft: Draft; focus?: string; onClose(): void }
 
 export function HelpPanel({ draft, focus, onClose }: Props) {
+
   const [q, setQ] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [open, setOpen] = useState<string | undefined>(focus);
   const listRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { if (focus) setOpen(focus); }, [focus]);
   useEffect(() => {
-    if (open) listRef.current?.querySelector(`[data-kw="${CSS.escape(open)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+
+    if (focus) {
+
+      setOpen(focus);
+
+    }
+
+  }, [focus]);
+  useEffect(() => {
+
+    if (open) {
+
+      listRef.current?.querySelector(`[data-kw="${CSS.escape(open)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+
+    }
+
   }, [open]);
 
   const filtered = useMemo(() => {
+
     const needle = q.trim().toLowerCase();
     return KEYWORDS.filter((k) => (showAll || k.drafts.includes(draft) || k.name === open) &&
       (!needle || k.name.toLowerCase().includes(needle) || k.summary.toLowerCase().includes(needle)));
+
   }, [q, showAll, draft, open]);
 
   return (
@@ -41,22 +69,32 @@ export function HelpPanel({ draft, focus, onClose }: Props) {
       <div className="help-hint">Tip: put the cursor on a keyword in the schema to look it up here.</div>
       <div className="help-list" ref={listRef}>
         {CATEGORIES.map((cat) => {
+
           const items = filtered.filter((k) => k.category === cat);
-          if (!items.length) return null;
+
+          if (!items.length) {
+
+            return null;
+
+          }
+
           return (
             <section key={cat}>
               <h3>{cat}</h3>
               {items.map((k) => <KeywordCard key={k.name} k={k} draft={draft} open={open === k.name} onToggle={() => setOpen(open === k.name ? undefined : k.name)} />)}
             </section>
           );
+
         })}
         {!filtered.length && <div className="empty">No keywords match “{q}”.</div>}
       </div>
     </aside>
   );
+
 }
 
 function KeywordCard({ k, draft, open, onToggle }: { k: Keyword; draft: Draft; open: boolean; onToggle(): void }) {
+
   const available = k.drafts.includes(draft);
   const [copied, setCopied] = useState(false);
   const ex = exampleFor(k, draft);
@@ -73,7 +111,11 @@ function KeywordCard({ k, draft, open, onToggle }: { k: Keyword; draft: Draft; o
           {k.notes?.[draft] && <p className="note"><strong>{draftLabel(draft)}:</strong> {k.notes[draft]}</p>}
           <div className="example">
             <pre>{ex}</pre>
-            <button className="icon" title="Copy example" onClick={() => { navigator.clipboard.writeText(ex); setCopied(true); setTimeout(() => setCopied(false), 1200); }}>
+            <button className="icon" title="Copy example" onClick={() => {
+
+              navigator.clipboard.writeText(ex); setCopied(true); setTimeout(() => setCopied(false), 1200);
+
+            }}>
               {copied ? <Check size={13} /> : <Copy size={13} />}
             </button>
           </div>
@@ -84,4 +126,5 @@ function KeywordCard({ k, draft, open, onToggle }: { k: Keyword; draft: Draft; o
       )}
     </div>
   );
+
 }

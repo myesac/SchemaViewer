@@ -1,3 +1,18 @@
+// ----------------------------------------------------------------------------------
+//  Name:    Dialogs.tsx
+//  Author:  Mark Casey
+//
+//  Purpose: Modal dialogs: new from template, save to library, and the schema library
+//           with version history.
+//
+//  Exported API:
+//   • Modal()                      → function
+//   • NewDialog()                  → function
+//   • SaveDialog()                 → function
+//   • LibraryDialog()              → function
+// ----------------------------------------------------------------------------------
+
+// ── Imports ─────────────────────────────────────────────
 import { useEffect, useState, type ReactNode } from 'react';
 import { FileJson, History, Trash2, X } from 'lucide-react';
 import { api, type SchemaSummary, type VersionSummary } from '../lib/api';
@@ -5,10 +20,13 @@ import { TEMPLATES } from '../lib/templates';
 import { draftLabel, type Draft } from '../lib/drafts';
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose(): void; children: ReactNode; wide?: boolean }) {
+
   useEffect(() => {
+
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
+
   }, [onClose]);
   return (
     <div className="backdrop" onMouseDown={onClose}>
@@ -18,9 +36,11 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
       </div>
     </div>
   );
+
 }
 
 export function NewDialog({ draft, onPick, onClose }: { draft: Draft; onPick(id: string): void; onClose(): void }) {
+
   return (
     <Modal title={`New ${draftLabel(draft)} schema`} onClose={onClose}>
       <div className="templates">
@@ -33,18 +53,31 @@ export function NewDialog({ draft, onPick, onClose }: { draft: Draft; onPick(id:
       </div>
     </Modal>
   );
+
 }
 
 export function SaveDialog({ initial, onSave, onClose }: { initial: string; onSave(name: string): void; onClose(): void }) {
+
   const [name, setName] = useState(initial);
   return (
     <Modal title="Save to library" onClose={onClose}>
-      <form className="form" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave(name.trim()); }}>
+      <form className="form" onSubmit={(e) => {
+
+        e.preventDefault();
+
+        if (name.trim()) {
+
+          onSave(name.trim());
+
+        }
+
+      }}>
         <label>Name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Customer" /></label>
         <div className="actions"><button type="button" onClick={onClose}>Cancel</button><button className="primary" disabled={!name.trim()}>Save</button></div>
       </form>
     </Modal>
   );
+
 }
 
 const when = (s: string) => new Date(s.replace(' ', 'T') + 'Z').toLocaleString();
@@ -52,22 +85,43 @@ const when = (s: string) => new Date(s.replace(' ', 'T') + 'Z').toLocaleString()
 export function LibraryDialog({ currentId, onOpen, onRestore, onCompare, onClose, onDeleted }: {
   currentId?: number; onOpen(id: number): void; onRestore(schemaId: number, versionId: number): void; onCompare(schemaId: number, versionId: number, name: string): void; onClose(): void; onDeleted(id: number): void;
 }) {
+
   const [items, setItems] = useState<SchemaSummary[] | null>(null);
   const [error, setError] = useState<string>();
   const [filter, setFilter] = useState('');
   const [history, setHistory] = useState<{ id: number; versions: VersionSummary[] } | null>(null);
   const load = () => api.list().then(setItems, (e) => setError(e.message));
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+
+    load();
+
+  }, []);
 
   const del = async (s: SchemaSummary) => {
-    if (!confirm(`Delete "${s.name}" and its history? This cannot be undone.`)) return;
+
+    if (!confirm(`Delete "${s.name}" and its history? This cannot be undone.`)) {
+
+      return;
+
+    }
+
     await api.remove(s.id).catch((e) => setError(e.message));
     onDeleted(s.id); load();
+
   };
+
   const showHistory = async (id: number) => {
-    if (history?.id === id) return setHistory(null);
+
+    if (history?.id === id) {
+
+      return setHistory(null);
+
+    }
+
     setHistory({ id, versions: await api.versions(id) });
+
   };
+
   const shown = items?.filter((s) => s.name.toLowerCase().includes(filter.toLowerCase()));
 
   return (
@@ -104,4 +158,5 @@ export function LibraryDialog({ currentId, onOpen, onRestore, onCompare, onClose
       </div>
     </Modal>
   );
+
 }

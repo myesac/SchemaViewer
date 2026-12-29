@@ -1,3 +1,18 @@
+// ----------------------------------------------------------------------------------
+//  Name:    api.ts
+//  Author:  Mark Casey
+//
+//  Purpose: Typed client for the schema library REST API.
+//
+//  Exported API:
+//   • SchemaSummary                → interface
+//   • SchemaRecord                 → interface
+//   • VersionSummary               → interface
+//   • VersionRecord                → interface
+//   • api                          → constant
+// ----------------------------------------------------------------------------------
+
+// ── Imports ─────────────────────────────────────────────
 import type { Draft } from './drafts';
 
 export interface SchemaSummary { id: number; name: string; draft: Draft; updated_at: string; size: number; versions: number }
@@ -6,17 +21,28 @@ export interface VersionSummary { id: number; draft: Draft; created_at: string; 
 export interface VersionRecord extends VersionSummary { content: string; schema_id: number }
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
+
   let res: Response;
+
   try {
+
     res = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } });
+
   } catch {
+
     throw new Error('Cannot reach the server. Is it running? (npm run dev)');
+
   }
+
   if (!res.ok) {
+
     const body = await res.json().catch(() => ({}));
     throw new Error(body.error ?? `Request failed (${res.status})`);
+
   }
+
   return res.status === 204 ? (undefined as T) : res.json();
+
 }
 
 export const api = {

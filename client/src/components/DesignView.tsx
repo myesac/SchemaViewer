@@ -1,13 +1,31 @@
+// ----------------------------------------------------------------------------------
+//  Name:    DesignView.tsx
+//  Author:  Mark Casey
+//
+//  Purpose: Indented tree view of the schema with inline rename, drag-and-drop reordering,
+//           keyboard navigation and the shared node context menu.
+//
+//  Exported API:
+//   • Op                           → type
+//   • DesignProps                  → interface
+//   • ICON                         → constant
+//   • canHaveProps                 → constant
+//   • DesignView()                 → function
+//   • RenameInput()                → function
+//   • NodeMenu()                   → function
+// ----------------------------------------------------------------------------------
+
+// ── Imports ─────────────────────────────────────────────
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ChevronRight, Plus, MoreHorizontal, ArrowUp, ArrowDown, Copy, Trash2, Pencil, Asterisk, Link2, Layers, Braces, Brackets, PackagePlus, ListTree, CornerDownRight,
 } from 'lucide-react';
-import { encodePointer } from '../lib/jsonPaths';
-import { COMBINATORS, facets, idOf, typeInfo, typesOf, isObj, type Seg, type TreeNode } from '../lib/schemaModel';
+import { encodePointer } from '../lib/json-paths';
+import { COMBINATORS, facets, idOf, typeInfo, typesOf, isObj, type Seg, type TreeNode } from '../lib/schema-model';
 import {
   addBranch, addDefinition, addPatternProperty, addProperty, addTupleItem, deleteNode, duplicateNode, extractToDefs, moveBefore, moveNode, renameKey,
   setItems, setRequired, wrapIn, type EditResult,
-} from '../lib/schemaEdits';
+} from '../lib/schema-edits';
 import type { Draft } from '../lib/drafts';
 
 export type Op = (text: string, value: unknown) => string | EditResult | { error: string } | null;
@@ -32,11 +50,14 @@ export const ICON: Record<string, string> = {
   object: '{ }', array: '[ ]', string: 'Aa', number: '#', integer: '1', boolean: '✓', null: '∅', ref: '↗', combo: '⋔', any: '*', never: '⊘', multi: '|', const: '=',
 };
 
-/** Whether a schema accepts properties (object type or untyped). */
+//
+// Whether a schema accepts properties (object type or untyped).
+//
 export const canHaveProps = (s: unknown) => s === true || (isObj(s) && !s.$ref && (typesOf(s).length === 0 || typesOf(s).includes('object')));
 const canHaveItems = (s: unknown) => isObj(s) && !s.$ref && (typesOf(s).length === 0 || typesOf(s).includes('array'));
 
 export function DesignView(p: DesignProps) {
+
   const { tree, selectedId, onSelect, apply, draft, renaming, setRenaming, readOnly } = p;
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [menu, setMenu] = useState<{ x: number; y: number; node: TreeNode } | null>(null);
@@ -45,40 +66,109 @@ export function DesignView(p: DesignProps) {
 
   const isOpen = (n: TreeNode, level: number) => open[n.id] ?? level < 4;
   const rows = useMemo(() => {
+
     const out: { node: TreeNode; level: number; guides: boolean[] }[] = [];
+
     const visit = (n: TreeNode, level: number, guides: boolean[]) => {
+
       out.push({ node: n, level, guides });
-      if (n.children.length && isOpen(n, level))
+
+      if (n.children.length && isOpen(n, level)) {
+
         n.children.forEach((c, i) => visit(c, level + 1, [...guides, i < n.children.length - 1]));
+
+      }
+
     };
+
     visit(tree, 0, []);
     return out;
+
   }, [tree, open]);
 
   // Keep the selected row in view and make sure its ancestors are open.
   useEffect(() => {
+
     const el = listRef.current?.querySelector(`[data-id="${CSS.escape(selectedId)}"]`);
     el?.scrollIntoView({ block: 'nearest' });
+
   }, [selectedId, rows]);
   useEffect(() => {
+
     const path = JSON.parse(selectedId) as Seg[];
     setOpen((o) => {
+
       let changed = false; const next = { ...o };
-      for (let i = 0; i < path.length; i++) { const id = idOf(path.slice(0, i)); if (next[id] === false) { next[id] = true; changed = true; } }
+
+      for (let i = 0; i < path.length; i++) {
+
+        const id = idOf(path.slice(0, i));
+
+        if (next[id] === false) {
+
+          next[id] = true; changed = true;
+
+        }
+
+      }
+
       return changed ? next : o;
+
     });
+
   }, [selectedId]);
 
   const selIndex = rows.findIndex((r) => r.node.id === selectedId);
   const sel = rows[selIndex]?.node;
 
   const onKey = (e: React.KeyboardEvent) => {
-    if (renaming || !sel) return;
+
+    if (renaming || !sel) {
+
+      return;
+
+    }
+
     const mod = e.ctrlKey || e.metaKey;
-    const go = (i: number) => { const r = rows[Math.max(0, Math.min(rows.length - 1, i))]; if (r) onSelect(r.node.path); };
-    if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? p.onRedo() : p.onUndo(); return; }
-    if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); p.onRedo(); return; }
-    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); if (!readOnly) apply((t, v) => moveNode(t, v, sel, e.key === 'ArrowUp' ? -1 : 1)); return; }
+
+    const go = (i: number) => {
+
+      const r = rows[Math.max(0, Math.min(rows.length - 1, i))];
+
+      if (r) {
+
+        onSelect(r.node.path);
+
+      }
+
+    };
+
+    if (mod && e.key.toLowerCase() === 'z') {
+
+      e.preventDefault(); e.shiftKey ? p.onRedo() : p.onUndo(); return;
+
+    }
+
+    if (mod && e.key.toLowerCase() === 'y') {
+
+      e.preventDefault(); p.onRedo(); return;
+
+    }
+
+    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+
+      e.preventDefault();
+
+      if (!readOnly) {
+
+        apply((t, v) => moveNode(t, v, sel, e.key === 'ArrowUp' ? -1 : 1));
+
+      }
+
+      return;
+
+    }
+
     switch (e.key) {
       case 'ArrowDown': e.preventDefault(); go(selIndex + 1); break;
       case 'ArrowUp': e.preventDefault(); go(selIndex - 1); break;
@@ -86,21 +176,96 @@ export function DesignView(p: DesignProps) {
       case 'End': e.preventDefault(); go(rows.length - 1); break;
       case 'ArrowRight':
         e.preventDefault();
-        if (sel.children.length && !isOpen(sel, rows[selIndex].level)) setOpen({ ...open, [sel.id]: true });
-        else if (sel.children.length) go(selIndex + 1);
+
+        if (sel.children.length && !isOpen(sel, rows[selIndex].level)) {
+
+          setOpen({ ...open, [sel.id]: true });
+
+        } else if (sel.children.length) {
+
+          go(selIndex + 1);
+
+        }
+
         break;
+
       case 'ArrowLeft': {
+
         e.preventDefault();
-        if (sel.children.length && isOpen(sel, rows[selIndex].level)) setOpen({ ...open, [sel.id]: false });
-        else { const lvl = rows[selIndex].level; for (let i = selIndex - 1; i >= 0; i--) if (rows[i].level < lvl) { go(i); break; } }
+
+        if (sel.children.length && isOpen(sel, rows[selIndex].level)) {
+
+          setOpen({ ...open, [sel.id]: false });
+
+        } else {
+
+          const lvl = rows[selIndex].level;
+
+          for (let i = selIndex - 1; i >= 0; i--) {
+
+            if (rows[i].level < lvl) {
+
+              go(i); break;
+
+            }
+
+          }
+
+        }
+
         break;
+
       }
-      case 'F2': e.preventDefault(); if (sel.mapPath && !readOnly) setRenaming(sel.id); break;
-      case 'Delete': e.preventDefault(); if (!readOnly && sel.role !== 'root') apply((t, v) => deleteNode(t, v, sel)); break;
-      case 'Insert': e.preventDefault(); if (!readOnly && canHaveProps(sel.schema)) apply((t, v) => addProperty(t, v, sel.path)); break;
-      case 'ContextMenu': { e.preventDefault(); const r = listRef.current?.querySelector(`[data-id="${CSS.escape(sel.id)}"]`)?.getBoundingClientRect(); if (r) setMenu({ x: r.left + 40, y: r.bottom, node: sel }); break; }
+
+      case 'F2': e.preventDefault();
+
+        if (sel.mapPath && !readOnly) {
+
+          setRenaming(sel.id);
+
+        }
+
+        break;
+      case 'Delete': e.preventDefault();
+
+        if (!readOnly && sel.role !== 'root') {
+
+          apply((t, v) => deleteNode(t, v, sel));
+
+        }
+
+        break;
+      case 'Insert': e.preventDefault();
+
+        if (!readOnly && canHaveProps(sel.schema)) {
+
+          apply((t, v) => addProperty(t, v, sel.path));
+
+        }
+
+        break;
+
+      case 'ContextMenu': {
+
+        e.preventDefault(); const r = listRef.current?.querySelector(`[data-id="${CSS.escape(sel.id)}"]`)?.getBoundingClientRect();
+
+        if (r) {
+
+          setMenu({ x: r.left + 40, y: r.bottom, node: sel });
+
+        }
+
+        break;
+
+      }
     }
-    if (mod && e.key.toLowerCase() === 'd' && !readOnly) { e.preventDefault(); apply((t, v) => duplicateNode(t, v, sel)); }
+
+    if (mod && e.key.toLowerCase() === 'd' && !readOnly) {
+
+      e.preventDefault(); apply((t, v) => duplicateNode(t, v, sel));
+
+    }
+
   };
 
   return (
@@ -112,12 +277,23 @@ export function DesignView(p: DesignProps) {
           toggle={() => setOpen({ ...open, [node.id]: !isOpen(node, level) })}
           onMenu={(x, y) => setMenu({ x, y, node })}
           drag={drag} setDrag={setDrag}
-          onCommitRename={(name) => { setRenaming(null); if (name !== node.key) apply((t, v) => renameKey(t, v, node, name)); }}
+          onCommitRename={(name) => {
+
+            setRenaming(null);
+
+            if (name !== node.key) {
+
+              apply((t, v) => renameKey(t, v, node, name));
+
+            }
+
+          }}
           renaming={renaming === node.id} />
       ))}
       {menu && <NodeMenu {...menu} p={p} draft={draft} close={() => setMenu(null)} />}
     </div>
   );
+
 }
 
 function Row({ node, level, guides, selected, open, toggle, onMenu, renaming, onCommitRename, p, drag, setDrag }: {
@@ -125,6 +301,7 @@ function Row({ node, level, guides, selected, open, toggle, onMenu, renaming, on
   renaming: boolean; onCommitRename(name: string): void; p: DesignProps;
   drag: { node: TreeNode; over?: string } | null; setDrag(d: { node: TreeNode; over?: string } | null): void;
 }) {
+
   const s = node.schema;
   const info = node.role === 'group' ? null : typeInfo(s);
   const mark = p.marks.get(node.id);
@@ -142,19 +319,57 @@ function Row({ node, level, guides, selected, open, toggle, onMenu, renaming, on
       className={`row role-${node.role} ${selected ? 'sel' : ''} ${drag?.over === node.id && dropOk ? 'drop-before' : ''}`}
       onClick={() => p.onSelect(node.path)}
       onDoubleClick={() => node.children.length ? toggle() : node.mapPath && !p.readOnly && p.setRenaming(node.id)}
-      onContextMenu={(e) => { e.preventDefault(); p.onSelect(node.path); onMenu(e.clientX, e.clientY); }}
+      onContextMenu={(e) => {
+
+        e.preventDefault(); p.onSelect(node.path); onMenu(e.clientX, e.clientY);
+
+      }}
       draggable={draggable}
-      onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', node.id); setDrag({ node }); }}
+      onDragStart={(e) => {
+
+        e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', node.id); setDrag({ node });
+
+      }}
       onDragEnd={() => setDrag(null)}
-      onDragOver={(e) => { if (dropOk) { e.preventDefault(); if (drag.over !== node.id) setDrag({ ...drag, over: node.id }); } }}
-      onDrop={(e) => { e.preventDefault(); if (dropOk) { const d = drag.node; p.apply((t, v) => moveBefore(t, v, d, node.key!)); } setDrag(null); }}
+      onDragOver={(e) => {
+
+        if (dropOk) {
+
+          e.preventDefault();
+
+          if (drag.over !== node.id) {
+
+            setDrag({ ...drag, over: node.id });
+
+          }
+
+        }
+
+      }}
+      onDrop={(e) => {
+
+        e.preventDefault();
+
+        if (dropOk) {
+
+          const d = drag.node; p.apply((t, v) => moveBefore(t, v, d, node.key!));
+
+        }
+
+        setDrag(null);
+
+      }}
     >
       <div className="indent">
         {guides.slice(1).map((g, i) => <span key={i} className={`guide ${g ? 'line' : ''}`} />)}
         {level > 0 && <span className="guide elbow" />}
       </div>
       <button className={`chev ${node.children.length ? '' : 'none'} ${open ? 'open' : ''}`} tabIndex={-1}
-        onClick={(e) => { e.stopPropagation(); toggle(); }}><ChevronRight size={13} /></button>
+        onClick={(e) => {
+
+          e.stopPropagation(); toggle();
+
+        }}><ChevronRight size={13} /></button>
 
       {info ? <span className={`tpill t-${info.kind}`} title={info.label}>{ICON[info.kind] ?? '*'}</span>
         : <span className="tpill t-group">{node.keyword?.includes('def') ? <Layers size={11} /> : <ListTree size={11} />}</span>}
@@ -171,7 +386,11 @@ function Row({ node, level, guides, selected, open, toggle, onMenu, renaming, on
       {node.role === 'root' && info && <span className={`tlabel t-${info.kind}`}>{info.label}</span>}
       {groupLabel && <span className="muted-label">{groupLabel} · {node.children.length}</span>}
       {node.role === 'group' && !groupLabel && <span className="muted-label">{node.children.length}</span>}
-      {node.role === 'def' && (() => { const n = p.usages.get('#' + encodePointer(node.path)) ?? 0; return <span className={`uses ${n ? '' : 'none'}`} title="References to this definition">{n ? `${n} use${n === 1 ? '' : 's'}` : 'unused'}</span>; })()}
+      {node.role === 'def' && (() => {
+
+        const n = p.usages.get('#' + encodePointer(node.path)) ?? 0; return <span className={`uses ${n ? '' : 'none'}`} title="References to this definition">{n ? `${n} use${n === 1 ? '' : 's'}` : 'unused'}</span>;
+
+      })()}
       {facets(s).slice(0, 4).map((f) => <span key={f} className="facet">{f}</span>)}
       {desc && <span className="desc" title={desc}>{desc}</span>}
       <span className="row-fill" />
@@ -184,14 +403,20 @@ function Row({ node, level, guides, selected, open, toggle, onMenu, renaming, on
           {node.role === 'group' && COMBINATORS.includes(node.keyword as never) && (
             <button title="Add option" onMouseDown={(e) => e.stopPropagation()} onClick={() => p.apply((t, v) => addBranch(t, v, node.path))}><Plus size={13} /></button>
           )}
-          <button title="More actions" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => { p.onSelect(node.path); onMenu(e.clientX, e.clientY); }}><MoreHorizontal size={13} /></button>
+          <button title="More actions" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => {
+
+            p.onSelect(node.path); onMenu(e.clientX, e.clientY);
+
+          }}><MoreHorizontal size={13} /></button>
         </span>
       )}
     </div>
   );
+
 }
 
 export function RenameInput({ initial, onDone, onCancel }: { initial: string; onDone(v: string): void; onCancel(): void }) {
+
   const [v, setV] = useState(initial);
   const done = useRef(false);
   return (
@@ -200,64 +425,165 @@ export function RenameInput({ initial, onDone, onCancel }: { initial: string; on
       onMouseDown={(e) => e.stopPropagation()}
       onChange={(e) => setV(e.target.value)}
       onKeyDown={(e) => {
+
         e.stopPropagation();
-        if (e.key === 'Enter') { done.current = true; onDone(v.trim()); }
-        if (e.key === 'Escape') { done.current = true; onCancel(); }
+
+        if (e.key === 'Enter') {
+
+          done.current = true; onDone(v.trim());
+
+        }
+
+        if (e.key === 'Escape') {
+
+          done.current = true; onCancel();
+
+        }
+
       }}
-      onBlur={() => { if (!done.current) onDone(v.trim()); }} />
+      onBlur={() => {
+
+        if (!done.current) {
+
+          onDone(v.trim());
+
+        }
+
+      }} />
   );
+
 }
 
 interface MenuItem { label: string; icon?: ReactNode; keys?: string; run(): void; danger?: boolean; disabled?: boolean }
 
 export function NodeMenu({ x, y, node, p, draft, close }: { x: number; y: number; node: TreeNode; p: DesignProps; draft: Draft; close(): void }) {
+
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x, y });
   useEffect(() => {
+
     const r = ref.current!.getBoundingClientRect();
     setPos({ x: Math.min(x, window.innerWidth - r.width - 8), y: Math.min(y, window.innerHeight - r.height - 8) });
     const off = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && close();
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
     window.addEventListener('mousedown', off); window.addEventListener('keydown', esc);
-    return () => { window.removeEventListener('mousedown', off); window.removeEventListener('keydown', esc); };
+
+    return () => {
+
+      window.removeEventListener('mousedown', off); window.removeEventListener('keydown', esc);
+
+    };
+
   }, []);
 
   const s = node.schema;
-  const a = (op: Op) => () => { p.apply(op); close(); };
+
+  const a = (op: Op) => () => {
+
+    p.apply(op); close();
+
+  };
+
   const sections: MenuItem[][] = [];
   const add: MenuItem[] = [];
+
   if (canHaveProps(s) && node.role !== 'group') {
+
     add.push({ label: 'Add property', icon: <Plus size={14} />, keys: 'Ins', run: a((t, v) => addProperty(t, v, node.path)) });
     add.push({ label: 'Add pattern property', icon: <Braces size={14} />, run: a((t, v) => addPatternProperty(t, v, node.path)) });
+
   }
+
   if (canHaveItems(s)) {
-    if (!isObj(s) || !('items' in s)) add.push({ label: 'Add items schema', icon: <Brackets size={14} />, run: a((t, v) => setItems(t, v, node.path)) });
+
+    if (!isObj(s) || !('items' in s)) {
+
+      add.push({ label: 'Add items schema', icon: <Brackets size={14} />, run: a((t, v) => setItems(t, v, node.path)) });
+
+    }
+
     add.push({ label: 'Add tuple item', icon: <Brackets size={14} />, run: a((t, v) => addTupleItem(t, v, node.path, draft)) });
+
   }
-  if (node.role === 'group' && COMBINATORS.includes(node.keyword as never)) add.push({ label: 'Add option', icon: <Plus size={14} />, run: a((t, v) => addBranch(t, v, node.path)) });
-  if (node.role === 'branch' && node.arrayPath) add.push({ label: 'Add another option', icon: <Plus size={14} />, run: a((t, v) => addBranch(t, v, node.arrayPath!)) });
-  if (node.role === 'root' || (node.role === 'group' && node.keyword?.includes('def')))
+
+  if (node.role === 'group' && COMBINATORS.includes(node.keyword as never)) {
+
+    add.push({ label: 'Add option', icon: <Plus size={14} />, run: a((t, v) => addBranch(t, v, node.path)) });
+
+  }
+
+  if (node.role === 'branch' && node.arrayPath) {
+
+    add.push({ label: 'Add another option', icon: <Plus size={14} />, run: a((t, v) => addBranch(t, v, node.arrayPath!)) });
+
+  }
+
+  if (node.role === 'root' || (node.role === 'group' && node.keyword?.includes('def'))) {
+
     add.push({ label: 'Add definition', icon: <PackagePlus size={14} />, run: a((t, v) => addDefinition(t, v, draft)) });
+
+  }
+
   sections.push(add);
 
   if (node.role !== 'group') {
+
     sections.push(COMBINATORS.map((c) => ({ label: `Wrap in ${c}`, icon: <CornerDownRight size={14} />, run: a((t, v) => wrapIn(t, v, node.path, c)) })));
     const ref = isObj(s) && typeof s.$ref === 'string' ? s.$ref : null;
     const more: MenuItem[] = [];
-    if (ref) more.push({ label: 'Go to definition', icon: <Link2 size={14} />, run: () => { p.onGoToRef(ref); close(); } });
-    if (node.role !== 'root' && node.role !== 'def' && !ref)
+
+    if (ref) {
+
+      more.push({ label: 'Go to definition', icon: <Link2 size={14} />, run: () => {
+
+        p.onGoToRef(ref); close();
+
+      } });
+
+    }
+
+    if (node.role !== 'root' && node.role !== 'def' && !ref) {
+
       more.push({ label: 'Extract to definition', icon: <PackagePlus size={14} />, run: a((t, v) => extractToDefs(t, v, node.path, node.key ?? 'extracted', draft)) });
-    if (node.role === 'property') more.push({ label: node.required ? 'Make optional' : 'Make required', icon: <Asterisk size={14} />, run: a((t, v) => setRequired(t, v, node, !node.required)) });
+
+    }
+
+    if (node.role === 'property') {
+
+      more.push({ label: node.required ? 'Make optional' : 'Make required', icon: <Asterisk size={14} />, run: a((t, v) => setRequired(t, v, node, !node.required)) });
+
+    }
+
     sections.push(more);
+
   }
+
   const edit: MenuItem[] = [];
-  if (node.mapPath) edit.push({ label: 'Rename', icon: <Pencil size={14} />, keys: 'F2', run: () => { p.setRenaming(node.id); close(); } });
+
+  if (node.mapPath) {
+
+    edit.push({ label: 'Rename', icon: <Pencil size={14} />, keys: 'F2', run: () => {
+
+      p.setRenaming(node.id); close();
+
+    } });
+
+  }
+
   if (node.mapPath || node.arrayPath) {
+
     edit.push({ label: 'Duplicate', icon: <Copy size={14} />, keys: 'Ctrl+D', run: a((t, v) => duplicateNode(t, v, node)) });
     edit.push({ label: 'Move up', icon: <ArrowUp size={14} />, keys: 'Alt+↑', run: a((t, v) => moveNode(t, v, node, -1)) });
     edit.push({ label: 'Move down', icon: <ArrowDown size={14} />, keys: 'Alt+↓', run: a((t, v) => moveNode(t, v, node, 1)) });
+
   }
-  if (node.role !== 'root') edit.push({ label: 'Delete', icon: <Trash2 size={14} />, keys: 'Del', danger: true, run: a((t, v) => deleteNode(t, v, node)) });
+
+  if (node.role !== 'root') {
+
+    edit.push({ label: 'Delete', icon: <Trash2 size={14} />, keys: 'Del', danger: true, run: a((t, v) => deleteNode(t, v, node)) });
+
+  }
+
   sections.push(edit);
 
   return (
@@ -273,4 +599,5 @@ export function NodeMenu({ x, y, node, p, draft, close }: { x: number; y: number
       ))}
     </div>
   );
+
 }

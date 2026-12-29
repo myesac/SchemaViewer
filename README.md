@@ -6,6 +6,7 @@ Create, edit and validate JSON Schemas (Draft-07, 2019-09, 2020-12) with a visua
 npm install
 npm run dev        # client on http://localhost:5173, API on :3001
 npm run build && npm start   # production: built client served by the API on :3001
+npm run lint       # check code style (npm run lint:fix to apply)
 ```
 
 Schemas are stored in `server/data/schemas.db` (SQLite, via Node's built-in `node:sqlite`; Node 22.5+ required).
@@ -34,3 +35,6 @@ In the design tree: arrows to move around, Insert to add a property, F2 to renam
 - `client/src/lib/validator.ts`: Ajv validation, plain-English errors, and mapping errors to text positions.
 - `client/src/lib/schemaModel.ts`, `schemaEdits.ts`: the design-view tree, and text-preserving edits.
 - `server/src/index.ts`: REST API (`/api/schemas`, version history, `/api/resolve` for external refs).
+
+## Code style
+Follows the MKC coding style guide. `eslint.config.js` enforces the TypeScript rules: braces on every block, blank lines inside blocks and around control structures, single quotes, trailing commas and 2-space indentation. Every source file starts with a Name / Author / Purpose header.

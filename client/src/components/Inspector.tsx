@@ -1,9 +1,21 @@
+// ----------------------------------------------------------------------------------
+//  Name:    Inspector.tsx
+//  Author:  Mark Casey
+//
+//  Purpose: Properties panel for the selected schema node: type, references, and the
+//           keywords that apply to its type in the selected draft.
+//
+//  Exported API:
+//   • Inspector()                  → function
+// ----------------------------------------------------------------------------------
+
+// ── Imports ─────────────────────────────────────────────
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, Link2, Plus, X, CornerDownRight, MousePointerClick, Check, CircleX } from 'lucide-react';
-import { COMBINATORS, getAt, isObj, typeInfo, typesOf, type Obj, type Seg, type TreeNode } from '../lib/schemaModel';
+import { COMBINATORS, getAt, isObj, typeInfo, typesOf, type Obj, type Seg, type TreeNode } from '../lib/schema-model';
 import {
   addBranch, addPatternProperty, addProperty, addTupleItem, definitionTargets, makeRef, renameKey, setAt, setItems, setRequired, setTypes, wrapIn,
-} from '../lib/schemaEdits';
+} from '../lib/schema-edits';
 import { FORMATS, TYPES, getKeyword } from '../lib/keywords';
 import { draftLabel, type Draft } from '../lib/drafts';
 import type { Op } from './DesignView';
@@ -28,6 +40,7 @@ const HANDLED = new Set(['$schema', '$id', 'title', 'description', '$comment', '
   'additionalItems', 'contains', 'allOf', 'anyOf', 'oneOf', 'not', 'if', 'then', 'else', '$defs', 'definitions', 'unevaluatedItems', '$anchor']);
 
 export function Inspector(props: Props) {
+
   const { node, usages, onSelectPath } = props;
   return (
     <>
@@ -45,11 +58,22 @@ export function Inspector(props: Props) {
       )}
     </>
   );
+
 }
 
 function InspectorBody({ node, value, draft, apply, onHelp, onGoToRef, onShowInCode, readOnly }: Props) {
-  if (!node) return <div className="inspector-empty"><MousePointerClick size={22} /> Select an item in the design view to edit it.</div>;
-  if (node.role === 'group') return <GroupInspector node={node} apply={apply} readOnly={readOnly} />;
+
+  if (!node) {
+
+    return <div className="inspector-empty"><MousePointerClick size={22} /> Select an item in the design view to edit it.</div>;
+
+  }
+
+  if (node.role === 'group') {
+
+    return <GroupInspector node={node} apply={apply} readOnly={readOnly} />;
+
+  }
 
   const s = node.schema;
   const path = node.path;
@@ -58,6 +82,7 @@ function InspectorBody({ node, value, draft, apply, onHelp, onGoToRef, onShowInC
   const F = (kw: string, children: ReactNode) => has(kw) ? <Field key={kw} kw={kw} onHelp={onHelp}>{children}</Field> : null;
 
   if (typeof s === 'boolean' || !isObj(s)) {
+
     return (
       <div className="inspector">
         <Header node={node} apply={apply} onShowInCode={onShowInCode} readOnly={readOnly} />
@@ -65,6 +90,7 @@ function InspectorBody({ node, value, draft, apply, onHelp, onGoToRef, onShowInC
         {!readOnly && <button className="wide-btn" onClick={() => apply((t) => setAt(t, path, { type: 'string' }))}>Convert to an object schema</button>}
       </div>
     );
+
   }
 
   const types = typesOf(s);
@@ -217,9 +243,11 @@ function InspectorBody({ node, value, draft, apply, onHelp, onGoToRef, onShowInC
       )}
     </div>
   );
+
 }
 
 function Header({ node, apply, onShowInCode, readOnly }: { node: TreeNode; apply(op: Op): void; onShowInCode(p: Seg[]): void; readOnly: boolean }) {
+
   const role = { root: 'Root schema', property: 'Property', pattern: 'Pattern property', additional: 'Additional properties', items: 'Items', tuple: 'Tuple item',
     def: 'Definition', branch: 'Option', group: 'Group', keyword: 'Subschema', dependent: 'Dependent schema' }[node.role];
   const info = typeInfo(node.schema);
@@ -235,9 +263,11 @@ function Header({ node, apply, onShowInCode, readOnly }: { node: TreeNode; apply
       )}
     </div>
   );
+
 }
 
 function GroupInspector({ node, apply, readOnly }: { node: TreeNode; apply(op: Op): void; readOnly: boolean }) {
+
   const explain: Record<string, string> = {
     oneOf: 'Data must match exactly one option.', anyOf: 'Data must match at least one option.', allOf: 'Data must match every option.',
     $defs: 'Reusable subschemas. Reference them with $ref.', definitions: 'Reusable subschemas. Reference them with $ref.',
@@ -254,19 +284,23 @@ function GroupInspector({ node, apply, readOnly }: { node: TreeNode; apply(op: O
           <span className="hint">Change to:</span>
           {COMBINATORS.filter((c) => c !== node.keyword).map((c) => (
             <button key={c} className="small" onClick={() => apply((t, v) => {
+
               const parent = node.path.slice(0, -1), arr = getAt(v, node.path);
               t = setAt(t, [...parent, c], arr);
               return { text: setAt(t, node.path, undefined), select: [...parent, c] };
+
             })}>{c}</button>
           ))}
         </div>
       )}
     </div>
   );
+
 }
 
-// ---------- Field primitives ----------
+// ── Field primitives ────────────────────────────────────
 function Section({ title, children, collapsed }: { title: string; children: ReactNode; collapsed?: boolean }) {
+
   const [open, setOpen] = useState(!collapsed);
   return (
     <section className={`isec ${open ? 'open' : ''}`}>
@@ -274,92 +308,247 @@ function Section({ title, children, collapsed }: { title: string; children: Reac
       {open && <div className="isec-body">{children}</div>}
     </section>
   );
+
 }
 
 function Field({ kw, children, onHelp }: { kw: string; children: ReactNode; onHelp(k: string): void }) {
+
   const k = getKeyword(kw);
   return (
     <div className="field">
-      <span className="flabel" title={k?.summary} onClick={(e) => { e.preventDefault(); onHelp(kw); }}>{kw}</span>
+      <span className="flabel" title={k?.summary} onClick={(e) => {
+
+        e.preventDefault(); onHelp(kw);
+
+      }}>{kw}</span>
       {children}
     </div>
   );
+
 }
 
 function useDraftValue<T>(value: T) {
+
   const [v, setV] = useState(value);
   const focused = useRef(false);
-  useEffect(() => { if (!focused.current) setV(value); }, [value]);
+  useEffect(() => {
+
+    if (!focused.current) {
+
+      setV(value);
+
+    }
+
+  }, [value]);
   return { v, setV, focus: () => (focused.current = true), blur: () => (focused.current = false) };
+
 }
 
 function TextField({ value, onCommit, multiline, mono, big, placeholder, readOnly }: {
   value: unknown; onCommit(v: string | undefined): void; multiline?: boolean; mono?: boolean; big?: boolean; placeholder?: string; readOnly?: boolean;
 }) {
+
   const initial = typeof value === 'string' ? value : '';
   const d = useDraftValue(initial);
-  const commit = () => { d.blur(); if (d.v !== initial) onCommit(d.v === '' ? undefined : d.v); };
+
+  const commit = () => {
+
+    d.blur();
+
+    if (d.v !== initial) {
+
+      onCommit(d.v === '' ? undefined : d.v);
+
+    }
+
+  };
+
   const common = {
     value: d.v, placeholder, readOnly, spellCheck: !mono, className: `${mono ? 'mono' : ''} ${big ? 'big' : ''}`,
     onFocus: d.focus, onBlur: commit, onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => d.setV(e.target.value),
   };
   return multiline
-    ? <textarea {...common} rows={3} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) (e.target as HTMLElement).blur(); if (e.key === 'Escape') { d.setV(initial); } }} />
-    : <input {...common} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLElement).blur(); if (e.key === 'Escape') d.setV(initial); }} />;
+    ? <textarea {...common} rows={3} onKeyDown={(e) => {
+
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+
+        (e.target as HTMLElement).blur();
+
+      }
+
+      if (e.key === 'Escape') {
+
+        d.setV(initial);
+
+      }
+
+    }} />
+    : <input {...common} onKeyDown={(e) => {
+
+      if (e.key === 'Enter') {
+
+        (e.target as HTMLElement).blur();
+
+      }
+
+      if (e.key === 'Escape') {
+
+        d.setV(initial);
+
+      }
+
+    }} />;
+
 }
 
 function NumField({ value, onCommit, int, min, readOnly }: { value: unknown; onCommit(v: number | undefined): void; int?: boolean; min?: number; readOnly?: boolean }) {
+
   const initial = typeof value === 'number' ? String(value) : '';
   const d = useDraftValue(initial);
   const n = Number(d.v);
   const bad = d.v.trim() !== '' && (!Number.isFinite(n) || (int && !Number.isInteger(n)) || (min !== undefined && n < min));
-  const commit = () => { d.blur(); if (bad) return d.setV(initial); if (d.v !== initial) onCommit(d.v.trim() === '' ? undefined : n); };
+
+  const commit = () => {
+
+    d.blur();
+
+    if (bad) {
+
+      return d.setV(initial);
+
+    }
+
+    if (d.v !== initial) {
+
+      onCommit(d.v.trim() === '' ? undefined : n);
+
+    }
+
+  };
+
   return <input className={`num ${bad ? 'bad' : ''}`} inputMode="decimal" value={d.v} readOnly={readOnly} placeholder="—"
     onFocus={d.focus} onBlur={commit} onChange={(e) => d.setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLElement).blur()} />;
+
 }
 
 function JsonField({ value, present, onCommit, readOnly }: { value: unknown; present: boolean; onCommit(v: unknown): void; readOnly?: boolean }) {
+
   const initial = present ? JSON.stringify(value) : '';
   const d = useDraftValue(initial);
-  const parse = (t: string): { ok: boolean; v?: unknown } => { if (!t.trim()) return { ok: true }; try { return { ok: true, v: JSON.parse(t) }; } catch { return { ok: false }; } };
+
+  const parse = (t: string): { ok: boolean; v?: unknown } => {
+
+    if (!t.trim()) {
+
+      return { ok: true };
+
+    }
+
+    try {
+
+      return { ok: true, v: JSON.parse(t) };
+
+    } catch {
+
+      return { ok: false };
+
+    }
+
+  };
+
   const r = parse(d.v);
+
   const commit = () => {
+
     d.blur();
-    if (d.v === initial) return;
+
+    if (d.v === initial) {
+
+      return;
+
+    }
+
     // Bare words are treated as strings for convenience.
     onCommit(r.ok ? r.v : d.v);
+
   };
+
   return <input className="mono" value={d.v} readOnly={readOnly} placeholder="JSON value, e.g. 42, &quot;text&quot;, true"
     onFocus={d.focus} onBlur={commit} onChange={(e) => d.setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLElement).blur()} />;
+
 }
 
 function ValuesField({ values, onCommit, readOnly }: { values: unknown[] | undefined; onCommit(v: unknown[] | undefined): void; readOnly?: boolean }) {
+
   const [draftV, setDraftV] = useState('');
+
   const add = () => {
-    if (!draftV.trim()) return;
+
+    if (!draftV.trim()) {
+
+      return;
+
+    }
+
     let v: unknown = draftV;
-    try { v = JSON.parse(draftV); } catch { /* plain string */ }
+
+    try {
+
+      v = JSON.parse(draftV);
+
+    } catch { /* plain string */ }
+
     onCommit([...(values ?? []), v]); setDraftV('');
+
   };
+
   return (
     <div className="values">
       {(values ?? []).map((v, i) => (
         <span key={i} className="chip">
           <code>{JSON.stringify(v)}</code>
-          {!readOnly && <button className="x" onClick={() => { const n = values!.filter((_, j) => j !== i); onCommit(n.length ? n : undefined); }}><X size={11} /></button>}
+          {!readOnly && <button className="x" onClick={() => {
+
+            const n = values!.filter((_, j) => j !== i); onCommit(n.length ? n : undefined);
+
+          }}><X size={11} /></button>}
         </span>
       ))}
       {!readOnly && <input className="mono chip-input" value={draftV} placeholder="add value…" onChange={(e) => setDraftV(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} onBlur={add} />}
+        onKeyDown={(e) => {
+
+          if (e.key === 'Enter') {
+
+            e.preventDefault(); add();
+
+          }
+
+        }} onBlur={add} />}
     </div>
   );
+
 }
 
 function PatternField({ value, onCommit, readOnly }: { value: unknown; onCommit(v: string | undefined): void; readOnly?: boolean }) {
+
   const [test, setTest] = useState('');
   const pattern = typeof value === 'string' ? value : '';
   let re: RegExp | null = null, err = '';
-  try { if (pattern) re = new RegExp(pattern, 'u'); } catch (e) { err = (e as Error).message; }
+
+  try {
+
+    if (pattern) {
+
+      re = new RegExp(pattern, 'u');
+
+    }
+
+  } catch (e) {
+
+    err = (e as Error).message;
+
+  }
+
   return (
     <div className="pattern">
       <TextField value={value} onCommit={onCommit} mono readOnly={readOnly} placeholder="^[a-z]+$" />
@@ -372,17 +561,21 @@ function PatternField({ value, onCommit, readOnly }: { value: unknown; onCommit(
       )}
     </div>
   );
+
 }
 
 function Toggle({ value, onChange, label, readOnly }: { value: boolean; onChange(on: boolean): void; label: string; readOnly?: boolean }) {
+
   return (
     <button type="button" className={`toggle ${value ? 'on' : ''}`} disabled={readOnly} onClick={() => onChange(!value)} role="switch" aria-checked={value}>
       <span className="knob" />{label}
     </button>
   );
+
 }
 
 function SchemaSwitch({ value, onCommit, readOnly }: { value: unknown; onCommit(v: unknown): void; readOnly?: boolean }) {
+
   const mode = value === undefined || value === true ? 'allow' : value === false ? 'deny' : 'schema';
   return (
     <div className="seg">
@@ -392,9 +585,11 @@ function SchemaSwitch({ value, onCommit, readOnly }: { value: unknown; onCommit(
       ))}
     </div>
   );
+
 }
 
 function RequiredList({ s, onCommit, readOnly }: { s: Obj; onCommit(v: string[] | undefined): void; readOnly?: boolean }) {
+
   const req = Array.isArray(s.required) ? (s.required as string[]) : [];
   const props = isObj(s.properties) ? Object.keys(s.properties) : [];
   const missing = req.filter((r) => !props.includes(r));
@@ -402,7 +597,11 @@ function RequiredList({ s, onCommit, readOnly }: { s: Obj; onCommit(v: string[] 
     <div className="values">
       {props.map((p) => (
         <button key={p} type="button" className={`chip toggle-chip ${req.includes(p) ? 'on' : ''}`} disabled={readOnly}
-          onClick={() => { const n = req.includes(p) ? req.filter((r) => r !== p) : props.filter((x) => req.includes(x) || x === p); onCommit(n.length ? n : undefined); }}>
+          onClick={() => {
+
+            const n = req.includes(p) ? req.filter((r) => r !== p) : props.filter((x) => req.includes(x) || x === p); onCommit(n.length ? n : undefined);
+
+          }}>
           {p}
         </button>
       ))}
@@ -410,4 +609,5 @@ function RequiredList({ s, onCommit, readOnly }: { s: Obj; onCommit(v: string[] 
       {!props.length && !missing.length && <span className="hint">No properties yet.</span>}
     </div>
   );
+
 }

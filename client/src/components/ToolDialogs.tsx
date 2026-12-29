@@ -1,3 +1,15 @@
+// ----------------------------------------------------------------------------------
+//  Name:    ToolDialogs.tsx
+//  Author:  Mark Casey
+//
+//  Purpose: Dialogs for generating a schema from JSON and migrating between drafts.
+//
+//  Exported API:
+//   • InferDialog()                → function
+//   • MigrateDialog()              → function
+// ----------------------------------------------------------------------------------
+
+// ── Imports ─────────────────────────────────────────────
 import { useMemo, useState } from 'react';
 import { ArrowRight, CircleMinus, PenLine, AlertTriangle } from 'lucide-react';
 import { Modal } from './Dialogs';
@@ -9,6 +21,7 @@ import { parseJson } from '../lib/validator';
 export function InferDialog({ dataText, draft, onApply, onClose }: {
   dataText: string; draft: Draft; onApply(schema: object, replace: boolean): void; onClose(): void;
 }) {
+
   const [source, setSource] = useState(dataText.trim() ? 'data' : 'paste');
   const [pasted, setPasted] = useState('');
   const [manySamples, setManySamples] = useState(false);
@@ -17,9 +30,16 @@ export function InferDialog({ dataText, draft, onApply, onClose }: {
   const parsed = useMemo(() => parseJson(text), [text]);
   const ok = text.trim() && !parsed.errors.length;
   const preview = useMemo(() => {
-    if (!ok) return null;
+
+    if (!ok) {
+
+      return null;
+
+    }
+
     const samples = manySamples && Array.isArray(parsed.value) ? parsed.value : [parsed.value];
     return inferSchema(samples, draft, { ...o, title: o.title || undefined });
+
   }, [ok, parsed, o, draft, manySamples]);
 
   return (
@@ -53,15 +73,19 @@ export function InferDialog({ dataText, draft, onApply, onClose }: {
       </div>
     </Modal>
   );
+
 }
 
 function Check({ label, v, set }: { label: string; v: boolean; set(v: boolean): void }) {
+
   return <label className="check"><input type="checkbox" checked={v} onChange={(e) => set(e.target.checked)} />{label}</label>;
+
 }
 
 export function MigrateDialog({ value, from, initialTo, onApply, onSwitchOnly, onClose }: {
   value: unknown; from: Draft; initialTo: Draft; onApply(schema: unknown, to: Draft): void; onSwitchOnly?(to: Draft): void; onClose(): void;
 }) {
+
   const [to, setTo] = useState<Draft>(initialTo);
   const r = useMemo(() => migrate(value, from, to), [value, from, to]);
   const icon = { changed: <PenLine size={13} />, removed: <CircleMinus size={13} />, warning: <AlertTriangle size={13} /> };
@@ -88,4 +112,5 @@ export function MigrateDialog({ value, from, initialTo, onApply, onSwitchOnly, o
       </div>
     </Modal>
   );
+
 }

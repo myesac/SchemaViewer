@@ -1,8 +1,32 @@
+// ----------------------------------------------------------------------------------
+//  Name:    keywords.ts
+//  Author:  Mark Casey
+//
+//  Purpose: Keyword reference for each draft: drives help, completion and linting.
+//
+//  Exported API:
+//   • Category                     → type
+//   • Kind                         → type
+//   • Keyword                      → interface
+//   • KEYWORDS                     → constant
+//   • CATEGORIES                   → constant
+//   • FORMATS                      → constant
+//   • TYPES                        → constant
+//   • getKeyword                   → constant
+//   • keywordsFor                  → constant
+//   • kindFor                      → constant
+//   • exampleFor                   → constant
+//   • MAP_KINDS                    → constant
+// ----------------------------------------------------------------------------------
+
+// ── Imports ─────────────────────────────────────────────
 import type { Draft } from './drafts';
 
 export type Category = 'Core' | 'Applicators' | 'Objects' | 'Arrays' | 'Validation' | 'Strings' | 'Numbers' | 'Annotations' | 'Content';
 
-/** Shape of the keyword's value: used for editor completion and for the schema walker. */
+//
+// Shape of the keyword's value: used for editor completion and for the schema walker.
+//
 export type Kind =
   | 'schema' | 'schemaMap' | 'schemaArray' | 'items' | 'dependencies'
   | 'string' | 'number' | 'nonNegInt' | 'boolean' | 'stringArray' | 'stringArrayMap'
@@ -15,11 +39,17 @@ export interface Keyword {
   kind: Kind | Partial<Record<Draft, Kind>>;
   summary: string;
   example: string;
-  /** Per-draft notes, e.g. behaviour changes. */
+  //
+  // Per-draft notes, e.g. behaviour changes.
+  //
   notes?: Partial<Record<Draft, string>>;
-  /** Per-draft examples when the syntax differs. */
+  //
+  // Per-draft examples when the syntax differs.
+  //
   examples?: Partial<Record<Draft, string>>;
-  /** Keyword to use instead in drafts that do not have this one. */
+  //
+  // Keyword to use instead in drafts that do not have this one.
+  //
   replacedBy?: string;
 }
 
@@ -27,7 +57,7 @@ const ALL: Draft[] = ['draft-07', '2019-09', '2020-12'];
 const MODERN: Draft[] = ['2019-09', '2020-12'];
 
 export const KEYWORDS: Keyword[] = [
-  // ---------- Core ----------
+  // ── Core ────────────────────────────────────────────────
   { name: '$schema', category: 'Core', drafts: ALL, kind: 'string',
     summary: 'Declares which JSON Schema draft the schema is written against. Put it at the root.',
     example: '"$schema": "https://json-schema.org/draft/2020-12/schema"',
@@ -71,7 +101,7 @@ export const KEYWORDS: Keyword[] = [
     summary: 'Used only in meta-schemas: lists the vocabularies a meta-schema uses and whether each is required.',
     example: '"$vocabulary": { "https://json-schema.org/draft/2020-12/vocab/core": true }' },
 
-  // ---------- Applicators (combining) ----------
+  // ── Applicators (combining) ─────────────────────────────
   { name: 'allOf', category: 'Applicators', drafts: ALL, kind: 'schemaArray',
     summary: 'Valid if the data is valid against ALL of the subschemas. Good for composition/extension.',
     example: '"allOf": [ { "$ref": "#/$defs/base" }, { "required": ["id"] } ]' },
@@ -94,7 +124,7 @@ export const KEYWORDS: Keyword[] = [
     summary: 'Applied when the data does NOT match "if". Has no effect without "if".',
     example: '"else": { "required": ["postcode"] }' },
 
-  // ---------- Objects ----------
+  // ── Objects ─────────────────────────────────────────────
   { name: 'properties', category: 'Objects', drafts: ALL, kind: 'schemaMap',
     summary: 'Schemas for named properties of an object. Listed properties are optional unless also in "required".',
     example: '"properties": { "name": { "type": "string" }, "age": { "type": "integer" } }' },
@@ -130,7 +160,7 @@ export const KEYWORDS: Keyword[] = [
     summary: 'If a property is present, the whole object must also match the given schema.',
     example: '"dependentSchemas": { "creditCard": { "required": ["billingAddress"] } }' },
 
-  // ---------- Arrays ----------
+  // ── Arrays ──────────────────────────────────────────────
   { name: 'items', category: 'Arrays', drafts: ALL,
     kind: { 'draft-07': 'items', '2019-09': 'items', '2020-12': 'schema' },
     summary: 'Schema for array items.',
@@ -161,7 +191,7 @@ export const KEYWORDS: Keyword[] = [
   { name: 'uniqueItems', category: 'Arrays', drafts: ALL, kind: 'boolean',
     summary: 'If true, all items must be distinct (deep equality).', example: '"uniqueItems": true' },
 
-  // ---------- Generic validation ----------
+  // ── Generic validation ──────────────────────────────────
   { name: 'type', category: 'Validation', drafts: ALL, kind: 'type',
     summary: 'The allowed JSON type(s): string, number, integer, boolean, object, array, null. Can be one type or an array of them.',
     example: '"type": ["string", "null"]' },
@@ -170,7 +200,7 @@ export const KEYWORDS: Keyword[] = [
   { name: 'const', category: 'Validation', drafts: ALL, kind: 'any',
     summary: 'The value must equal exactly this value. Useful as a discriminator in oneOf.', example: '"const": "circle"' },
 
-  // ---------- Strings ----------
+  // ── Strings ─────────────────────────────────────────────
   { name: 'minLength', category: 'Strings', drafts: ALL, kind: 'nonNegInt',
     summary: 'Minimum string length (in Unicode characters).', example: '"minLength": 1' },
   { name: 'maxLength', category: 'Strings', drafts: ALL, kind: 'nonNegInt',
@@ -184,7 +214,7 @@ export const KEYWORDS: Keyword[] = [
     notes: { '2019-09': 'By default "format" is only an annotation, so other validators may not check it.',
       '2020-12': 'By default "format" is only an annotation (format-annotation vocabulary), so other validators may not check it.' } },
 
-  // ---------- Numbers ----------
+  // ── Numbers ─────────────────────────────────────────────
   { name: 'minimum', category: 'Numbers', drafts: ALL, kind: 'number', summary: 'The value must be ≥ this number.', example: '"minimum": 0' },
   { name: 'maximum', category: 'Numbers', drafts: ALL, kind: 'number', summary: 'The value must be ≤ this number.', example: '"maximum": 100' },
   { name: 'exclusiveMinimum', category: 'Numbers', drafts: ALL, kind: 'number',
@@ -194,7 +224,7 @@ export const KEYWORDS: Keyword[] = [
   { name: 'multipleOf', category: 'Numbers', drafts: ALL, kind: 'number',
     summary: 'The value must be a multiple of this (positive) number.', example: '"multipleOf": 0.01' },
 
-  // ---------- Annotations ----------
+  // ── Annotations ─────────────────────────────────────────
   { name: 'title', category: 'Annotations', drafts: ALL, kind: 'string', summary: 'A short label for the schema.', example: '"title": "Customer"' },
   { name: 'description', category: 'Annotations', drafts: ALL, kind: 'string', summary: 'A longer explanation of what the schema is for.', example: '"description": "A registered customer account"' },
   { name: 'default', category: 'Annotations', drafts: ALL, kind: 'any', summary: 'A default value for documentation and tooling. Validators do not fill it in.', example: '"default": "pending"' },
@@ -203,7 +233,7 @@ export const KEYWORDS: Keyword[] = [
   { name: 'writeOnly', category: 'Annotations', drafts: ALL, kind: 'boolean', summary: 'The value can be written but is never returned (e.g. passwords).', example: '"writeOnly": true' },
   { name: 'deprecated', category: 'Annotations', drafts: MODERN, kind: 'boolean', summary: 'Marks the property as deprecated: it may be removed in the future.', example: '"deprecated": true' },
 
-  // ---------- Content ----------
+  // ── Content ─────────────────────────────────────────────
   { name: 'contentEncoding', category: 'Content', drafts: ALL, kind: 'string', summary: 'How a string encodes binary data, e.g. base64.', example: '"contentEncoding": "base64"' },
   { name: 'contentMediaType', category: 'Content', drafts: ALL, kind: 'string', summary: 'The MIME type of the string\'s contents.', example: '"contentMediaType": "image/png"' },
   { name: 'contentSchema', category: 'Content', drafts: MODERN, kind: 'schema', summary: 'A schema for the decoded content (when contentMediaType is JSON).', example: '"contentSchema": { "type": "object" }' },
@@ -222,5 +252,7 @@ export const keywordsFor = (d: Draft) => KEYWORDS.filter((k) => k.drafts.include
 export const kindFor = (k: Keyword, d: Draft): Kind => (typeof k.kind === 'string' ? k.kind : k.kind[d] ?? 'any');
 export const exampleFor = (k: Keyword, d: Draft) => k.examples?.[d] ?? k.example;
 
-/** Keywords whose value is a map from user-defined names to schemas or values (their keys are not keywords). */
+//
+// Keywords whose value is a map from user-defined names to schemas or values (their keys are not keywords).
+//
 export const MAP_KINDS: Kind[] = ['schemaMap', 'dependencies', 'stringArrayMap', 'boolMap'];

@@ -1,12 +1,20 @@
 {
   "name": "schema-explorer",
   "private": true,
-  "workspaces": ["client", "server"],
+  "workspaces": [
+    "client",
+    "server"
+  ],
   "scripts": {
     "dev": "concurrently -n server,client -c blue,magenta \"npm:dev -w server\" \"npm:dev -w client\"",
     "build": "npm run build -w client",
     "typecheck": "npm run typecheck -w client && npm run typecheck -w server",
-    "start": "npm run start -w server"
+    "start": "npm run start -w server",
+    "lint": "eslint",
+    "lint:fix": "eslint --fix"
   },
-  "devDependencies": { "concurrently": "^9.1.2" }
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "type": "module"
 }

@@ -1,3 +1,15 @@
+// ----------------------------------------------------------------------------------
+//  Name:    templates.ts
+//  Author:  Mark Casey
+//
+//  Purpose: Starter schema templates with matching sample data.
+//
+//  Exported API:
+//   • Template                     → interface
+//   • TEMPLATES                    → constant
+// ----------------------------------------------------------------------------------
+
+// ── Imports ─────────────────────────────────────────────
 import { draftUri, type Draft } from './drafts';
 
 export interface Template { id: string; name: string; description: string; build: (d: Draft) => object; sample?: unknown }
@@ -22,7 +34,7 @@ export const TEMPLATES: Template[] = [
       additionalProperties: false,
     }),
     sample: { firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com', age: 36, role: 'admin', tags: ['math'] } },
-  { id: 'refs', name: 'Reusable definitions', description: `Uses $defs/definitions and $ref`,
+  { id: 'refs', name: 'Reusable definitions', description: 'Uses $defs/definitions and $ref',
     build: (d) => ({
       $schema: draftUri(d), title: 'Order', type: 'object',
       [defsKey(d)]: {

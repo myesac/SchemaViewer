@@ -1,3 +1,15 @@
+// ----------------------------------------------------------------------------------
+//  Name:    App.tsx
+//  Author:  Mark Casey
+//
+//  Purpose: Main application shell: toolbar, design/code/data panes, sidebar, dialogs and
+//           the state that keeps the design view, code editor and validation in sync.
+//
+//  Exported API:
+//   • App()                        → function
+// ----------------------------------------------------------------------------------
+
+// ── Imports ─────────────────────────────────────────────
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen, CircleCheck, CircleX, FilePlus2, FolderOpen, Download, Library, Moon, Save, Sun, Upload, WandSparkles, AlertTriangle,
@@ -9,7 +21,7 @@ import { DiagramView } from './components/DiagramView';
 import { CommandPalette, type Command } from './components/CommandPalette';
 import { DiffDialog, type Side } from './components/DiffDialog';
 import { KEYWORDS } from './lib/keywords';
-import type { TreeNode } from './lib/schemaModel';
+import type { TreeNode } from './lib/schema-model';
 import { InferDialog, MigrateDialog } from './components/ToolDialogs';
 import { generateSample } from './lib/sample';
 import { migrate } from './lib/migrate';
@@ -23,13 +35,13 @@ import { DesignView, type Op } from './components/DesignView';
 import { Inspector } from './components/Inspector';
 import { DRAFTS, detectDraft, draftUri, type Draft } from './lib/drafts';
 import { parseJson, validateAll, type Problem, type ValidationResult } from './lib/validator';
-import { decodePointer, findKey, keywordAt, nodeRange, pathAt, schemaPathRange, walk } from './lib/jsonPaths';
+import { decodePointer, findKey, keywordAt, nodeRange, pathAt, schemaPathRange, walk } from './lib/json-paths';
 import { configureJson, DATA_URI, SCHEMA_URI } from './lib/monaco';
 import { TEMPLATES } from './lib/templates';
 import { api } from './lib/api';
 import { openLocalFile, saveLocalFile } from './lib/files';
-import { buildTree, idOf, indexTree, isObj, nodeForPath, typeInfo, type Seg } from './lib/schemaModel';
-import { addDefinition, addProperty, setAt } from './lib/schemaEdits';
+import { buildTree, idOf, indexTree, isObj, nodeForPath, typeInfo, type Seg } from './lib/schema-model';
+import { addDefinition, addProperty, setAt } from './lib/schema-edits';
 
 const SESSION_KEY = 'schema-explorer.session.v1';
 interface Doc { id?: number; name: string }
@@ -39,18 +51,33 @@ interface Session {
 }
 
 const pretty = (v: unknown) => JSON.stringify(v, null, 2);
+
 function defaultSession(): Session {
+
   const t = TEMPLATES.find((x) => x.id === 'person')!;
   return { schemaText: pretty(t.build('2020-12')), dataText: pretty(t.sample), draft: '2020-12', doc: { name: 'Untitled' }, savedText: '', theme: 'dark', helpOpen: true };
+
 }
+
 function loadSession(): Session {
-  try { return { ...defaultSession(), ...JSON.parse(localStorage.getItem(SESSION_KEY) ?? '{}') }; } catch { return defaultSession(); }
+
+  try {
+
+    return { ...defaultSession(), ...JSON.parse(localStorage.getItem(SESSION_KEY) ?? '{}') };
+
+  } catch {
+
+    return defaultSession();
+
+  }
+
 }
 
 type Mode = 'design' | 'split' | 'code';
 type PaneKey = 'design' | 'code' | 'data';
 
 export default function App() {
+
   const initial = useMemo(loadSession, []);
   const [schemaText, setSchemaText] = useState(initial.schemaText);
   const [dataText, setDataText] = useState(initial.dataText);
@@ -91,244 +118,669 @@ export default function App() {
   const parsed = useMemo(() => parseJson(schemaText), [schemaText]);
   const lastGood = useRef<unknown>(parsed.value);
   const syntaxOk = parsed.errors.length === 0;
-  if (syntaxOk) lastGood.current = parsed.value;
+
+  if (syntaxOk) {
+
+    lastGood.current = parsed.value;
+
+  }
+
   const schemaValue = lastGood.current;
   const tree = useMemo(() => buildTree(schemaValue, draft), [schemaValue, draft]);
   const index = useMemo(() => indexTree(tree), [tree]);
   const selected = nodeForPath(index, selPath) ?? tree;
 
   const notify = useCallback((text: string, kind: 'ok' | 'err' = 'ok') => {
+
     setToast({ text, kind });
     window.setTimeout(() => setToast((t) => (t?.text === text ? null : t)), 3200);
+
   }, []);
 
   useEffect(() => {
+
     const t = setTimeout(() => {
+
       setResult(validateAll(schemaText, dataText, draft, externals));
       configureJson(draft, syntaxOk ? parsed.value : null);
+
     }, 250);
     return () => clearTimeout(t);
+
   }, [schemaText, dataText, draft, externals]);
 
   // Load schemas referenced by external $refs (library $id or remote URL), recursively.
   useEffect(() => {
-    if (!syntaxOk) return;
+
+    if (!syntaxOk) {
+
+      return;
+
+    }
+
     const t = setTimeout(() => {
+
       const need = externalDocs(parsed.value).filter((u) => !externals[u]);
-      for (const [, e] of Object.entries(externals)) if (e.status === 'ok') need.push(...externalDocs(e.schema).filter((u) => !externals[u]));
+
+      for (const [, e] of Object.entries(externals)) {
+
+        if (e.status === 'ok') {
+
+          need.push(...externalDocs(e.schema).filter((u) => !externals[u]));
+
+        }
+
+      }
+
       const uniq = [...new Set(need)];
-      if (!uniq.length) return;
+
+      if (!uniq.length) {
+
+        return;
+
+      }
+
       setExternals((x) => ({ ...x, ...Object.fromEntries(uniq.map((u) => [u, { status: 'loading' } as External])) }));
-      for (const u of uniq) resolveExternal(u).then((r) => setExternals((x) => ({ ...x, [u]: r })));
+
+      for (const u of uniq) {
+
+        resolveExternal(u).then((r) => setExternals((x) => ({ ...x, [u]: r })));
+
+      }
+
     }, 400);
     return () => clearTimeout(t);
+
   }, [schemaText, externals]);
 
   const usages = useMemo(() => usageCounts(schemaValue), [schemaValue]);
   const dataParsed = useMemo(() => parseJson(dataText), [dataText]);
 
   useEffect(() => {
+
     const t = setTimeout(() => localStorage.setItem(SESSION_KEY, JSON.stringify(
       { schemaText, dataText, draft, doc, savedText, theme, helpOpen: sideOpen, sideTab, mode, dataOpen, designView } satisfies Session)), 400);
     return () => clearTimeout(t);
+
   }, [schemaText, dataText, draft, doc, savedText, theme, sideOpen, sideTab, mode, dataOpen, designView]);
 
-  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
-  useEffect(() => { document.title = `${dirty ? '● ' : ''}${doc.name} · Schema Explorer`; }, [doc.name, dirty]);
+  useEffect(() => {
 
-  /** Problems mapped onto tree nodes, so the design view can flag them. */
+    document.documentElement.dataset.theme = theme;
+
+  }, [theme]);
+  useEffect(() => {
+
+    document.title = `${dirty ? '● ' : ''}${doc.name} · Schema Explorer`;
+
+  }, [doc.name, dirty]);
+
+  //
+  // Problems mapped onto tree nodes, so the design view can flag them.
+  //
   const marks = useMemo(() => {
+
     const m = new Map<string, 'error' | 'warning'>();
+
     const mark = (segs: string[], sev: 'error' | 'warning') => {
+
       const n = nodeForPath(index, typedPath(schemaValue, segs));
-      if (n && m.get(n.id) !== 'error') m.set(n.id, sev);
+
+      if (n && m.get(n.id) !== 'error') {
+
+        m.set(n.id, sev);
+
+      }
+
     };
-    for (const p of result.schemaProblems) mark(decodePointer(p.path), p.severity);
-    for (const p of result.dataProblems) if (p.schemaPath) mark(decodePointer(p.schemaPath).slice(0, -1), 'error');
+
+    for (const p of result.schemaProblems) {
+
+      mark(decodePointer(p.path), p.severity);
+
+    }
+
+    for (const p of result.dataProblems) {
+
+      if (p.schemaPath) {
+
+        mark(decodePointer(p.schemaPath).slice(0, -1), 'error');
+
+      }
+
+    }
+
     return m;
+
   }, [result, index, schemaValue]);
 
   const confirmDiscard = () => !dirty || confirm('You have unsaved changes to the schema. Discard them?');
 
   const loadSchema = (text: string, d: Doc, saved: string) => {
+
     const detected = detectDraft(parseJson(text).value);
-    if (detected) setDraft(detected);
+
+    if (detected) {
+
+      setDraft(detected);
+
+    }
+
     setSchemaText(text); setDoc(d); setSavedText(saved); setTab('schema'); setSelPath([]);
+
   };
 
   const changeDraft = (d: Draft) => {
-    if (d === draft) return;
-    if (syntaxOk && migrate(parsed.value, draft, d).notes.length > 1) return setMigrating({ to: d, switchOnly: true });
+
+    if (d === draft) {
+
+      return;
+
+    }
+
+    if (syntaxOk && migrate(parsed.value, draft, d).notes.length > 1) {
+
+      return setMigrating({ to: d, switchOnly: true });
+
+    }
+
     switchDraft(d);
+
   };
+
   const switchDraft = (d: Draft) => {
+
     setDraft(d); setMigrating(null);
-    if (syntaxOk && isObj(parsed.value) && '$schema' in parsed.value) setSchemaText(setAt(schemaText, ['$schema'], draftUri(d)));
+
+    if (syntaxOk && isObj(parsed.value) && '$schema' in parsed.value) {
+
+      setSchemaText(setAt(schemaText, ['$schema'], draftUri(d)));
+
+    }
+
   };
 
   const newFromTemplate = (id: string) => {
+
     const t = TEMPLATES.find((x) => x.id === id)!;
     setSchemaText(pretty(t.build(draft))); setDataText(t.sample !== undefined ? pretty(t.sample) : '');
     setDoc({ name: 'Untitled' }); setSavedText(''); setDialog(null); setSelPath([]);
+
   };
 
   const save = async (name = doc.name) => {
+
     try {
+
       const rec = doc.id
         ? await api.update(doc.id, { name, draft, content: schemaText, sample: dataText })
         : await api.create({ name, draft, content: schemaText, sample: dataText });
       setDoc({ id: rec.id, name: rec.name }); setSavedText(schemaText); setDialog(null);
       notify(`Saved “${rec.name}”`);
-    } catch (e) { notify((e as Error).message, 'err'); }
+
+    } catch (e) {
+
+      notify((e as Error).message, 'err');
+
+    }
+
   };
+
   const requestSave = () => (doc.id ? save() : setDialog('save'));
 
   const openFromLibrary = async (id: number) => {
-    if (!confirmDiscard()) return;
+
+    if (!confirmDiscard()) {
+
+      return;
+
+    }
+
     try {
+
       const r = await api.get(id);
       setDraft(r.draft); loadSchema(r.content, { id: r.id, name: r.name }, r.content);
-      if (r.sample) setDataText(r.sample);
+
+      if (r.sample) {
+
+        setDataText(r.sample);
+
+      }
+
       setDialog(null);
-    } catch (e) { notify((e as Error).message, 'err'); }
+
+    } catch (e) {
+
+      notify((e as Error).message, 'err');
+
+    }
+
   };
+
   const restoreVersion = async (schemaId: number, versionId: number) => {
-    if (!confirmDiscard()) return;
+
+    if (!confirmDiscard()) {
+
+      return;
+
+    }
+
     const [s, v] = await Promise.all([api.get(schemaId), api.version(versionId)]);
     setDraft(v.draft); setSchemaText(v.content); setDoc({ id: s.id, name: s.name }); setSavedText(s.content);
     setDialog(null); notify('Old version loaded. Save to make it current.');
+
   };
 
   const openFile = async (target: 'schema' | 'data') => {
-    if (target === 'schema' && !confirmDiscard()) return;
+
+    if (target === 'schema' && !confirmDiscard()) {
+
+      return;
+
+    }
+
     try {
+
       const f = await openLocalFile();
-      if (!f) return;
-      if (target === 'schema') loadSchema(f.text, { name: f.name.replace(/\.json$/i, '') }, '');
-      else { setDataText(f.text); setTab('data'); setDataOpen(true); }
-    } catch (e) { notify((e as Error).message, 'err'); }
+
+      if (!f) {
+
+        return;
+
+      }
+
+      if (target === 'schema') {
+
+        loadSchema(f.text, { name: f.name.replace(/\.json$/i, '') }, '');
+
+      } else {
+
+        setDataText(f.text); setTab('data'); setDataOpen(true);
+
+      }
+
+    } catch (e) {
+
+      notify((e as Error).message, 'err');
+
+    }
+
   };
+
   const download = async () => {
-    try { if (await saveLocalFile(`${doc.name || 'schema'}.schema.json`, schemaText)) notify('Saved to disk'); }
-    catch (e) { notify((e as Error).message, 'err'); }
+
+    try {
+
+      if (await saveLocalFile(`${doc.name || 'schema'}.schema.json`, schemaText)) {
+
+        notify('Saved to disk');
+
+      }
+
+    } catch (e) {
+
+      notify((e as Error).message, 'err');
+
+    }
+
   };
 
   const dropProps = (target: 'schema' | 'data') => ({
-    onDragOver: (e: React.DragEvent) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDropTarget(target); } },
+    onDragOver: (e: React.DragEvent) => {
+
+      if (e.dataTransfer.types.includes('Files')) {
+
+        e.preventDefault(); setDropTarget(target);
+
+      }
+
+    },
     onDragLeave: () => setDropTarget(null),
     onDrop: async (e: React.DragEvent) => {
+
       const f = e.dataTransfer.files[0];
-      if (!f) return;
+
+      if (!f) {
+
+        return;
+
+      }
+
       e.preventDefault(); setDropTarget(null);
       const text = await f.text();
-      if (target === 'schema') { if (confirmDiscard()) loadSchema(text, { name: f.name.replace(/\.json$/i, '') }, ''); }
-      else { setDataText(text); setTab('data'); }
+
+      if (target === 'schema') {
+
+        if (confirmDiscard()) {
+
+          loadSchema(text, { name: f.name.replace(/\.json$/i, '') }, '');
+
+        }
+
+      } else {
+
+        setDataText(text); setTab('data');
+
+      }
+
     },
   });
 
-  // ----- design <-> code sync -----
+  // ── design <-> code sync ────────────────────────────────
   const rangeOfPath = (path: Seg[]) => {
+
     const t = parseJson(schemaText).tree;
-    if (!path.length) return { offset: 0, length: 1 };
+
+    if (!path.length) {
+
+      return { offset: 0, length: 1 };
+
+    }
+
     const segs = path.map(String);
     const key = findKey(t, segs.slice(0, -1), segs[segs.length - 1]);
     return key ? { offset: key.offset, length: key.length } : nodeRange(walk(t, segs).node);
+
   };
+
   const selectPath = (path: Seg[], focusCode = false) => {
+
     setSelPath(path);
+
     if (mode !== 'design' || focusCode) {
-      if (focusCode && mode === 'design') setMode('split');
+
+      if (focusCode && mode === 'design') {
+
+        setMode('split');
+
+      }
+
       const r = rangeOfPath(path);
       // Wait a tick if the code pane is being shown.
       setTimeout(() => schemaEd.current?.reveal(r.offset, r.length, focusCode), focusCode && mode === 'design' ? 50 : 0);
+
     }
+
   };
+
   const goToRef = (ref: string) => {
+
     if (!ref.startsWith('#')) {
+
       const base = isObj(schemaValue) && typeof schemaValue.$id === 'string' ? schemaValue.$id : undefined;
-      let uri = ref; try { uri = new URL(ref, base).href; } catch { /* keep */ }
+      let uri = ref;
+
+      try {
+
+        uri = new URL(ref, base).href;
+
+      } catch { /* keep */ }
+
       const ext = externals[uri.split('#')[0]];
-      if (ext?.status === 'ok' && ext.source === 'library' && ext.libraryId) { openFromLibrary(ext.libraryId); return; }
-      if (/^https?:/.test(uri)) { window.open(uri, '_blank', 'noopener'); return; }
+
+      if (ext?.status === 'ok' && ext.source === 'library' && ext.libraryId) {
+
+        openFromLibrary(ext.libraryId); return;
+
+      }
+
+      if (/^https?:/.test(uri)) {
+
+        window.open(uri, '_blank', 'noopener'); return;
+
+      }
+
       return notify(ext?.error ?? 'Cannot resolve this reference', 'err');
+
     }
+
     if (!ref.startsWith('#/')) {
+
       const target = findAnchorPath(schemaValue, ref.slice(1));
       return target ? selectPath(target) : notify(`Anchor ${ref} not found`, 'err');
+
     }
+
     const path = typedPath(schemaValue, decodePointer(ref));
-    if (!nodeForPath(index, path) || nodeForPath(index, path)!.path.length !== path.length) return notify(`Cannot find ${ref}`, 'err');
+
+    if (!nodeForPath(index, path) || nodeForPath(index, path)!.path.length !== path.length) {
+
+      return notify(`Cannot find ${ref}`, 'err');
+
+    }
+
     selectPath(path);
+
   };
 
   const apply = (op: Op) => {
-    if (!syntaxOk) return notify('Fix the JSON syntax errors before editing in the design view', 'err');
+
+    if (!syntaxOk) {
+
+      return notify('Fix the JSON syntax errors before editing in the design view', 'err');
+
+    }
+
     const r = op(schemaText, parsed.value);
-    if (!r) return;
-    if (typeof r === 'string') { setSchemaText(r); return; }
-    if ('error' in r) return notify(r.error, 'err');
+
+    if (!r) {
+
+      return;
+
+    }
+
+    if (typeof r === 'string') {
+
+      setSchemaText(r); return;
+
+    }
+
+    if ('error' in r) {
+
+      return notify(r.error, 'err');
+
+    }
+
     setSchemaText(r.text);
-    if (r.select) { setSelPath(r.select); if (r.rename) setRenaming(idOf(r.select)); }
+
+    if (r.select) {
+
+      setSelPath(r.select);
+
+      if (r.rename) {
+
+        setRenaming(idOf(r.select));
+
+      }
+
+    }
+
   };
 
   const genSample = (mode: 'all' | 'required') => {
+
     const v = generateSample(parsed.value, parsed.value, { mode });
-    if (dataText.trim() && !confirm('Replace the current data with generated sample data?')) return;
+
+    if (dataText.trim() && !confirm('Replace the current data with generated sample data?')) {
+
+      return;
+
+    }
+
     setDataText(pretty(v)); setDataOpen(true); setTab('data');
     notify('Sample data generated');
+
   };
 
   const onSchemaCursor = (offset: number) => {
+
     const path = pathAt(schemaText, offset);
     setCrumb(path);
     const kw = keywordAt(schemaText, offset, draft);
-    if (kw) setFocusKw(kw);
+
+    if (kw) {
+
+      setFocusKw(kw);
+
+    }
+
     const n = nodeForPath(index, path);
-    if (n && n.id !== idOf(selPath)) setSelPath(n.path);
+
+    if (n && n.id !== idOf(selPath)) {
+
+      setSelPath(n.path);
+
+    }
+
   };
 
-  const openHelp = (kw?: string) => { setSideOpen(true); setSideTab('help'); if (kw) setFocusKw(kw); };
+  const openHelp = (kw?: string) => {
+
+    setSideOpen(true); setSideTab('help');
+
+    if (kw) {
+
+      setFocusKw(kw);
+
+    }
+
+  };
 
   useEffect(() => {
+
     const k = (e: KeyboardEvent) => {
+
       const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setPaletteOpen(true); }
-      else if (mod && e.shiftKey && e.key.toLowerCase() === 'p') { e.preventDefault(); setPaletteOpen(true); }
-      else if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); e.shiftKey ? download() : requestSave(); }
-      else if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); e.shiftKey ? setDialog('library') : openFile('schema'); }
-      else if (mod && e.altKey && e.key.toLowerCase() === 'n') { e.preventDefault(); if (confirmDiscard()) setDialog('new'); }
-      else if (e.key === 'F1') { e.preventDefault(); if (sideOpen && sideTab === 'help') setSideOpen(false); else openHelp(); }
-      else if (mod && e.key === '1') { e.preventDefault(); setMode('design'); }
-      else if (mod && e.key === '2') { e.preventDefault(); setMode('split'); }
-      else if (mod && e.key === '3') { e.preventDefault(); setMode('code'); }
+
+      if (mod && e.key.toLowerCase() === 'k') {
+
+        e.preventDefault(); setPaletteOpen(true);
+
+      } else if (mod && e.shiftKey && e.key.toLowerCase() === 'p') {
+
+        e.preventDefault(); setPaletteOpen(true);
+
+      } else if (mod && e.key.toLowerCase() === 's') {
+
+        e.preventDefault(); e.shiftKey ? download() : requestSave();
+
+      } else if (mod && e.key.toLowerCase() === 'o') {
+
+        e.preventDefault(); e.shiftKey ? setDialog('library') : openFile('schema');
+
+      } else if (mod && e.altKey && e.key.toLowerCase() === 'n') {
+
+        e.preventDefault();
+
+        if (confirmDiscard()) {
+
+          setDialog('new');
+
+        }
+
+      } else if (e.key === 'F1') {
+
+        e.preventDefault();
+
+        if (sideOpen && sideTab === 'help') {
+
+          setSideOpen(false);
+
+        } else {
+
+          openHelp();
+
+        }
+
+      } else if (mod && e.key === '1') {
+
+        e.preventDefault(); setMode('design');
+
+      } else if (mod && e.key === '2') {
+
+        e.preventDefault(); setMode('split');
+
+      } else if (mod && e.key === '3') {
+
+        e.preventDefault(); setMode('code');
+
+      }
+
     };
+
     const pal = () => setPaletteOpen(true);
-    const help = () => { if (sideOpen && sideTab === 'help') setSideOpen(false); else openHelp(); };
+
+    const help = () => {
+
+      if (sideOpen && sideTab === 'help') {
+
+        setSideOpen(false);
+
+      } else {
+
+        openHelp();
+
+      }
+
+    };
+
     window.addEventListener('keydown', k);
     window.addEventListener('se:palette', pal);
     window.addEventListener('se:help', help);
-    return () => { window.removeEventListener('keydown', k); window.removeEventListener('se:palette', pal); window.removeEventListener('se:help', help); };
+
+    return () => {
+
+      window.removeEventListener('keydown', k); window.removeEventListener('se:palette', pal); window.removeEventListener('se:help', help);
+
+    };
+
   });
 
-  // ----- version comparison -----
+  // ── version comparison ──────────────────────────────────
   const compareVersion = (schemaId: number, versionId: number, name?: string) => {
+
     setDialog(null);
     setDiff({ schemaId, name: name ?? doc.name, left: { kind: 'version', id: versionId }, right: schemaId === doc.id ? { kind: 'editor' } : { kind: 'saved' } });
-  };
-  const compareWithSaved = () => {
-    if (!doc.id) return notify('Save the schema to the library first to compare versions', 'err');
-    setDiff({ schemaId: doc.id, name: doc.name, left: { kind: 'saved' }, right: { kind: 'editor' } });
+
   };
 
-  // ----- command palette -----
-  const allNodes = useMemo(() => { const out: TreeNode[] = []; const w = (n: TreeNode) => { out.push(n); n.children.forEach(w); }; w(tree); return out; }, [tree]);
+  const compareWithSaved = () => {
+
+    if (!doc.id) {
+
+      return notify('Save the schema to the library first to compare versions', 'err');
+
+    }
+
+    setDiff({ schemaId: doc.id, name: doc.name, left: { kind: 'saved' }, right: { kind: 'editor' } });
+
+  };
+
+  // ── command palette ─────────────────────────────────────
+  const allNodes = useMemo(() => {
+
+    const out: TreeNode[] = [];
+
+    const w = (n: TreeNode) => {
+
+      out.push(n); n.children.forEach(w);
+
+    };
+
+    w(tree); return out;
+
+  }, [tree]);
   const commands: Command[] = [
     { id: 'new', group: 'File', label: 'New schema from template…', keys: 'Ctrl+Alt+N', icon: <FilePlus2 size={14} />, run: () => confirmDiscard() && setDialog('new') },
     { id: 'open', group: 'File', label: 'Open schema file…', keys: 'Ctrl+O', icon: <FolderOpen size={14} />, run: () => openFile('schema') },
     { id: 'open-data', group: 'File', label: 'Open data file…', icon: <FolderOpen size={14} />, run: () => openFile('data') },
     { id: 'library', group: 'File', label: 'Open library…', keys: 'Ctrl+Shift+O', icon: <Library size={14} />, run: () => setDialog('library') },
     { id: 'save', group: 'File', label: 'Save to library', keys: 'Ctrl+S', icon: <Save size={14} />, run: requestSave },
-    { id: 'save-as', group: 'File', label: 'Save to library as new…', icon: <Save size={14} />, run: () => { setDoc({ name: doc.name }); setDialog('save'); } },
+    { id: 'save-as', group: 'File', label: 'Save to library as new…', icon: <Save size={14} />, run: () => {
+
+      setDoc({ name: doc.name }); setDialog('save');
+
+    } },
     { id: 'download', group: 'File', label: 'Save to disk', keys: 'Ctrl+Shift+S', icon: <Download size={14} />, run: download },
     { id: 'compare-saved', group: 'Versions', label: 'Compare editor with last saved', icon: <GitCompare size={14} />, run: compareWithSaved },
     { id: 'history', group: 'Versions', label: 'Compare versions…', icon: <GitCompare size={14} />,
@@ -336,11 +788,47 @@ export default function App() {
     { id: 'v-design', group: 'View', label: 'Design view', keys: 'Ctrl+1', icon: <Network size={14} />, run: () => setMode('design') },
     { id: 'v-split', group: 'View', label: 'Split view', keys: 'Ctrl+2', icon: <Columns2 size={14} />, run: () => setMode('split') },
     { id: 'v-code', group: 'View', label: 'Code view', keys: 'Ctrl+3', icon: <Code2 size={14} />, run: () => setMode('code') },
-    { id: 'v-tree', group: 'View', label: 'Show tree', icon: <ListTree size={14} />, run: () => { setDesignView('tree'); if (mode === 'code') setMode('split'); } },
-    { id: 'v-diagram', group: 'View', label: 'Show diagram', icon: <Workflow size={14} />, run: () => { setDesignView('diagram'); if (mode === 'code') setMode('split'); } },
+    { id: 'v-tree', group: 'View', label: 'Show tree', icon: <ListTree size={14} />, run: () => {
+
+      setDesignView('tree');
+
+      if (mode === 'code') {
+
+        setMode('split');
+
+      }
+
+    } },
+    { id: 'v-diagram', group: 'View', label: 'Show diagram', icon: <Workflow size={14} />, run: () => {
+
+      setDesignView('diagram');
+
+      if (mode === 'code') {
+
+        setMode('split');
+
+      }
+
+    } },
     { id: 'v-data', group: 'View', label: dataOpen ? 'Hide data pane' : 'Show data pane', icon: <FlaskConical size={14} />, run: () => setDataOpen(!dataOpen) },
-    { id: 'v-form', group: 'View', label: 'Show data as form', icon: <FlaskConical size={14} />, run: () => { setDataOpen(true); setDataView('form'); } },
-    { id: 'v-side', group: 'View', label: sideOpen ? 'Hide sidebar' : 'Show inspector', icon: <PanelRight size={14} />, run: () => { if (sideOpen) setSideOpen(false); else { setSideOpen(true); setSideTab('inspector'); } } },
+    { id: 'v-form', group: 'View', label: 'Show data as form', icon: <FlaskConical size={14} />, run: () => {
+
+      setDataOpen(true); setDataView('form');
+
+    } },
+    { id: 'v-side', group: 'View', label: sideOpen ? 'Hide sidebar' : 'Show inspector', icon: <PanelRight size={14} />, run: () => {
+
+      if (sideOpen) {
+
+        setSideOpen(false);
+
+      } else {
+
+        setSideOpen(true); setSideTab('inspector');
+
+      }
+
+    } },
     { id: 'v-help', group: 'View', label: 'Keyword help', keys: 'F1', icon: <BookOpen size={14} />, run: () => openHelp() },
     { id: 'v-theme', group: 'View', label: theme === 'dark' ? 'Light theme' : 'Dark theme', icon: theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />, run: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
     { id: 'e-prop', group: 'Edit', label: 'Add property to selection', keys: 'Ins', icon: <Plus size={14} />, run: () => apply((t, v) => addProperty(t, v, selected.role === 'group' ? [] : selected.path)) },
@@ -361,27 +849,61 @@ export default function App() {
     })),
   ];
 
-  const revealSchema = (p: Problem) => { if (mode === 'design') setMode('split'); setTimeout(() => schemaEd.current?.reveal(p.offset, p.length), 30); };
+  const revealSchema = (p: Problem) => {
+
+    if (mode === 'design') {
+
+      setMode('split');
+
+    }
+
+    setTimeout(() => schemaEd.current?.reveal(p.offset, p.length), 30);
+
+  };
+
   const revealData = (p: Problem) => dataEd.current?.reveal(p.offset, p.length);
+
   const showRule = (p: Problem) => {
+
     const r = schemaPathRange(parseJson(schemaText).tree, p.schemaPath!);
     const segs = decodePointer(p.schemaPath).slice(0, -1);
     setSelPath(typedPath(schemaValue, segs));
-    if (mode !== 'design') schemaEd.current?.reveal(r.offset, r.length);
-    if (p.keyword) setFocusKw(p.keyword);
+
+    if (mode !== 'design') {
+
+      schemaEd.current?.reveal(r.offset, r.length);
+
+    }
+
+    if (p.keyword) {
+
+      setFocusKw(p.keyword);
+
+    }
+
   };
+
   const jumpToCrumb = (i: number) => selectPath(crumb.slice(0, i + 1), true);
 
-  // ----- layout -----
+  // ── layout ──────────────────────────────────────────────
   const visible: PaneKey[] = [...(mode !== 'code' ? ['design' as const] : []), ...(mode !== 'design' ? ['code' as const] : []), ...(dataOpen ? ['data' as const] : [])];
+
   const resize = (a: PaneKey, b: PaneKey) => (x: number) => {
+
     const ra = paneRefs.current[a]!.getBoundingClientRect(), rb = paneRefs.current[b]!.getBoundingClientRect();
     const total = ra.width + rb.width, px = Math.min(total - 220, Math.max(220, x - ra.left));
     const sum = weights[a] + weights[b];
     setWeights({ ...weights, [a]: (sum * px) / total, [b]: (sum * (total - px)) / total });
+
   };
+
   const paneStyle = (k: PaneKey) => (visible.includes(k) ? { flex: `${weights[k]} 1 0` } : { display: 'none' });
-  const splitterAfter = (k: PaneKey) => { const i = visible.indexOf(k); return i >= 0 && i < visible.length - 1 ? <Splitter dir="h" onDrag={resize(k, visible[i + 1])} /> : null; };
+
+  const splitterAfter = (k: PaneKey) => {
+
+    const i = visible.indexOf(k); return i >= 0 && i < visible.length - 1 ? <Splitter dir="h" onDrag={resize(k, visible[i + 1])} /> : null;
+
+  };
 
   const schemaErrors = result.schemaProblems.filter((p) => p.severity === 'error').length;
   const schemaWarnings = result.schemaProblems.length - schemaErrors;
@@ -414,12 +936,28 @@ export default function App() {
           {toolsOpen && (
             <div className="menu tools-menu" onMouseLeave={() => setToolsOpen(false)}>
               <div className="menu-section">
-                <button onClick={() => { setToolsOpen(false); setDialog('infer'); }}>Generate schema from JSON…</button>
-                <button disabled={!syntaxOk} onClick={() => { setToolsOpen(false); genSample('all'); }}>Generate sample data</button>
-                <button disabled={!syntaxOk} onClick={() => { setToolsOpen(false); genSample('required'); }}>Generate sample data (required only)</button>
+                <button onClick={() => {
+
+                  setToolsOpen(false); setDialog('infer');
+
+                }}>Generate schema from JSON…</button>
+                <button disabled={!syntaxOk} onClick={() => {
+
+                  setToolsOpen(false); genSample('all');
+
+                }}>Generate sample data</button>
+                <button disabled={!syntaxOk} onClick={() => {
+
+                  setToolsOpen(false); genSample('required');
+
+                }}>Generate sample data (required only)</button>
               </div>
               <div className="menu-section">
-                <button disabled={!syntaxOk} onClick={() => { setToolsOpen(false); setMigrating({ to: draft === '2020-12' ? 'draft-07' : '2020-12', switchOnly: false }); }}>Migrate to another draft…</button>
+                <button disabled={!syntaxOk} onClick={() => {
+
+                  setToolsOpen(false); setMigrating({ to: draft === '2020-12' ? 'draft-07' : '2020-12', switchOnly: false });
+
+                }}>Migrate to another draft…</button>
               </div>
             </div>
           )}
@@ -438,7 +976,11 @@ export default function App() {
       <div className="body">
         <main className="work" ref={workRef}>
           <div className="panes">
-            <section className={`pane ${dropTarget === 'schema' ? 'drop' : ''}`} style={paneStyle('design')} ref={(el) => { paneRefs.current.design = el; }} {...dropProps('schema')}>
+            <section className={`pane ${dropTarget === 'schema' ? 'drop' : ''}`} style={paneStyle('design')} ref={(el) => {
+
+              paneRefs.current.design = el;
+
+            }} {...dropProps('schema')}>
               <div className="pane-head">
                 <span className="pane-title">Design</span>
                 <div className="seg mini">
@@ -454,14 +996,20 @@ export default function App() {
               </div>
               {!syntaxOk && <div className="banner warn"><AlertTriangle size={14} /> The schema has JSON syntax errors, so this is the last valid structure (read-only). Fix the errors in the code.</div>}
               {(() => {
+
                 const dp = { usages, tree, draft, selectedId: selected.id, onSelect: (p: Seg[]) => selectPath(p), apply, marks, renaming, setRenaming,
                   onGoToRef: goToRef, readOnly: !syntaxOk, onUndo: () => schemaEd.current?.undo(), onRedo: () => schemaEd.current?.redo() };
                 return designView === 'diagram' ? <DiagramView {...dp} /> : <DesignView {...dp} />;
+
               })()}
               {dropTarget === 'schema' && <div className="drop-hint"><Upload size={20} /> Drop to open schema</div>}
             </section>
             {splitterAfter('design')}
-            <section className={`pane ${dropTarget === 'schema' ? 'drop' : ''}`} style={paneStyle('code')} ref={(el) => { paneRefs.current.code = el; }} {...dropProps('schema')}>
+            <section className={`pane ${dropTarget === 'schema' ? 'drop' : ''}`} style={paneStyle('code')} ref={(el) => {
+
+              paneRefs.current.code = el;
+
+            }} {...dropProps('schema')}>
               <div className="pane-head">
                 <span className="pane-title">Schema</span>
                 {mode === 'code' && schemaStatus}
@@ -476,7 +1024,11 @@ export default function App() {
               {dropTarget === 'schema' && <div className="drop-hint"><Upload size={20} /> Drop to open schema</div>}
             </section>
             {splitterAfter('code')}
-            <section className={`pane ${dropTarget === 'data' ? 'drop' : ''}`} style={paneStyle('data')} ref={(el) => { paneRefs.current.data = el; }} {...dropProps('data')}>
+            <section className={`pane ${dropTarget === 'data' ? 'drop' : ''}`} style={paneStyle('data')} ref={(el) => {
+
+              paneRefs.current.data = el;
+
+            }} {...dropProps('data')}>
               <div className="pane-head">
                 <span className="pane-title">Data</span>
                 <div className="seg mini">
@@ -497,15 +1049,17 @@ export default function App() {
                   onChange={(v) => setDataText(v === undefined ? '' : pretty(v))} />
               )}
               <div className={dataView === 'form' ? 'hidden-editor' : 'editor-wrap'}>
-              <JsonEditor ref={dataEd} uri={DATA_URI} value={dataText} onChange={setDataText} problems={result.dataProblems} theme={theme}
-                placeholder="Paste or drop a JSON document here to validate it…" />
+                <JsonEditor ref={dataEd} uri={DATA_URI} value={dataText} onChange={setDataText} problems={result.dataProblems} theme={theme}
+                  placeholder="Paste or drop a JSON document here to validate it…" />
               </div>
               {dropTarget === 'data' && <div className="drop-hint"><Upload size={20} /> Drop to validate this file</div>}
             </section>
           </div>
           <Splitter dir="v" onDrag={(y) => {
+
             const r = workRef.current!.getBoundingClientRect();
             setProblemsH(Math.min(r.height - 160, Math.max(80, r.bottom - y)));
+
           }} />
           <div style={{ height: problemsH }} className="problems-wrap">
             <ProblemsPanel result={result} tab={tab} onTab={setTab} hasData={hasData}
@@ -522,7 +1076,7 @@ export default function App() {
             </div>
             {sideTab === 'inspector'
               ? <Inspector usages={usagesOf(schemaValue, selected.path)} onSelectPath={(p) => selectPath(p)} key={selected.id} node={selected} value={schemaValue} draft={draft} apply={apply} readOnly={!syntaxOk}
-                  onHelp={openHelp} onGoToRef={goToRef} onShowInCode={(p) => selectPath(p, true)} />
+                onHelp={openHelp} onGoToRef={goToRef} onShowInCode={(p) => selectPath(p, true)} />
               : <HelpPanel draft={draft} focus={focusKw} onClose={() => setSideOpen(false)} />}
           </aside>
         )}
@@ -531,46 +1085,130 @@ export default function App() {
       {dialog === 'new' && <NewDialog draft={draft} onPick={newFromTemplate} onClose={() => setDialog(null)} />}
       {dialog === 'save' && <SaveDialog initial={doc.name === 'Untitled' ? '' : doc.name} onSave={save} onClose={() => setDialog(null)} />}
       {dialog === 'library' && <LibraryDialog currentId={doc.id} onOpen={openFromLibrary} onRestore={restoreVersion} onCompare={compareVersion} onClose={() => setDialog(null)}
-        onDeleted={(id) => { if (id === doc.id) { setDoc({ name: doc.name }); setSavedText(''); } }} />}
+        onDeleted={(id) => {
+
+          if (id === doc.id) {
+
+            setDoc({ name: doc.name }); setSavedText('');
+
+          }
+
+        }} />}
       {dialog === 'infer' && <InferDialog dataText={dataText} draft={draft} onClose={() => setDialog(null)}
-        onApply={(sch) => { setSchemaText(pretty(sch)); setDoc(doc.id ? doc : { name: (sch as { title?: string }).title || 'Untitled' }); setSelPath([]); setDialog(null); notify('Schema generated. Undo with Ctrl+Z in the code.'); }} />}
+        onApply={(sch) => {
+
+          setSchemaText(pretty(sch)); setDoc(doc.id ? doc : { name: (sch as { title?: string }).title || 'Untitled' }); setSelPath([]); setDialog(null); notify('Schema generated. Undo with Ctrl+Z in the code.');
+
+        }} />}
       {migrating && <MigrateDialog value={parsed.value} from={draft} initialTo={migrating.to} onClose={() => setMigrating(null)}
         onSwitchOnly={migrating.switchOnly ? switchDraft : undefined}
-        onApply={(sch, to) => { setDraft(to); setSchemaText(pretty(sch)); setMigrating(null); setSelPath([]); notify(`Migrated to ${DRAFTS.find((d) => d.id === to)!.label}`); }} />}
+        onApply={(sch, to) => {
+
+          setDraft(to); setSchemaText(pretty(sch)); setMigrating(null); setSelPath([]); notify(`Migrated to ${DRAFTS.find((d) => d.id === to)!.label}`);
+
+        }} />}
       {paletteOpen && <CommandPalette commands={commands} onClose={() => setPaletteOpen(false)} />}
       {diff && <DiffDialog schemaId={diff.schemaId} name={diff.name} editorText={schemaText} editorIsThisSchema={diff.schemaId === doc.id}
         initialLeft={diff.left} initialRight={diff.right} theme={theme} onClose={() => setDiff(null)}
-        onRestore={(sid, vid) => { setDiff(null); restoreVersion(sid, vid); }} />}
+        onRestore={(sid, vid) => {
+
+          setDiff(null); restoreVersion(sid, vid);
+
+        }} />}
       {toast && <div className={`toast ${toast.kind}`}>{toast.text}</div>}
     </div>
   );
+
 }
 
-/** Convert pointer segments to a typed path (numbers for array indices), following the actual value. */
+//
+// Convert pointer segments to a typed path (numbers for array indices), following the actual value.
+//
 function findAnchorPath(v: unknown, name: string, path: Seg[] = []): Seg[] | undefined {
-  if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) { const r = findAnchorPath(v[i], name, [...path, i]); if (r) return r; } return undefined; }
-  if (!isObj(v)) return undefined;
-  if (v.$anchor === name || v.$dynamicAnchor === name || v.$id === `#${name}`) return path;
-  for (const [k, x] of Object.entries(v)) { if (k === 'enum' || k === 'const') continue; const r = findAnchorPath(x, name, [...path, k]); if (r) return r; }
+
+  if (Array.isArray(v)) {
+
+    for (let i = 0; i < v.length; i++) {
+
+      const r = findAnchorPath(v[i], name, [...path, i]);
+
+      if (r) {
+
+        return r;
+
+      }
+
+    }
+
+    return undefined;
+
+  }
+
+  if (!isObj(v)) {
+
+    return undefined;
+
+  }
+
+  if (v.$anchor === name || v.$dynamicAnchor === name || v.$id === `#${name}`) {
+
+    return path;
+
+  }
+
+  for (const [k, x] of Object.entries(v)) {
+
+    if (k === 'enum' || k === 'const') {
+
+      continue;
+
+    }
+
+    const r = findAnchorPath(x, name, [...path, k]);
+
+    if (r) {
+
+      return r;
+
+    }
+
+  }
+
   return undefined;
+
 }
 
 function typedPath(value: unknown, segs: string[]): Seg[] {
+
   const out: Seg[] = [];
   let v = value;
+
   for (const s of segs) {
-    if (Array.isArray(v)) { out.push(Number(s)); v = v[Number(s)]; }
-    else { out.push(s); v = isObj(v) ? v[s] : undefined; }
+
+    if (Array.isArray(v)) {
+
+      out.push(Number(s)); v = v[Number(s)];
+
+    } else {
+
+      out.push(s); v = isObj(v) ? v[s] : undefined;
+
+    }
+
   }
+
   return out;
+
 }
 
 function Status({ ok, warn = 0, okText, badText, onClick }: { ok: boolean; warn?: number; okText: string; badText: string; onClick(): void }) {
+
   return (
     <button className={`status ${ok ? (warn ? 'warn' : 'ok') : 'bad'}`} onClick={onClick}>
       {ok ? (warn ? <AlertTriangle size={13} /> : <CircleCheck size={13} />) : <CircleX size={13} />}
       {ok ? (warn ? `${okText} · ${warn} warning${warn === 1 ? '' : 's'}` : okText) : badText}
     </button>
   );
+
 }
 
