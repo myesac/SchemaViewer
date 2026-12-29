@@ -55,6 +55,8 @@ export interface ValidationResult {
   // null = no data to validate
   //
   dataValid: boolean | null;
+  // True while external $ref schemas are still loading (validation is postponed).
+  loadingRefs: boolean;
 }
 
 function makeAjv(draft: Draft): AjvCore {
@@ -257,7 +259,7 @@ const looksLikeKeyword = (k: string) => k.startsWith('$');
 
 export function validateAll(schemaText: string, dataText: string, draft: Draft, externals: Record<string, External> = {}): ValidationResult {
 
-  const result: ValidationResult = { schemaProblems: [], dataProblems: [], schemaUsable: false, dataValid: null };
+  const result: ValidationResult = { schemaProblems: [], dataProblems: [], schemaUsable: false, dataValid: null, loadingRefs: false };
   const s = parseJson(schemaText);
   result.schemaProblems.push(...syntaxProblems(s, 'schema'));
 
@@ -318,6 +320,7 @@ export function validateAll(schemaText: string, dataText: string, draft: Draft, 
   }
 
   const loading = Object.values(externals).some((e) => e.status === 'loading');
+  result.loadingRefs = loading;
 
   let validate: ((d: unknown) => boolean) & { errors?: ErrorObject[] | null } | undefined;
 

@@ -76,6 +76,12 @@ function Empty({ tab, result, hasData }: { tab: string; result: ValidationResult
 
   }
 
+  if (result.loadingRefs) {
+
+    return <div className="empty">Loading referenced schemas…</div>;
+
+  }
+
   if (!result.schemaUsable) {
 
     return <div className="empty">Fix the schema errors first, then the data will be validated.</div>;
