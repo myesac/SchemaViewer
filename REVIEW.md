@@ -2,6 +2,32 @@
 
 Reviewed 29 December 2026, at commit `5a8e67c`, before a major release.
 
+## Status (updated 29 December 2026)
+
+Direction changed during the fixes: schemas and data now live in a local folder opened in the browser (File System Access API), and the server only serves the app. Git pull/push is planned next.
+
+| Item | Status | Commit |
+|---|---|---|
+| C1 network exposure / open proxy | Remote fetching removed. No access control needed: the server stores no data. | fc8a96e, d911267, 57d768e |
+| C2 tests | Vitest suite (54 tests) and CI on GitHub Actions | 48193e9, acf47ee |
+| C3 / U2 slow validation | Compiled schema cached (data edits ~1 ms); validation in a Web Worker | 3877f55 |
+| C4 bundle size | First download 3.9 MB → 0.96 MB (gzip, trimmed Monaco, cached chunk) | 14f8e5b |
+| C5 stale $ref cache | References reload when the folder, its files or the document change | 57d768e |
+| C6, C7 version restore / library delete | Fixed, then removed with the server library | d8c401c |
+| C8 autosave | Fixed | d8c401c |
+| C9 form preview | Fixed | 610994c |
+| C10 remote fetch size | Removed with remote fetching | fc8a96e |
+| C11 App.tsx size | 1,525 → ~1,200 lines: hooks, Toolbar, session. Further splitting (panes) possible | 44f98f1, d1f9970 |
+| C12 virtualisation | **Open**: needs profiling in a browser first | |
+| U1 generate overwrites | Fixed | 90b91ee |
+| U3 accessibility | Tree, menus, dialogs, tabs, problems | 2de9958, e4cc323 |
+| U4 contrast | Fixed | 9194db4 |
+| U5 / U9 toolbar | File menu, icon-only below 1400/1180 px, overlay sidebar below 1100 px. **Not checked visually** | d1f9970 |
+| U6 confirm() | In-app dialog with Save / Discard / Cancel | 90000fb |
+| U7 loading message | Fixed | 810140a |
+| U8 target size | Fixed | a2b082a |
+| Ideas | Done: explain link, tree find box, CI. Not done: diagram focus mode. Dropped (no server library): library export/import, server status | |
+
 ## 1. Summary
 
 **Overall health: good for a prototype.**
