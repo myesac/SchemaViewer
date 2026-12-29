@@ -12,6 +12,7 @@
 // ── Imports ─────────────────────────────────────────────
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CornerDownLeft, Search } from 'lucide-react';
+import { useFocusTrap } from '../lib/focus';
 
 export interface Command {
   id: string;
@@ -134,15 +135,18 @@ export function CommandPalette({ commands, onClose }: { commands: Command[]; onC
 
   };
 
+  const box = useRef<HTMLDivElement>(null);
+  useFocusTrap(box);
+
   // Group headings only when browsing; a ranked flat list when searching.
   let lastGroup = '';
   return (
     <div className="backdrop palette-backdrop" onMouseDown={onClose}>
-      <div className="palette" onMouseDown={(e) => e.stopPropagation()}>
+      <div ref={box} className="palette" role="dialog" aria-modal="true" aria-label="Command palette" onMouseDown={(e) => e.stopPropagation()}>
         <div className="pal-input">
           <Search size={16} />
           <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
-            placeholder="Type a command, a property name or a keyword…" spellCheck={false} />
+            placeholder="Type a command, a property name or a keyword…" spellCheck={false} aria-label="Search commands" />
           <kbd>Esc</kbd>
         </div>
         <div className="pal-list" ref={list}>

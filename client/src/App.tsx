@@ -1304,10 +1304,10 @@ export default function App() {
         </main>
         {sideOpen && (
           <aside className="side">
-            <div className="side-tabs">
-              <button className={sideTab === 'inspector' ? 'active' : ''} onClick={() => setSideTab('inspector')}><SlidersHorizontal size={14} /> Inspector</button>
-              <button className={sideTab === 'help' ? 'active' : ''} onClick={() => setSideTab('help')}><BookOpen size={14} /> Help</button>
-              <button className={sideTab === 'files' ? 'active' : ''} onClick={() => setSideTab('files')}><Files size={14} /> Files</button>
+            <div className="side-tabs" role="tablist" aria-label="Sidebar">
+              <button role="tab" aria-selected={sideTab === 'inspector'} className={sideTab === 'inspector' ? 'active' : ''} onClick={() => setSideTab('inspector')}><SlidersHorizontal size={14} /> Inspector</button>
+              <button role="tab" aria-selected={sideTab === 'help'} className={sideTab === 'help' ? 'active' : ''} onClick={() => setSideTab('help')}><BookOpen size={14} /> Help</button>
+              <button role="tab" aria-selected={sideTab === 'files'} className={sideTab === 'files' ? 'active' : ''} onClick={() => setSideTab('files')}><Files size={14} /> Files</button>
               <div className="spacer" />
               <button className="icon" onClick={() => setSideOpen(false)} title="Close sidebar"><X size={15} /></button>
             </div>

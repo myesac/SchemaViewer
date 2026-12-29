@@ -16,6 +16,7 @@ import { ArrowRight, CircleMinus, CirclePlus, PenLine, X } from 'lucide-react';
 import { monaco } from '../lib/monaco';
 import { diffJson, short } from '../lib/json-diff';
 import { parseJson } from '../lib/validator';
+import { useFocusTrap } from '../lib/focus';
 import { walk } from '../lib/json-paths';
 
 //
@@ -35,6 +36,17 @@ export function DiffDialog(p: Props) {
 
   const [inline, setInline] = useState(false);
   const host = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useFocusTrap(box);
+
+  useEffect(() => {
+
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && p.onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+
+  }, [p.onClose]);
+
   const diffEd = useRef<monaco.editor.IStandaloneDiffEditor | undefined>(undefined);
 
   const a = p.left.text, b = p.right.text;
@@ -123,10 +135,10 @@ export function DiffDialog(p: Props) {
 
   return (
     <div className="backdrop" onMouseDown={p.onClose}>
-      <div className="modal diff-modal" onMouseDown={(e) => e.stopPropagation()}>
+      <div ref={box} role="dialog" aria-modal="true" aria-labelledby="diff-title" tabIndex={-1} className="modal diff-modal" onMouseDown={(e) => e.stopPropagation()}>
         <header>
-          <h2>{p.title}</h2>
-          <button className="icon" onClick={p.onClose}><X size={16} /></button>
+          <h2 id="diff-title">{p.title}</h2>
+          <button className="icon" onClick={p.onClose} aria-label="Close"><X size={16} /></button>
         </header>
         <div className="diff-bar">
           <span className="diff-side">{p.left.label}</span>

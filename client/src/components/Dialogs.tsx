@@ -12,7 +12,8 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useFocusTrap } from '../lib/focus';
 import { FileJson, X } from 'lucide-react';
 import { TEMPLATES } from '../lib/templates';
 import { draftLabel, type Draft } from '../lib/drafts';
@@ -26,10 +27,13 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
     return () => window.removeEventListener('keydown', k);
 
   }, [onClose]);
+  const box = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useFocusTrap(box);
   return (
     <div className="backdrop" onMouseDown={onClose}>
-      <div className={`modal ${wide ? 'wide' : ''}`} onMouseDown={(e) => e.stopPropagation()}>
-        <header><h2>{title}</h2><button className="icon" onClick={onClose}><X size={16} /></button></header>
+      <div ref={box} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={`modal ${wide ? 'wide' : ''}`} onMouseDown={(e) => e.stopPropagation()}>
+        <header><h2 id={titleId}>{title}</h2><button className="icon" onClick={onClose} aria-label="Close"><X size={16} /></button></header>
         {children}
       </div>
     </div>

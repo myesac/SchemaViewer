@@ -27,6 +27,7 @@ import {
   setItems, setRequired, wrapIn, type EditResult,
 } from '../lib/schema-edits';
 import type { Draft } from '../lib/drafts';
+import { menuKeyDown } from '../lib/focus';
 
 export type Op = (text: string, value: unknown) => string | EditResult | { error: string } | null;
 
@@ -269,9 +270,10 @@ export function DesignView(p: DesignProps) {
   };
 
   return (
-    <div className="design" tabIndex={0} onKeyDown={onKey} ref={listRef}>
-      {rows.map(({ node, level, guides }) => (
-        <Row key={node.id} node={node} level={level} guides={guides} p={p}
+    <div className="design" tabIndex={0} onKeyDown={onKey} ref={listRef}
+      role="tree" aria-label="Schema structure" aria-activedescendant={selIndex >= 0 ? `tn-${selIndex}` : undefined}>
+      {rows.map(({ node, level, guides }, i) => (
+        <Row key={node.id} domId={`tn-${i}`} node={node} level={level} guides={guides} p={p}
           selected={node.id === selectedId}
           open={isOpen(node, level)}
           toggle={() => setOpen({ ...open, [node.id]: !isOpen(node, level) })}
@@ -290,14 +292,18 @@ export function DesignView(p: DesignProps) {
           }}
           renaming={renaming === node.id} />
       ))}
-      {menu && <NodeMenu {...menu} p={p} draft={draft} close={() => setMenu(null)} />}
+      {menu && <NodeMenu {...menu} p={p} draft={draft} close={() => {
+
+        setMenu(null); listRef.current?.focus();
+
+      }} />}
     </div>
   );
 
 }
 
-function Row({ node, level, guides, selected, open, toggle, onMenu, renaming, onCommitRename, p, drag, setDrag }: {
-  node: TreeNode; level: number; guides: boolean[]; selected: boolean; open: boolean; toggle(): void; onMenu(x: number, y: number): void;
+function Row({ domId, node, level, guides, selected, open, toggle, onMenu, renaming, onCommitRename, p, drag, setDrag }: {
+  domId: string; node: TreeNode; level: number; guides: boolean[]; selected: boolean; open: boolean; toggle(): void; onMenu(x: number, y: number): void;
   renaming: boolean; onCommitRename(name: string): void; p: DesignProps;
   drag: { node: TreeNode; over?: string } | null; setDrag(d: { node: TreeNode; over?: string } | null): void;
 }) {
@@ -316,6 +322,11 @@ function Row({ node, level, guides, selected, open, toggle, onMenu, renaming, on
   return (
     <div
       data-id={node.id}
+      id={domId}
+      role="treeitem"
+      aria-level={level + 1}
+      aria-selected={selected}
+      aria-expanded={node.children.length ? open : undefined}
       className={`row role-${node.role} ${selected ? 'sel' : ''} ${drag?.over === node.id && dropOk ? 'drop-before' : ''}`}
       onClick={() => p.onSelect(node.path)}
       onDoubleClick={() => node.children.length ? toggle() : node.mapPath && !p.readOnly && p.setRenaming(node.id)}
@@ -467,6 +478,7 @@ export function NodeMenu({ x, y, node, p, draft, close }: { x: number; y: number
     const off = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && close();
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
     window.addEventListener('mousedown', off); window.addEventListener('keydown', esc);
+    ref.current!.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus();
 
     return () => {
 
@@ -587,11 +599,11 @@ export function NodeMenu({ x, y, node, p, draft, close }: { x: number; y: number
   sections.push(edit);
 
   return (
-    <div className="menu" ref={ref} style={{ left: pos.x, top: pos.y }} role="menu">
+    <div className="menu" ref={ref} style={{ left: pos.x, top: pos.y }} role="menu" aria-label={`Actions for ${node.key ?? 'root'}`} onKeyDown={(e) => menuKeyDown(e, close)}>
       {sections.filter((x) => x.length).map((items, i) => (
         <div key={i} className="menu-section">
           {items.map((it) => (
-            <button key={it.label} role="menuitem" className={it.danger ? 'danger' : ''} disabled={it.disabled} onClick={it.run}>
+            <button key={it.label} role="menuitem" tabIndex={-1} className={it.danger ? 'danger' : ''} disabled={it.disabled} onClick={it.run}>
               <span className="mi">{it.icon}</span>{it.label}{it.keys && <kbd>{it.keys}</kbd>}
             </button>
           ))}
