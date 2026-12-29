@@ -36,6 +36,7 @@ import { DesignView, type Op } from './components/DesignView';
 import { Inspector } from './components/Inspector';
 import { DRAFTS, detectDraft, draftUri, type Draft } from './lib/drafts';
 import { parseJson, validateAll, type Problem, type ValidationResult } from './lib/validator';
+import { createValidationClient } from './lib/validation-client';
 import { decodePointer, findKey, keywordAt, nodeRange, pathAt, schemaPathRange, walk } from './lib/json-paths';
 import { configureJson, DATA_URI, SCHEMA_URI } from './lib/monaco';
 import { TEMPLATES } from './lib/templates';
@@ -95,7 +96,13 @@ export default function App() {
   const [sideTab, setSideTab] = useState<SideTab>(initial.sideTab ?? 'inspector');
   const [mode, setMode] = useState<Mode>(initial.mode ?? 'split');
   const [dataOpen, setDataOpen] = useState(initial.dataOpen ?? true);
-  const [result, setResult] = useState<ValidationResult>(() => validateAll(initial.schemaText, initial.dataText, initial.draft));
+  // Small schemas are checked at once; a large one waits for the worker rather than block start-up.
+  const [result, setResult] = useState<ValidationResult>(() => (initial.schemaText.length < 50_000
+    ? validateAll(initial.schemaText, initial.dataText, initial.draft)
+    : { schemaProblems: [], dataProblems: [], schemaUsable: false, dataValid: null, loadingRefs: true }));
+  const validator = useMemo(() => createValidationClient(setResult), []);
+
+  useEffect(() => () => validator.dispose(), [validator]);
   const [tab, setTab] = useState<'schema' | 'data'>('schema');
   const [dialog, setDialog] = useState<'new' | 'save' | 'save-data' | 'infer' | null>(null);
   const [migrating, setMigrating] = useState<{ to: Draft; switchOnly: boolean } | null>(null);
@@ -154,12 +161,13 @@ export default function App() {
 
   useEffect(() => {
 
+    // Validation runs in a worker; configuring Monaco's schema is cheap.
     const t = setTimeout(() => {
 
-      setResult(validateAll(schemaText, dataText, draft, externals, baseUri));
+      validator.validate(schemaText, dataText, draft, externals, baseUri);
       configureJson(draft, syntaxOk ? parsed.value : null);
 
-    }, 250);
+    }, 150);
     return () => clearTimeout(t);
 
   }, [schemaText, dataText, draft, externals, baseUri]);

@@ -258,10 +258,33 @@ function lintKeywords(value: unknown, tree: Node | undefined, draft: Draft): Pro
 // At the root we flag every unknown key; deeper down only things that look like a typo of a keyword ($-prefixed or camelCase near-miss).
 const looksLikeKeyword = (k: string) => k.startsWith('$');
 
+const NO_EXTERNALS: Record<string, External> = Object.freeze({}) as Record<string, External>;
+type Validate = ((d: unknown) => boolean) & { errors?: ErrorObject[] | null };
+
+// The last schema checked and compiled. Compiling is the slow part (about a second for a
+// 200 KB schema), so edits to the data alone reuse it.
+let schemaCache: {
+  key:        string;
+  externals:  Record<string, External>;
+  problems:   Problem[];
+  usable:     boolean;
+  loadingRefs: boolean;
+  validate:   Validate | null;
+} | null = null;
+
 //
 // @param baseUri - URI of the open file (see baseUriFor); relative $refs resolve against it
 //
-export function validateAll(schemaText: string, dataText: string, draft: Draft, externals: Record<string, External> = {}, baseUri?: string): ValidationResult {
+export function validateAll(schemaText: string, dataText: string, draft: Draft, externals: Record<string, External> = NO_EXTERNALS, baseUri?: string): ValidationResult {
+
+  const key = `${draft}\u0000${baseUri ?? ''}\u0000${schemaText}`;
+
+  if (schemaCache && schemaCache.key === key && schemaCache.externals === externals) {
+
+    const c = schemaCache;
+    return withData({ schemaProblems: [...c.problems], dataProblems: [], schemaUsable: c.usable, dataValid: null, loadingRefs: c.loadingRefs }, dataText, c.validate);
+
+  }
 
   const result: ValidationResult = { schemaProblems: [], dataProblems: [], schemaUsable: false, dataValid: null, loadingRefs: false };
   const s = parseJson(schemaText);
@@ -326,7 +349,7 @@ export function validateAll(schemaText: string, dataText: string, draft: Draft, 
   const loading = Object.values(externals).some((e) => e.status === 'loading');
   result.loadingRefs = loading;
 
-  let validate: ((d: unknown) => boolean) & { errors?: ErrorObject[] | null } | undefined;
+  let validate: Validate | undefined;
 
   if (!loading && !result.schemaProblems.some((p) => p.severity === 'error')) {
 
@@ -344,11 +367,12 @@ export function validateAll(schemaText: string, dataText: string, draft: Draft, 
 
   }
 
+  schemaCache = { key, externals, problems: [...result.schemaProblems], usable: result.schemaUsable, loadingRefs: loading, validate: validate ?? null };
   return withData(result, dataText, validate ?? null);
 
 }
 
-function withData(result: ValidationResult, dataText: string, validate: (((d: unknown) => boolean) & { errors?: ErrorObject[] | null }) | null): ValidationResult {
+function withData(result: ValidationResult, dataText: string, validate: Validate | null): ValidationResult {
 
   if (!dataText.trim()) {
 

@@ -85,6 +85,27 @@ describe('validation', () => {
 
   });
 
+  it('reuses the compiled schema for data edits without mixing up results', () => {
+
+    const schema = '{"type":"object","properties":{"n":{"type":"integer"}}}';
+    expect(validateAll(schema, '{"n":1}', '2020-12').dataValid).toBe(true);
+    expect(validateAll(schema, '{"n":"x"}', '2020-12').dataProblems).toHaveLength(1);
+    expect(validateAll(schema, '{"n":2}', '2020-12').dataProblems).toHaveLength(0);
+    expect(validateAll(schema, '{"n":"x"}', 'draft-07').dataValid).toBe(false);
+    expect(validateAll(schema.replace('integer', 'string'), '{"n":"x"}', '2020-12').dataValid).toBe(true);
+
+  });
+
+  it('recompiles when the external schemas change', () => {
+
+    const schema = '{"$ref":"https://e.com/a"}';
+    const a = { 'https://e.com/a': { status: 'ok' as const, schema: { type: 'string' } } };
+    const b = { 'https://e.com/a': { status: 'ok' as const, schema: { type: 'number' } } };
+    expect(validateAll(schema, '"x"', '2020-12', a).dataValid).toBe(true);
+    expect(validateAll(schema, '"x"', '2020-12', b).dataValid).toBe(false);
+
+  });
+
   it('reports JSON syntax errors in the schema', () => {
 
     expect(validateAll('{"type": ', '', '2020-12').schemaUsable).toBe(false);
