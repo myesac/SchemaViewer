@@ -2588,7 +2588,3 @@ kbd {
     display: flex;
     gap: 4px;
 }
-
-.error-banner.flush {
-    margin: 0;
-}

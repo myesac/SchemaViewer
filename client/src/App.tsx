@@ -29,7 +29,7 @@ import { externalDocs, resolveExternal, usageCounts, usagesOf, type External } f
 import { JsonEditor, type JsonEditorHandle } from './components/JsonEditor';
 import { ProblemsPanel } from './components/ProblemsPanel';
 import { HelpPanel } from './components/HelpPanel';
-import { LibraryDialog, NewDialog, SaveDialog, TokenDialog } from './components/Dialogs';
+import { LibraryDialog, NewDialog, SaveDialog } from './components/Dialogs';
 import { Splitter } from './components/Splitter';
 import { DesignView, type Op } from './components/DesignView';
 import { Inspector } from './components/Inspector';
@@ -38,7 +38,7 @@ import { parseJson, validateAll, type Problem, type ValidationResult } from './l
 import { decodePointer, findKey, keywordAt, nodeRange, pathAt, schemaPathRange, walk } from './lib/json-paths';
 import { configureJson, DATA_URI, SCHEMA_URI } from './lib/monaco';
 import { TEMPLATES } from './lib/templates';
-import { api, setTokenPrompt } from './lib/api';
+import { api } from './lib/api';
 import { openLocalFile, saveLocalFile } from './lib/files';
 import { buildTree, idOf, indexTree, isObj, nodeForPath, typeInfo, type Seg } from './lib/schema-model';
 import { addDefinition, addProperty, setAt } from './lib/schema-edits';
@@ -99,14 +99,7 @@ export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [diff, setDiff] = useState<{ schemaId: number; name: string; left: Side; right: Side } | null>(null);
   const [externals, setExternals] = useState<Record<string, External>>({});
-  const [tokenAsk, setTokenAsk] = useState<{ rejected: boolean; resolve(t: string | null): void } | null>(null);
 
-  // The API layer calls this when the server answers 401.
-  useEffect(() => {
-
-    setTokenPrompt((rejected) => new Promise((resolve) => setTokenAsk({ rejected, resolve })));
-
-  }, []);
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null);
   const [focusKw, setFocusKw] = useState<string>();
   const [crumb, setCrumb] = useState<(string | number)[]>([]);
@@ -1160,16 +1153,6 @@ export default function App() {
         onApply={(sch, to) => {
 
           setDraft(to); setSchemaText(pretty(sch)); setMigrating(null); setSelPath([]); notify(`Migrated to ${DRAFTS.find((d) => d.id === to)!.label}`);
-
-        }} />}
-      {tokenAsk && <TokenDialog rejected={tokenAsk.rejected}
-        onSubmit={(t) => {
-
-          tokenAsk.resolve(t); setTokenAsk(null);
-
-        }} onCancel={() => {
-
-          tokenAsk.resolve(null); setTokenAsk(null);
 
         }} />}
       {paletteOpen && <CommandPalette commands={commands} onClose={() => setPaletteOpen(false)} />}
