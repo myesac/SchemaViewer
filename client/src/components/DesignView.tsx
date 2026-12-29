@@ -19,6 +19,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ChevronRight, Plus, MoreHorizontal, ArrowUp, ArrowDown, Copy, Trash2, Pencil, Asterisk, Link2, Layers, Braces, Brackets, PackagePlus, ListTree, CornerDownRight,
+  Search,
 } from 'lucide-react';
 import { encodePointer } from '../lib/json-paths';
 import { COMBINATORS, facets, idOf, typeInfo, typesOf, isObj, type Seg, type TreeNode } from '../lib/schema-model';
@@ -64,8 +65,56 @@ export function DesignView(p: DesignProps) {
   const [menu, setMenu] = useState<{ x: number; y: number; node: TreeNode } | null>(null);
   const [drag, setDrag] = useState<{ node: TreeNode; over?: string } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const [find, setFind] = useState('');
+  const q = find.trim().toLowerCase();
 
-  const isOpen = (n: TreeNode, level: number) => open[n.id] ?? level < 4;
+  // While finding: the nodes that match (name, title or $ref) and their ancestors.
+  const keep = useMemo(() => {
+
+    if (!q) {
+
+      return null;
+
+    }
+
+    const ids = new Set<string>();
+    let count = 0;
+
+    const matches = (n: TreeNode) => {
+
+      const s = n.schema;
+      const text = [n.key, isObj(s) && s.title, isObj(s) && s.$ref].filter((x) => typeof x === 'string').join(' ').toLowerCase();
+      return text.includes(q);
+
+    };
+
+    const visit = (n: TreeNode): boolean => {
+
+      let any = n.role !== 'root' && matches(n);
+      count += any ? 1 : 0;
+
+      for (const c of n.children) {
+
+        any = visit(c) || any;
+
+      }
+
+      if (any) {
+
+        ids.add(n.id);
+
+      }
+
+      return any;
+
+    };
+
+    visit(tree);
+    return Object.assign(ids, { count });
+
+  }, [tree, q]);
+
+  const isOpen = (n: TreeNode, level: number) => (keep ? true : open[n.id] ?? level < 4);
   const rows = useMemo(() => {
 
     const out: { node: TreeNode; level: number; guides: boolean[] }[] = [];
@@ -73,10 +122,11 @@ export function DesignView(p: DesignProps) {
     const visit = (n: TreeNode, level: number, guides: boolean[]) => {
 
       out.push({ node: n, level, guides });
+      const kids = keep ? n.children.filter((c) => keep.has(c.id)) : n.children;
 
-      if (n.children.length && isOpen(n, level)) {
+      if (kids.length && isOpen(n, level)) {
 
-        n.children.forEach((c, i) => visit(c, level + 1, [...guides, i < n.children.length - 1]));
+        kids.forEach((c, i) => visit(c, level + 1, [...guides, i < kids.length - 1]));
 
       }
 
@@ -85,7 +135,7 @@ export function DesignView(p: DesignProps) {
     visit(tree, 0, []);
     return out;
 
-  }, [tree, open]);
+  }, [tree, open, keep]);
 
   // Keep the selected row in view and make sure its ancestors are open.
   useEffect(() => {
@@ -270,33 +320,63 @@ export function DesignView(p: DesignProps) {
   };
 
   return (
-    <div className="design" tabIndex={0} onKeyDown={onKey} ref={listRef}
-      role="tree" aria-label="Schema structure" aria-activedescendant={selIndex >= 0 ? `tn-${selIndex}` : undefined}>
-      {rows.map(({ node, level, guides }, i) => (
-        <Row key={node.id} domId={`tn-${i}`} node={node} level={level} guides={guides} p={p}
-          selected={node.id === selectedId}
-          open={isOpen(node, level)}
-          toggle={() => setOpen({ ...open, [node.id]: !isOpen(node, level) })}
-          onMenu={(x, y) => setMenu({ x, y, node })}
-          drag={drag} setDrag={setDrag}
-          onCommitRename={(name) => {
+    <div className="design-wrap">
+      <label className="tree-find">
+        <Search size={13} />
+        <input placeholder="Find in schema (name, title, $ref)" value={find} aria-label="Find in schema"
+          onChange={(e) => setFind(e.target.value)}
+          onKeyDown={(e) => {
 
-            setRenaming(null);
+            if (e.key === 'Escape') {
 
-            if (name !== node.key) {
+              setFind('');
 
-              apply((t, v) => renameKey(t, v, node, name));
+            } else if (e.key === 'Enter' || e.key === 'ArrowDown') {
+
+              e.preventDefault();
+              const first = rows.find((r) => r.level > 0 && keep?.has(r.node.id) && !r.node.children.some((c) => keep.has(c.id)));
+
+              if (first) {
+
+                onSelect(first.node.path);
+
+              }
+
+              listRef.current?.focus();
 
             }
 
-          }}
-          renaming={renaming === node.id} />
-      ))}
-      {menu && <NodeMenu {...menu} p={p} draft={draft} close={() => {
+          }} />
+        {q && <span className="find-count" aria-live="polite">{keep?.count ?? 0} found</span>}
+      </label>
+      <div className="design" tabIndex={0} onKeyDown={onKey} ref={listRef}
+        role="tree" aria-label="Schema structure" aria-activedescendant={selIndex >= 0 ? `tn-${selIndex}` : undefined}>
+        {rows.map(({ node, level, guides }, i) => (
+          <Row key={node.id} domId={`tn-${i}`} node={node} level={level} guides={guides} p={p}
+            selected={node.id === selectedId}
+            open={isOpen(node, level)}
+            toggle={() => setOpen({ ...open, [node.id]: !isOpen(node, level) })}
+            onMenu={(x, y) => setMenu({ x, y, node })}
+            drag={drag} setDrag={setDrag}
+            onCommitRename={(name) => {
 
-        setMenu(null); listRef.current?.focus();
+              setRenaming(null);
 
-      }} />}
+              if (name !== node.key) {
+
+                apply((t, v) => renameKey(t, v, node, name));
+
+              }
+
+            }}
+            renaming={renaming === node.id} />
+        ))}
+        {menu && <NodeMenu {...menu} p={p} draft={draft} close={() => {
+
+          setMenu(null); listRef.current?.focus();
+
+        }} />}
+      </div>
     </div>
   );
 
