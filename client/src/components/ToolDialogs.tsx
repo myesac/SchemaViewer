@@ -68,7 +68,7 @@ export function InferDialog({ dataText, draft, onApply, onClose }: {
         </div>
         <div className="actions">
           <button onClick={onClose}>Cancel</button>
-          <button className="primary" disabled={!preview} onClick={() => onApply(preview!, true)}>Replace current schema</button>
+          <button className="primary" disabled={!preview} onClick={() => onApply(preview!, true)}>Create schema</button>
         </div>
       </div>
     </Modal>

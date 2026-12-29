@@ -1097,7 +1097,15 @@ export default function App() {
       {dialog === 'infer' && <InferDialog dataText={dataText} draft={draft} onClose={() => setDialog(null)}
         onApply={(sch) => {
 
-          setSchemaText(pretty(sch)); setDoc(doc.id ? doc : { name: (sch as { title?: string }).title || 'Untitled' }); setSelPath([]); setDialog(null); notify('Schema generated. Undo with Ctrl+Z in the code.');
+          if (!confirmDiscard()) {
+
+            return;
+
+          }
+
+          // Always a new, unsaved document, so a library schema is never overwritten by accident.
+          setSchemaText(pretty(sch)); setDoc({ name: (sch as { title?: string }).title || 'Untitled' }); setSavedText('');
+          setSelPath([]); setDialog(null); notify('Schema created as a new document. Save it to add it to the library.');
 
         }} />}
       {migrating && <MigrateDialog value={parsed.value} from={draft} initialTo={migrating.to} onClose={() => setMigrating(null)}
