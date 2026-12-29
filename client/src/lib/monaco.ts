@@ -1,0 +1,26 @@
+import * as monaco from 'monaco-editor';
+import editorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
+import jsonWorker from 'monaco-editor/esm/vs/language/json/json.worker?worker';
+import { editingMetaSchema } from './meta';
+import type { Draft } from './drafts';
+
+self.MonacoEnvironment = { getWorker: (_id, label) => (label === 'json' ? new jsonWorker() : new editorWorker()) };
+
+export const SCHEMA_URI = 'inmemory://editor/schema.json';
+export const DATA_URI = 'inmemory://editor/data.json';
+
+monaco.editor.defineTheme('se-dark', { base: 'vs-dark', inherit: true, rules: [
+  { token: 'string.key.json', foreground: '9cdcfe' }, { token: 'string.value.json', foreground: 'ce9178' } ],
+  colors: { 'editor.background': '#14161c', 'editorGutter.background': '#14161c', 'editor.lineHighlightBackground': '#1c1f27' } });
+monaco.editor.defineTheme('se-light', { base: 'vs', inherit: true, rules: [], colors: { 'editor.background': '#ffffff' } });
+
+/** We do our own diagnostics with Ajv; Monaco's JSON service provides completion/hover only. */
+export function configureJson(draft: Draft, userSchema: unknown) {
+  const schemas: { uri: string; fileMatch: string[]; schema: object }[] = [
+    { uri: `meta://editing/${draft}`, fileMatch: [SCHEMA_URI], schema: editingMetaSchema(draft) },
+  ];
+  if (userSchema && typeof userSchema === 'object') schemas.push({ uri: 'user://schema', fileMatch: [DATA_URI], schema: userSchema });
+  monaco.languages.json.jsonDefaults.setDiagnosticsOptions({ validate: false, enableSchemaRequest: false, schemas });
+}
+
+export { monaco };

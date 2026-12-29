@@ -1,0 +1,91 @@
+import { useMemo, useState } from 'react';
+import { ArrowRight, CircleMinus, PenLine, AlertTriangle } from 'lucide-react';
+import { Modal } from './Dialogs';
+import { inferSchema, type InferOptions } from '../lib/infer';
+import { migrate } from '../lib/migrate';
+import { draftLabel, DRAFTS, type Draft } from '../lib/drafts';
+import { parseJson } from '../lib/validator';
+
+export function InferDialog({ dataText, draft, onApply, onClose }: {
+  dataText: string; draft: Draft; onApply(schema: object, replace: boolean): void; onClose(): void;
+}) {
+  const [source, setSource] = useState(dataText.trim() ? 'data' : 'paste');
+  const [pasted, setPasted] = useState('');
+  const [manySamples, setManySamples] = useState(false);
+  const [o, setO] = useState<InferOptions>({ required: 'present', formats: true, closed: false, enums: false, title: '' });
+  const text = source === 'data' ? dataText : pasted;
+  const parsed = useMemo(() => parseJson(text), [text]);
+  const ok = text.trim() && !parsed.errors.length;
+  const preview = useMemo(() => {
+    if (!ok) return null;
+    const samples = manySamples && Array.isArray(parsed.value) ? parsed.value : [parsed.value];
+    return inferSchema(samples, draft, { ...o, title: o.title || undefined });
+  }, [ok, parsed, o, draft, manySamples]);
+
+  return (
+    <Modal title="Generate schema from JSON" onClose={onClose} wide>
+      <div className="tool-body">
+        <div className="tool-cols">
+          <div className="tool-opts">
+            <div className="seg">
+              <button className={source === 'data' ? 'on' : ''} onClick={() => setSource('data')} disabled={!dataText.trim()}>Use Data pane</button>
+              <button className={source === 'paste' ? 'on' : ''} onClick={() => setSource('paste')}>Paste JSON</button>
+            </div>
+            {source === 'paste' && <textarea className="mono" rows={7} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder='{ "name": "Ada", "age": 36 }' autoFocus />}
+            {text.trim() && parsed.errors.length > 0 && <div className="err-text">The JSON has syntax errors.</div>}
+            <label>Title<input value={o.title} onChange={(e) => setO({ ...o, title: e.target.value })} placeholder="optional" /></label>
+            <label>Required properties
+              <select value={o.required} onChange={(e) => setO({ ...o, required: e.target.value as InferOptions['required'] })}>
+                <option value="present">Present in every sample</option><option value="all">All properties</option><option value="none">None</option>
+              </select>
+            </label>
+            <Check label="Detect formats (date, email, uuid…)" v={o.formats} set={(v) => setO({ ...o, formats: v })} />
+            <Check label="Detect enums from repeated values" v={o.enums} set={(v) => setO({ ...o, enums: v })} />
+            <Check label="Disallow extra properties" v={o.closed} set={(v) => setO({ ...o, closed: v })} />
+            <Check label="Top-level array is a list of samples" v={manySamples} set={setManySamples} />
+          </div>
+          <pre className="tool-preview">{preview ? JSON.stringify(preview, null, 2) : 'The preview appears here.'}</pre>
+        </div>
+        <div className="actions">
+          <button onClick={onClose}>Cancel</button>
+          <button className="primary" disabled={!preview} onClick={() => onApply(preview!, true)}>Replace current schema</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function Check({ label, v, set }: { label: string; v: boolean; set(v: boolean): void }) {
+  return <label className="check"><input type="checkbox" checked={v} onChange={(e) => set(e.target.checked)} />{label}</label>;
+}
+
+export function MigrateDialog({ value, from, initialTo, onApply, onSwitchOnly, onClose }: {
+  value: unknown; from: Draft; initialTo: Draft; onApply(schema: unknown, to: Draft): void; onSwitchOnly?(to: Draft): void; onClose(): void;
+}) {
+  const [to, setTo] = useState<Draft>(initialTo);
+  const r = useMemo(() => migrate(value, from, to), [value, from, to]);
+  const icon = { changed: <PenLine size={13} />, removed: <CircleMinus size={13} />, warning: <AlertTriangle size={13} /> };
+  return (
+    <Modal title="Migrate schema to another draft" onClose={onClose} wide>
+      <div className="tool-body">
+        <div className="migrate-head">
+          <span className="badge-lg">{draftLabel(from)}</span><ArrowRight size={16} />
+          <div className="seg">
+            {DRAFTS.filter((d) => d.id !== from).map((d) => <button key={d.id} className={to === d.id ? 'on' : ''} onClick={() => setTo(d.id)}>{d.label}</button>)}
+          </div>
+        </div>
+        <div className="notes">
+          {r.notes.map((n, i) => (
+            <div key={i} className={`note-row ${n.kind}`}>{icon[n.kind]}<span>{n.message}</span><code>{n.path}</code></div>
+          ))}
+          {r.notes.length <= 1 && <div className="hint">No other changes are needed.</div>}
+        </div>
+        <div className="actions">
+          <button onClick={onClose}>Cancel</button>
+          {onSwitchOnly && <button onClick={() => onSwitchOnly(to)} title="Change the validator draft without rewriting the schema">Only switch draft</button>}
+          <button className="primary" onClick={() => onApply(r.schema, to)}>Migrate to {draftLabel(to)}</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
