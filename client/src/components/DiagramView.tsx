@@ -2,8 +2,8 @@
 //  Name:    DiagramView.tsx
 //  Author:  Mark Casey
 //
-//  Purpose: Boxes-and-arrows diagram of the schema with pan/zoom, collapsible nodes and
-//           $ref arrows; shares selection and editing with the tree view.
+//  Purpose: Boxes-and-arrows diagram of the schema with pan/zoom, collapsible nodes,
+//           $ref arrows and a focus mode; shares selection and editing with the tree view.
 //
 //  Exported API:
 //   • DiagramView()                → function
@@ -11,7 +11,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Asterisk, ChevronsDownUp, ChevronsUpDown, Link2, ListTree, Layers, Maximize, Minus, Plus, Waypoints } from 'lucide-react';
+import { Asterisk, ChevronsDownUp, Focus, ChevronsUpDown, Link2, ListTree, Layers, Maximize, Minus, Plus, Waypoints } from 'lucide-react';
 import { COMBINATORS, facets, idOf, isObj, typeInfo, type Seg, type TreeNode } from '../lib/schema-model';
 import { addProperty, deleteNode, duplicateNode, moveNode, renameKey } from '../lib/schema-edits';
 import { encodePointer, decodePointer } from '../lib/json-paths';
@@ -19,6 +19,12 @@ import { ICON, NodeMenu, RenameInput, canHaveProps, type DesignProps } from './D
 
 // Layout constants (px, unscaled).
 const H = 46, GROUP_H = 30, VGAP = 14, HGAP = 64, PAD = 40;
+
+// Culling: above CULL_MIN boxes only those near the viewport are rendered.
+const CULL_MIN = 150, CULL_MARGIN = 200;
+
+// Whether path a is a prefix of path b (an ancestor of, or the same node as, b).
+const isPrefix = (a: Seg[], b: Seg[]) => a.length <= b.length && a.every((seg, i) => seg === b[i]);
 
 interface LNode { node: TreeNode; x: number; y: number; w: number; h: number; depth: number; kids: LNode[]; hidden: number; parent?: LNode }
 
@@ -54,7 +60,7 @@ function boxWidth(n: TreeNode): number {
 
 }
 
-function layout(root: TreeNode, isOpen: (n: TreeNode, depth: number) => boolean) {
+function layout(root: TreeNode, isOpen: (n: TreeNode, depth: number) => boolean, keep: (n: TreeNode) => boolean = () => true) {
 
   const colW: number[] = [];
   const all: LNode[] = [];
@@ -69,7 +75,7 @@ function layout(root: TreeNode, isOpen: (n: TreeNode, depth: number) => boolean)
 
       if (isOpen(n, depth)) {
 
-        l.kids = n.children.map((c) => build(c, depth + 1, l));
+        l.kids = n.children.filter(keep).map((c) => build(c, depth + 1, l));
 
       } else {
 
@@ -125,11 +131,14 @@ export function DiagramView(p: DesignProps) {
   const [view, setView] = useState({ x: 0, y: 0, k: 1 });
   const [showRefs, setShowRefs] = useState(true);
   const [menu, setMenu] = useState<{ x: number; y: number; node: TreeNode } | null>(null);
+  const [focus, setFocus] = useState<Seg[] | null>(null);
+  const [size, setSize] = useState({ w: 1200, h: 800 });
   const host = useRef<HTMLDivElement>(null);
   const fitted = useRef(false);
 
-  const isOpen = (n: TreeNode, depth: number) => open[n.id] ?? depth < 3;
-  const L = useMemo(() => layout(tree, isOpen), [tree, open]);
+  // Focus mode shows only the focused node's ancestors and its own subtree.
+  const isOpen = (n: TreeNode, depth: number) => open[n.id] ?? (focus ? true : depth < 3);
+  const L = useMemo(() => layout(tree, isOpen, focus ? (n) => isPrefix(n.path, focus) || isPrefix(focus, n.path) : undefined), [tree, open, focus]);
   const byId = useMemo(() => new Map(L.all.map((l) => [l.node.id, l])), [L]);
   const sel = byId.get(selectedId);
 
@@ -171,6 +180,53 @@ export function DiagramView(p: DesignProps) {
 
     const k = Math.min(1, Math.max(0.2, Math.min(r.width / L.width, r.height / L.height)));
     setView({ k, x: (r.width - L.width * k) / 2, y: Math.max(0, (r.height - L.height * k) / 2) });
+
+  };
+
+  // Track the host size for culling.
+  useEffect(() => {
+
+    const el = host.current!;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+
+  }, []);
+
+  // Leave focus mode if the focused node is deleted; fit again when focus changes.
+  useEffect(() => {
+
+    if (focus && !byId.has(idOf(focus))) {
+
+      setFocus(null);
+
+    }
+
+  }, [byId]);
+
+  // A selection made outside the focused branch (from the tree or a $ref) moves the focus.
+  useEffect(() => {
+
+    const path = JSON.parse(selectedId) as Seg[];
+
+    if (focus && path.length && !isPrefix(focus, path) && !isPrefix(path, focus)) {
+
+      setFocus(path);
+
+    }
+
+  }, [selectedId]);
+  useEffect(() => {
+
+    fitted.current = false;
+
+  }, [focus]);
+
+  const toggleFocus = () => {
+
+    const path = JSON.parse(selectedId) as Seg[];
+    setFocus(focus || !path.length ? null : path);
+    setOpen({});
 
   };
 
@@ -239,7 +295,7 @@ export function DiagramView(p: DesignProps) {
 
   const startPan = (e: React.PointerEvent) => {
 
-    if (e.button !== 0 || (e.target as HTMLElement).closest('.dnode, .dgtool')) {
+    if (e.button !== 0 || (e.target as HTMLElement).closest('.dnode, .dgtool, .dfocus')) {
 
       return;
 
@@ -335,6 +391,18 @@ export function DiagramView(p: DesignProps) {
 
     }
 
+    if (e.key === 'Escape' && focus) {
+
+      e.preventDefault(); setFocus(null); return;
+
+    }
+
+    if (e.key.toLowerCase() === 'f' && !mod && !e.altKey) {
+
+      e.preventDefault(); toggleFocus(); return;
+
+    }
+
     switch (e.key) {
       case 'ArrowLeft': e.preventDefault();
 
@@ -416,7 +484,15 @@ export function DiagramView(p: DesignProps) {
 
   };
 
-  // Reference arrows: from a $ref box to its target definition (when both are on screen).
+  // Visible area in canvas coordinates, widened by CULL_MARGIN.
+  const cull = L.all.length > CULL_MIN;
+  const vx0 = -view.x / view.k - CULL_MARGIN, vy0 = -view.y / view.k - CULL_MARGIN;
+  const vx1 = (size.w - view.x) / view.k + CULL_MARGIN, vy1 = (size.h - view.y) / view.k + CULL_MARGIN;
+  const inView = (x0: number, y0: number, x1: number, y1: number) => !cull || (x1 >= vx0 && x0 <= vx1 && y1 >= vy0 && y0 <= vy1);
+  const boxIn = (l: LNode) => l.node.id === selectedId || l.node.id === renaming || inView(l.x, l.y, l.x + l.w, l.y + l.h);
+  const spanIn = (a: LNode, b: LNode) => inView(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x + a.w, b.x + b.w), Math.max(a.y + a.h, b.y + b.h));
+
+  // Reference arrows: from a $ref box to its target definition (when both are laid out).
   const refEdges = showRefs ? L.all.flatMap((l) => {
 
     const s = l.node.schema;
@@ -429,7 +505,7 @@ export function DiagramView(p: DesignProps) {
     }
 
     const target = findTarget(byId, decodePointer(ref));
-    return target ? [{ from: l, to: target }] : [];
+    return target && spanIn(l, target) ? [{ from: l, to: target }] : [];
 
   }) : [];
 
@@ -442,7 +518,7 @@ export function DiagramView(p: DesignProps) {
               <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--t-ref)" />
             </marker>
           </defs>
-          {L.all.map((l) => l.kids.map((c) => (
+          {L.all.map((l) => l.kids.filter((c) => spanIn(l, c)).map((c) => (
             <path key={c.node.id} d={curve(l.x + l.w, l.y + l.h / 2, c.x, c.y + c.h / 2)} className={`edge ${c.node.id === selectedId || l.node.id === selectedId ? 'hl' : ''}`} />
           )))}
           {refEdges.map(({ from, to }) => {
@@ -455,7 +531,7 @@ export function DiagramView(p: DesignProps) {
 
           })}
         </svg>
-        {L.all.map((l) => (
+        {L.all.filter(boxIn).map((l) => (
           <Box key={l.node.id} l={l} p={p} selected={l.node.id === selectedId} open={isOpen(l.node, l.depth)}
             toggle={() => setOpen({ ...open, [l.node.id]: !isOpen(l.node, l.depth) })}
             onMenu={(x, y) => setMenu({ x, y, node: l.node })}
@@ -473,6 +549,12 @@ export function DiagramView(p: DesignProps) {
             }} />
         ))}
       </div>
+      {focus && (
+        <div className="dfocus" role="status">
+          Focused on <b>{byId.get(idOf(focus))?.node.label ?? ''}</b>
+          <button onClick={() => setFocus(null)} title="Show the whole schema (Esc)">Show all</button>
+        </div>
+      )}
       <div className="dgtool">
         <button className="icon" onClick={() => zoom(1 / 1.2)} title="Zoom out (Ctrl+wheel)"><Minus size={14} /></button>
         <button className="zoomlabel" onClick={() => setView((v) => ({ ...v, k: 1 }))} title="Reset to 100%">{Math.round(view.k * 100)}%</button>
@@ -481,6 +563,7 @@ export function DiagramView(p: DesignProps) {
         <button className="icon" onClick={fit} title="Fit to view"><Maximize size={14} /></button>
         <button className="icon" onClick={() => setAll(true)} title="Expand all"><ChevronsUpDown size={14} /></button>
         <button className="icon" onClick={() => setAll(false)} title="Collapse all"><ChevronsDownUp size={14} /></button>
+        <button className={`icon ${focus ? 'on' : ''}`} onClick={toggleFocus} title={focus ? 'Leave focus mode (F)' : 'Focus on the selected node (F)'} aria-pressed={!!focus}><Focus size={14} /></button>
         <button className={`icon ${showRefs ? 'on' : ''}`} onClick={() => setShowRefs(!showRefs)} title="Show $ref arrows"><Waypoints size={14} /></button>
       </div>
       {menu && <NodeMenu {...menu} p={p} draft={draft} close={() => setMenu(null)} />}
