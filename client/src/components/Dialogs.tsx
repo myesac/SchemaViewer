@@ -105,8 +105,18 @@ export function LibraryDialog({ currentId, onOpen, onRestore, onCompare, onClose
 
     }
 
-    await api.remove(s.id).catch((e) => setError(e.message));
-    onDeleted(s.id); load();
+    try {
+
+      await api.remove(s.id);
+      onDeleted(s.id);
+
+    } catch (e) {
+
+      setError((e as Error).message);
+
+    }
+
+    load();
 
   };
 

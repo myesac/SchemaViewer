@@ -194,12 +194,43 @@ export default function App() {
   }, [schemaText, externals]);
 
   const usages = useMemo(() => usageCounts(schemaValue), [schemaValue]);
+  const autosaveWarned = useRef(false);
   const dataParsed = useMemo(() => parseJson(dataText), [dataText]);
 
   useEffect(() => {
 
-    const t = setTimeout(() => localStorage.setItem(SESSION_KEY, JSON.stringify(
-      { schemaText, dataText, draft, doc, savedText, theme, helpOpen: sideOpen, sideTab, mode, dataOpen, designView } satisfies Session)), 400);
+    const t = setTimeout(() => {
+
+      const session: Session = { schemaText, dataText, draft, doc, savedText, theme, helpOpen: sideOpen, sideTab, mode, dataOpen, designView };
+
+      try {
+
+        localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+
+      } catch {
+
+        // Storage is full (usually a very large data document): keep the schema, drop the data.
+        try {
+
+          localStorage.setItem(SESSION_KEY, JSON.stringify({ ...session, dataText: '' }));
+
+        } catch (e) {
+
+          console.error('Autosave failed:', e);
+
+        }
+
+        if (!autosaveWarned.current) {
+
+          autosaveWarned.current = true;
+          notify('The data is too large to autosave in the browser. The schema is still autosaved.', 'err');
+
+        }
+
+      }
+
+    }, 400);
+
     return () => clearTimeout(t);
 
   }, [schemaText, dataText, draft, doc, savedText, theme, sideOpen, sideTab, mode, dataOpen, designView]);
@@ -365,9 +396,17 @@ export default function App() {
 
     }
 
-    const [s, v] = await Promise.all([api.get(schemaId), api.version(versionId)]);
-    setDraft(v.draft); setSchemaText(v.content); setDoc({ id: s.id, name: s.name }); setSavedText(s.content);
-    setDialog(null); notify('Old version loaded. Save to make it current.');
+    try {
+
+      const [s, v] = await Promise.all([api.get(schemaId), api.version(versionId)]);
+      setDraft(v.draft); setSchemaText(v.content); setDoc({ id: s.id, name: s.name }); setSavedText(s.content);
+      setDialog(null); notify('Old version loaded. Save to make it current.');
+
+    } catch (e) {
+
+      notify((e as Error).message, 'err');
+
+    }
 
   };
 
