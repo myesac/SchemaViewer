@@ -9,7 +9,7 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react';
 import { COMBINATORS, isObj, typesOf, type Obj } from '../lib/schema-model';
 import { flatten, generateSample } from '../lib/sample';
@@ -297,8 +297,8 @@ function Choice(p: FieldProps & { s: Obj; comb: string; desc?: string }) {
   void _b;
   const merged = (i: number) => flatten(ctx.root, { allOf: [base, branches[i]] });
 
-  // Guess the active branch: first one whose const/type matches the current value.
-  const guess = () => {
+  // A branch whose const discriminators all match the value identifies it for certain.
+  const constMatch = (): number | null => {
 
     for (let i = 0; i < branches.length; i++) {
 
@@ -321,23 +321,25 @@ function Choice(p: FieldProps & { s: Obj; comb: string; desc?: string }) {
 
     }
 
-    for (let i = 0; i < branches.length; i++) {
-
-      const t = typesOf(flatten(ctx.root, branches[i]));
-
-      if (t.includes(kindOf(value)) || (t.includes('number') && kindOf(value) === 'integer')) {
-
-        return i;
-
-      }
-
-    }
-
-    return 0;
+    return null;
 
   };
 
-  const [chosen, setChosen] = useState<number>(guess);
+  const fitsType = (i: number) => {
+
+    const t = typesOf(flatten(ctx.root, branches[i]));
+    return t.length === 0 || t.includes(kindOf(value)) || (t.includes('number') && kindOf(value) === 'integer');
+
+  };
+
+  const typeMatch = () => branches.findIndex((_, i) => fitsType(i));
+  const [picked, setPicked] = useState<number>(() => constMatch() ?? Math.max(0, typeMatch()));
+
+  // Follow the data when it is edited elsewhere: a const match wins, then keep the
+  // user's pick while the value still fits it, otherwise the first branch that fits.
+  const discriminated = constMatch();
+  const chosen = discriminated ?? (fitsType(picked) ? picked : Math.max(0, typeMatch()));
+  const setChosen = setPicked;
 
   const label = (i: number) => {
 
@@ -364,15 +366,35 @@ function Choice(p: FieldProps & { s: Obj; comb: string; desc?: string }) {
 
 function JsonInput({ value, onChange }: { value: unknown; onChange(v: unknown): void }) {
 
-  const [text, setText] = useState(value === undefined ? '' : JSON.stringify(value));
+  const asText = (v: unknown) => (v === undefined ? '' : JSON.stringify(v));
+  const [text, setText] = useState(asText(value));
   const [bad, setBad] = useState(false);
+  const lastSent = useRef(asText(value));
+
+  // Pick up changes made elsewhere (the JSON tab), but not the echo of our own edits.
+  useEffect(() => {
+
+    const incoming = asText(value);
+
+    if (incoming !== lastSent.current) {
+
+      lastSent.current = incoming;
+      setText(incoming);
+      setBad(false);
+
+    }
+
+  }, [value]);
+
   return <input className={`mono ${bad ? 'bad' : ''}`} value={text} onChange={(e) => {
 
     setText(e.target.value);
 
     try {
 
-      onChange(JSON.parse(e.target.value)); setBad(false);
+      const parsed = JSON.parse(e.target.value);
+      lastSent.current = asText(parsed);
+      onChange(parsed); setBad(false);
 
     } catch {
 
