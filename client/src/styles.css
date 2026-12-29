@@ -13,9 +13,10 @@
     --border-strong: #353a48;
     --text: #e4e6ee;
     --muted: #8b90a0;
-    --faint: #5d6272;
+    --faint: #878c9d;
     --accent: #7c83ff;
     --accent-soft: rgba(124, 131, 255, 0.14);
+    --accent-fill: #5a61ee;
     --ok: #3fcf8e;
     --ok-soft: rgba(63, 207, 142, 0.12);
     --err: #ff6b6b;
@@ -35,9 +36,10 @@
     --border-strong: #cfd3dc;
     --text: #1d2030;
     --muted: #616779;
-    --faint: #9a9fae;
+    --faint: #666b7d;
     --accent: #5157e8;
     --accent-soft: rgba(81, 87, 232, 0.1);
+    --accent-fill: #5157e8;
     --ok: #14945a;
     --ok-soft: rgba(20, 148, 90, 0.1);
     --err: #d93636;
@@ -118,14 +120,14 @@ input:focus-visible {
 }
 
 button.primary {
-    background: var(--accent);
-    border-color: var(--accent);
+    background: var(--accent-fill);
+    border-color: var(--accent-fill);
     color: #fff;
 }
 
 button.primary:hover:not(:disabled) {
     filter: brightness(1.08);
-    background: var(--accent);
+    background: var(--accent-fill);
 }
 
 button.accent {
@@ -205,7 +207,7 @@ input {
 }
 
 .logo {
-    background: var(--accent);
+    background: var(--accent-fill);
     color: #fff;
     font: 700 11px monospace;
     padding: 4px 5px;
@@ -264,7 +266,7 @@ input {
 }
 
 .drafts-seg button.on {
-    background: var(--accent);
+    background: var(--accent-fill);
     color: #fff;
 }
 
@@ -927,7 +929,7 @@ input {
 }
 
 .seg-ctl button.on {
-    background: var(--accent);
+    background: var(--accent-fill);
     color: #fff;
 }
 
@@ -2293,7 +2295,7 @@ select:focus {
 }
 
 .dexp:not(.open) {
-    background: var(--accent);
+    background: var(--accent-fill);
     border-color: var(--accent);
     color: #fff;
 }
