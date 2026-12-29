@@ -28,7 +28,7 @@ In the design tree: arrows to move around, Insert to add a property, F2 to renam
 - **Generate sample data**: fills the Data pane with an example that satisfies the schema (handles $ref, allOf/oneOf, if/then/else, formats and simple patterns).
 - **Form view**: the Data pane's Form tab is a live form generated from the schema; edits write back to the JSON, with errors shown inline.
 - **Migrate**: converts between Draft-07, 2019-09 and 2020-12 (definitions↔$defs, dependencies, tuples, anchors, recursive/dynamic refs, $ref siblings) and lists every change first. Switching draft offers it automatically.
-- **$ref**: definitions show how many references they have. The inspector lists "Used by". External refs are resolved from library schemas (matched by `$id`) or fetched over http(s) through the server.
+- **$ref**: definitions show how many references they have. The inspector lists "Used by". External refs are resolved from library schemas, matched by `$id`. Remote URLs are not fetched.
 
 ## Layout
 - `client/src/lib/keywords.ts`: the keyword reference per draft. It drives the help panel, editor hovers, autocomplete and unknown-keyword warnings.

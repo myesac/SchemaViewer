@@ -3,7 +3,7 @@
 //  Author:  Mark Casey
 //
 //  Purpose: Express API for Schema Explorer: stores schemas and their version history in
-//           SQLite and resolves external $ref targets. Serves the built client in production.
+//           SQLite and resolves external $ref targets against the library. Serves the built client in production.
 //
 //  Exported API (HTTP):
 //   • GET    /api/schemas               → schema summaries
@@ -13,7 +13,7 @@
 //   • DELETE /api/schemas/:id           → delete schema and history
 //   • GET    /api/schemas/:id/versions  → version summaries
 //   • GET    /api/versions/:id          → version record
-//   • GET    /api/resolve?uri=          → external $ref document
+//   • GET    /api/resolve?uri=          → library schema with a matching $id
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
@@ -224,10 +224,11 @@ app.get('/api/versions/:id', (req, res) => {
 
 });
 
-// Resolve an external $ref target: first a library schema whose $id matches, then a remote http(s) fetch.
+// Resolve an external $ref target to a library schema whose $id matches.
+// Remote URLs are deliberately not fetched: the server is shared on a network,
+// and fetching arbitrary URLs would let any client probe internal hosts.
 const norm = (u: string) => u.replace(/#$/, '');
-const remoteCache = new Map<string, { at: number; content: string }>();
-app.get('/api/resolve', async (req, res) => {
+app.get('/api/resolve', (req, res) => {
 
   const uri = typeof req.query.uri === 'string' ? norm(req.query.uri) : '';
 
@@ -255,59 +256,7 @@ app.get('/api/resolve', async (req, res) => {
 
   }
 
-  let url: URL;
-
-  try {
-
-    url = new URL(uri);
-
-  } catch {
-
-    return fail(res, 404, `No library schema has $id ${uri}`);
-
-  }
-
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-
-    return fail(res, 404, `No library schema has $id ${uri}`);
-
-  }
-
-  const cached = remoteCache.get(uri);
-
-  if (cached && Date.now() - cached.at < 10 * 60_000) {
-
-    return res.json({ source: 'remote', content: cached.content });
-
-  }
-
-  try {
-
-    const r = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { Accept: 'application/schema+json, application/json' } });
-
-    if (!r.ok) {
-
-      return fail(res, 502, `Fetching ${uri} failed (${r.status})`);
-
-    }
-
-    const content = await r.text();
-
-    if (content.length > 5_000_000) {
-
-      return fail(res, 502, 'Remote schema is too large');
-
-    }
-
-    JSON.parse(content);
-    remoteCache.set(uri, { at: Date.now(), content });
-    res.json({ source: 'remote', content });
-
-  } catch (e) {
-
-    fail(res, 502, `Could not load ${uri}: ${(e as Error).message}`);
-
-  }
+  fail(res, 404, `No library schema has $id ${uri}. Save the referenced schema to the library to resolve it.`);
 
 });
 

@@ -17,7 +17,7 @@ import { findRefs } from './schema-edits';
 import { encodePointer } from './json-paths';
 import { isObj, type Seg } from './schema-model';
 
-export interface External { status: 'loading' | 'ok' | 'error'; schema?: unknown; error?: string; source?: 'library' | 'remote'; libraryId?: number; name?: string }
+export interface External { status: 'loading' | 'ok' | 'error'; schema?: unknown; error?: string; source?: 'library'; libraryId?: number; name?: string }
 
 //
 // Paths of the $ref keywords that point at `path` (or inside it).

@@ -149,7 +149,7 @@ export default function App() {
 
   }, [schemaText, dataText, draft, externals]);
 
-  // Load schemas referenced by external $refs (library $id or remote URL), recursively.
+  // Load library schemas referenced by external $refs (matched by $id), recursively.
   useEffect(() => {
 
     if (!syntaxOk) {
