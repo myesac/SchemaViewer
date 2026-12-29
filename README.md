@@ -11,13 +11,18 @@ npm run lint       # check code style (npm run lint:fix to apply)
 
 The server listens on all interfaces, port 3001. Set `HOST` / `PORT` to change it. The API has no authentication.
 
-Schemas are stored in `server/data/schemas.db` (SQLite, via Node's built-in `node:sqlite`; Node 22.5+ required).
+## Files
+Schemas and data are files in a folder on your own computer. Click **Folder** (or Ctrl+Shift+O) to open one; the browser remembers it and asks once per visit to allow access again. The server stores nothing, it only serves the app.
+- The **Files** tab in the sidebar lists the folder's schemas (`*.schema.json`, or any file with a json-schema.org `$schema`) and data files. Click one to open it; "as data" / "as schema" opens it in the other pane.
+- **Save** (Ctrl+S) writes the schema, and the data file if it has changes. The first save asks for a file name; sub-folders are allowed (`common/address.schema.json`).
+- Opening local folders needs Chrome or Edge. In other browsers, Open and Download work with single files.
+- Git pull/push is planned; until then, use git on the folder yourself.
 
 ## Shortcuts
 | Keys | Action |
 |---|---|
-| Ctrl+S / Ctrl+Shift+S | Save to library / save to disk |
-| Ctrl+O / Ctrl+Shift+O | Open file / open library |
+| Ctrl+S / Ctrl+Shift+S | Save / save schema as |
+| Ctrl+O / Ctrl+Shift+O | Open a single file / open folder |
 | Ctrl+Alt+N | New schema from template |
 | F1 | Keyword help |
 | Ctrl+Space | Keyword / value suggestions |
@@ -30,13 +35,16 @@ In the design tree: arrows to move around, Insert to add a property, F2 to renam
 - **Generate sample data**: fills the Data pane with an example that satisfies the schema (handles $ref, allOf/oneOf, if/then/else, formats and simple patterns).
 - **Form view**: the Data pane's Form tab is a live form generated from the schema; edits write back to the JSON, with errors shown inline.
 - **Migrate**: converts between Draft-07, 2019-09 and 2020-12 (definitions↔$defs, dependencies, tuples, anchors, recursive/dynamic refs, $ref siblings) and lists every change first. Switching draft offers it automatically.
-- **$ref**: definitions show how many references they have. The inspector lists "Used by". External refs are resolved from library schemas, matched by `$id`. Remote URLs are not fetched.
+- **$ref**: definitions show how many references they have. The inspector lists "Used by". External refs are resolved from the open folder: by relative path (`../common/address.schema.json`) or by a schema's `$id`. Remote URLs are not fetched. Click a reference to open that file.
 
 ## Layout
 - `client/src/lib/keywords.ts`: the keyword reference per draft. It drives the help panel, editor hovers, autocomplete and unknown-keyword warnings.
 - `client/src/lib/validator.ts`: Ajv validation, plain-English errors, and mapping errors to text positions.
 - `client/src/lib/schema-model.ts`, `schema-edits.ts`: the design-view tree, and text-preserving edits.
 - `server/src/index.ts`: REST API (`/api/schemas`, version history, `/api/resolve` for external refs).
+
+## Tests
+`npm test` runs the Vitest suite (client/src/lib/__tests__).
 
 ## Code style
 Follows the MKC coding style guide. `eslint.config.js` enforces the TypeScript rules: braces on every block, blank lines inside blocks and around control structures, single quotes, trailing commas and 2-space indentation. Every source file starts with a Name / Author / Purpose header.

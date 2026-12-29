@@ -12,7 +12,7 @@
 // ── Imports ─────────────────────────────────────────────
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BookOpen, CircleCheck, CircleX, FilePlus2, FolderOpen, Download, Library, Moon, Save, Sun, Upload, WandSparkles, AlertTriangle,
+  BookOpen, CircleCheck, CircleX, FilePlus2, FolderOpen, Download, Files, Moon, Save, Sun, Upload, WandSparkles, AlertTriangle,
   GitCompare, ListTree, Workflow, Command as CommandIcon,
   Network, Columns2, Code2, FlaskConical, PanelRight, SlidersHorizontal, X, Plus, PackagePlus, Wrench, ChevronDown,
 } from 'lucide-react';
@@ -25,11 +25,12 @@ import type { TreeNode } from './lib/schema-model';
 import { InferDialog, MigrateDialog } from './components/ToolDialogs';
 import { generateSample } from './lib/sample';
 import { migrate } from './lib/migrate';
-import { externalDocs, resolveExternal, usageCounts, usagesOf, type External } from './lib/refs';
+import { baseUriFor, externalDocs, resolveExternal, usageCounts, usagesOf, type External } from './lib/refs';
 import { JsonEditor, type JsonEditorHandle } from './components/JsonEditor';
 import { ProblemsPanel } from './components/ProblemsPanel';
 import { HelpPanel } from './components/HelpPanel';
-import { LibraryDialog, NewDialog, SaveDialog } from './components/Dialogs';
+import { NewDialog, SaveDialog } from './components/Dialogs';
+import { FilesPanel } from './components/FilesPanel';
 import { Splitter } from './components/Splitter';
 import { DesignView, type Op } from './components/DesignView';
 import { Inspector } from './components/Inspector';
@@ -38,16 +39,18 @@ import { parseJson, validateAll, type Problem, type ValidationResult } from './l
 import { decodePointer, findKey, keywordAt, nodeRange, pathAt, schemaPathRange, walk } from './lib/json-paths';
 import { configureJson, DATA_URI, SCHEMA_URI } from './lib/monaco';
 import { TEMPLATES } from './lib/templates';
-import { api } from './lib/api';
+import { isFolderAccessSupported, openWorkspace, reconnect, restoreWorkspace, type Workspace, type WorkspaceFile } from './lib/workspace';
 import { openLocalFile, saveLocalFile } from './lib/files';
 import { buildTree, idOf, indexTree, isObj, nodeForPath, typeInfo, type Seg } from './lib/schema-model';
 import { addDefinition, addProperty, setAt } from './lib/schema-edits';
 
 const SESSION_KEY = 'schema-explorer.session.v1';
-interface Doc { id?: number; name: string }
+// path: the file in the open folder (relative), when the document has been saved there.
+interface Doc { path?: string; name: string }
+type SideTab = 'inspector' | 'help' | 'files';
 interface Session {
   schemaText: string; dataText: string; draft: Draft; doc: Doc; savedText: string; theme: 'dark' | 'light'; helpOpen: boolean;
-  sideTab?: 'inspector' | 'help'; mode?: 'design' | 'split' | 'code'; dataOpen?: boolean; designView?: 'tree' | 'diagram';
+  sideTab?: SideTab; dataPath?: string; dataSaved?: string; mode?: 'design' | 'split' | 'code'; dataOpen?: boolean; designView?: 'tree' | 'diagram';
 }
 
 const pretty = (v: unknown) => JSON.stringify(v, null, 2);
@@ -63,7 +66,10 @@ function loadSession(): Session {
 
   try {
 
-    return { ...defaultSession(), ...JSON.parse(localStorage.getItem(SESSION_KEY) ?? '{}') };
+    const s: Session = { ...defaultSession(), ...JSON.parse(localStorage.getItem(SESSION_KEY) ?? '{}') };
+    // Sessions from the server-library era identified documents by id.
+    s.doc = { name: s.doc?.name ?? 'Untitled', path: s.doc?.path };
+    return s;
 
   } catch {
 
@@ -86,19 +92,24 @@ export default function App() {
   const [savedText, setSavedText] = useState(initial.savedText);
   const [theme, setTheme] = useState(initial.theme);
   const [sideOpen, setSideOpen] = useState(initial.helpOpen);
-  const [sideTab, setSideTab] = useState<'inspector' | 'help'>(initial.sideTab ?? 'inspector');
+  const [sideTab, setSideTab] = useState<SideTab>(initial.sideTab ?? 'inspector');
   const [mode, setMode] = useState<Mode>(initial.mode ?? 'split');
   const [dataOpen, setDataOpen] = useState(initial.dataOpen ?? true);
   const [result, setResult] = useState<ValidationResult>(() => validateAll(initial.schemaText, initial.dataText, initial.draft));
   const [tab, setTab] = useState<'schema' | 'data'>('schema');
-  const [dialog, setDialog] = useState<'new' | 'save' | 'library' | 'infer' | null>(null);
+  const [dialog, setDialog] = useState<'new' | 'save' | 'save-data' | 'infer' | null>(null);
   const [migrating, setMigrating] = useState<{ to: Draft; switchOnly: boolean } | null>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [dataView, setDataView] = useState<'json' | 'form'>('json');
   const [designView, setDesignView] = useState<'tree' | 'diagram'>(initial.designView ?? 'tree');
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [diff, setDiff] = useState<{ schemaId: number; name: string; left: Side; right: Side } | null>(null);
+  const [diff, setDiff] = useState<{ title: string; left: Side; right: Side } | null>(null);
   const [externals, setExternals] = useState<Record<string, External>>({});
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [wsNeedsAccess, setWsNeedsAccess] = useState(false);
+  const [wsFiles, setWsFiles] = useState<WorkspaceFile[]>([]);
+  const [dataPath, setDataPath] = useState<string | undefined>(initial.dataPath);
+  const [dataSaved, setDataSaved] = useState(initial.dataSaved ?? '');
 
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null);
   const [focusKw, setFocusKw] = useState<string>();
@@ -114,6 +125,8 @@ export default function App() {
   const workRef = useRef<HTMLDivElement>(null);
   const paneRefs = useRef<Partial<Record<PaneKey, HTMLElement | null>>>({});
   const dirty = schemaText !== savedText;
+  const dataDirty = dataPath !== undefined && dataText !== dataSaved;
+  const wsReady = workspace !== null && !wsNeedsAccess;
 
   // Parsed schema; the design view keeps showing the last valid structure while the text has syntax errors.
   const parsed = useMemo(() => parseJson(schemaText), [schemaText]);
@@ -127,6 +140,7 @@ export default function App() {
   }
 
   const schemaValue = lastGood.current;
+  const baseUri = baseUriFor(schemaValue, doc.path);
   const tree = useMemo(() => buildTree(schemaValue, draft), [schemaValue, draft]);
   const index = useMemo(() => indexTree(tree), [tree]);
   const selected = nodeForPath(index, selPath) ?? tree;
@@ -142,15 +156,22 @@ export default function App() {
 
     const t = setTimeout(() => {
 
-      setResult(validateAll(schemaText, dataText, draft, externals));
+      setResult(validateAll(schemaText, dataText, draft, externals, baseUri));
       configureJson(draft, syntaxOk ? parsed.value : null);
 
     }, 250);
     return () => clearTimeout(t);
 
-  }, [schemaText, dataText, draft, externals]);
+  }, [schemaText, dataText, draft, externals, baseUri]);
 
-  // Load library schemas referenced by external $refs (matched by $id), recursively.
+  // Reload referenced files whenever the folder, its files or this document's location change.
+  useEffect(() => {
+
+    setExternals({});
+
+  }, [workspace, wsFiles, doc.path]);
+
+  // Load schemas from the open folder referenced by external $refs (by $id or relative path), recursively.
   useEffect(() => {
 
     if (!syntaxOk) {
@@ -161,13 +182,13 @@ export default function App() {
 
     const t = setTimeout(() => {
 
-      const need = externalDocs(parsed.value).filter((u) => !externals[u]);
+      const need = externalDocs(parsed.value, baseUri).filter((u) => !externals[u]);
 
       for (const [, e] of Object.entries(externals)) {
 
         if (e.status === 'ok') {
 
-          need.push(...externalDocs(e.schema).filter((u) => !externals[u]));
+          need.push(...externalDocs(e.schema, baseUriFor(e.schema, e.path)).filter((u) => !externals[u]));
 
         }
 
@@ -185,14 +206,14 @@ export default function App() {
 
       for (const u of uniq) {
 
-        resolveExternal(u).then((r) => setExternals((x) => ({ ...x, [u]: r })));
+        resolveExternal(u, wsReady ? workspace : null).then((r) => setExternals((x) => ({ ...x, [u]: r })));
 
       }
 
     }, 400);
     return () => clearTimeout(t);
 
-  }, [schemaText, externals]);
+  }, [schemaText, externals, baseUri, workspace, wsReady]);
 
   const usages = useMemo(() => usageCounts(schemaValue), [schemaValue]);
   const autosaveWarned = useRef(false);
@@ -202,7 +223,7 @@ export default function App() {
 
     const t = setTimeout(() => {
 
-      const session: Session = { schemaText, dataText, draft, doc, savedText, theme, helpOpen: sideOpen, sideTab, mode, dataOpen, designView };
+      const session: Session = { schemaText, dataText, draft, doc, savedText, theme, helpOpen: sideOpen, sideTab, mode, dataOpen, designView, dataPath, dataSaved };
 
       try {
 
@@ -234,7 +255,7 @@ export default function App() {
 
     return () => clearTimeout(t);
 
-  }, [schemaText, dataText, draft, doc, savedText, theme, sideOpen, sideTab, mode, dataOpen, designView]);
+  }, [schemaText, dataText, draft, doc, savedText, theme, sideOpen, sideTab, mode, dataOpen, designView, dataPath, dataSaved]);
 
   useEffect(() => {
 
@@ -287,6 +308,7 @@ export default function App() {
   }, [result, index, schemaValue]);
 
   const confirmDiscard = () => !dirty || confirm('You have unsaved changes to the schema. Discard them?');
+  const confirmDiscardData = () => !dataDirty || confirm(`You have unsaved changes to ${dataPath}. Discard them?`);
 
   const loadSchema = (text: string, d: Doc, saved: string) => {
 
@@ -335,51 +357,145 @@ export default function App() {
   const newFromTemplate = (id: string) => {
 
     const t = TEMPLATES.find((x) => x.id === id)!;
-    setSchemaText(pretty(t.build(draft))); setDataText(t.sample !== undefined ? pretty(t.sample) : '');
+    setSchemaText(pretty(t.build(draft))); setDataText(t.sample !== undefined ? pretty(t.sample) : ''); setDataPath(undefined); setDataSaved('');
     setDoc({ name: 'Untitled' }); setSavedText(''); setDialog(null); setSelPath([]);
 
   };
 
-  const save = async (name = doc.name) => {
+  // ── folder ──────────────────────────────────────────────
+  const adoptWorkspace = (ws: Workspace, granted: boolean) => {
 
-    try {
-
-      const rec = doc.id
-        ? await api.update(doc.id, { name, draft, content: schemaText, sample: dataText })
-        : await api.create({ name, draft, content: schemaText, sample: dataText });
-      setDoc({ id: rec.id, name: rec.name }); setSavedText(schemaText); setDialog(null);
-      notify(`Saved “${rec.name}”`);
-
-    } catch (e) {
-
-      notify((e as Error).message, 'err');
-
-    }
+    setWorkspace(ws); setWsNeedsAccess(!granted); setWsFiles(granted ? [...ws.files] : []);
 
   };
 
-  const requestSave = () => (doc.id ? save() : setDialog('save'));
+  useEffect(() => {
 
-  const openFromLibrary = async (id: number) => {
+    restoreWorkspace().then((r) => r && adoptWorkspace(r.workspace, r.granted));
 
-    if (!confirmDiscard()) {
+  }, []);
 
-      return;
-
-    }
+  const openFolder = async (): Promise<Workspace | null> => {
 
     try {
 
-      const r = await api.get(id);
-      setDraft(r.draft); loadSchema(r.content, { id: r.id, name: r.name }, r.content);
+      const ws = await openWorkspace();
 
-      if (r.sample) {
+      if (ws) {
 
-        setDataText(r.sample);
+        adoptWorkspace(ws, true); setSideOpen(true); setSideTab('files');
+        notify(`Opened “${ws.name}” · ${ws.files.length} JSON file${ws.files.length === 1 ? '' : 's'}`);
 
       }
 
-      setDialog(null);
+      return ws;
+
+    } catch (e) {
+
+      notify((e as Error).message, 'err'); return null;
+
+    }
+
+  };
+
+  const reconnectFolder = async () => {
+
+    if (workspace && await reconnect(workspace).catch(() => false)) {
+
+      adoptWorkspace(workspace, true);
+
+    }
+
+  };
+
+  const refreshFiles = async () => {
+
+    if (workspace && wsReady) {
+
+      setWsFiles([...await workspace.scan()]);
+
+    }
+
+  };
+
+  // A usable folder: the open one, or ask the user to pick one. null if they cancel.
+  const ensureFolder = async (): Promise<Workspace | null> => {
+
+    if (workspace && wsReady) {
+
+      return workspace;
+
+    }
+
+    if (workspace && wsNeedsAccess && await reconnect(workspace).catch(() => false)) {
+
+      adoptWorkspace(workspace, true); return workspace;
+
+    }
+
+    return openFolder();
+
+  };
+
+  const openWsFile = async (file: WorkspaceFile, as: 'schema' | 'data') => {
+
+    if (!workspace || !(as === 'schema' ? confirmDiscard() : confirmDiscardData())) {
+
+      return;
+
+    }
+
+    try {
+
+      const text = await workspace.read(file.path);
+
+      if (as === 'schema') {
+
+        loadSchema(text, { path: file.path, name: file.name }, text);
+
+      } else {
+
+        setDataText(text); setDataPath(file.path); setDataSaved(text); setDataOpen(true); setTab('data');
+
+      }
+
+    } catch (e) {
+
+      notify(`${file.path}: ${(e as Error).message}`, 'err');
+
+    }
+
+  };
+
+  // ── saving ──────────────────────────────────────────────
+  const writeFile = async (ws: Workspace, path: string, text: string) => {
+
+    await ws.write(path, text);
+
+    if (!ws.exists(path)) {
+
+      setWsFiles([...await ws.scan()]);
+
+    }
+
+  };
+
+  const saveSchemaAs = async (path: string) => {
+
+    const ws = workspace;
+
+    if (!ws) {
+
+      return;
+
+    }
+
+    try {
+
+      await writeFile(ws, path, schemaText);
+      setDoc({ path, name: path.split('/').pop()! }); setSavedText(schemaText); setDialog(null);
+      setWsFiles([...await ws.scan()]);
+      notify(`Saved ${path}`);
 
     } catch (e) {
 
@@ -389,9 +505,11 @@ export default function App() {
 
   };
 
-  const restoreVersion = async (schemaId: number, versionId: number) => {
+  const saveDataAs = async (path: string) => {
 
-    if (!confirmDiscard()) {
+    const ws = workspace;
+
+    if (!ws) {
 
       return;
 
@@ -399,13 +517,72 @@ export default function App() {
 
     try {
 
-      const [s, v] = await Promise.all([api.get(schemaId), api.version(versionId)]);
-      setDraft(v.draft); setSchemaText(v.content); setDoc({ id: s.id, name: s.name }); setSavedText(s.content);
-      setDialog(null); notify('Old version loaded. Save to make it current.');
+      await writeFile(ws, path, dataText);
+      setDataPath(path); setDataSaved(dataText); setDialog(null);
+      notify(`Saved ${path}`);
 
     } catch (e) {
 
       notify((e as Error).message, 'err');
+
+    }
+
+  };
+
+  // Ctrl+S: the schema (asking for a name the first time) and the data file if it has changes.
+  const save = async () => {
+
+    if (!isFolderAccessSupported()) {
+
+      return download();
+
+    }
+
+    const ws = await ensureFolder();
+
+    if (!ws) {
+
+      return;
+
+    }
+
+    try {
+
+      if (dataDirty && dataPath) {
+
+        await ws.write(dataPath, dataText); setDataSaved(dataText);
+
+      }
+
+      if (!doc.path) {
+
+        return setDialog('save');
+
+      }
+
+      await ws.write(doc.path, schemaText); setSavedText(schemaText);
+      setWsFiles([...await ws.scan()]);
+      notify(`Saved ${doc.path}${dataDirty && dataPath ? ` and ${dataPath}` : ''}`);
+
+    } catch (e) {
+
+      notify((e as Error).message, 'err');
+
+    }
+
+  };
+
+  const saveAs = async (kind: 'schema' | 'data') => {
+
+    if (!isFolderAccessSupported()) {
+
+      return kind === 'schema' ? download() : saveLocalFile(dataPath?.split('/').pop() ?? 'data.json', dataText).catch((e) => notify(e.message, 'err'));
+
+    }
+
+    if (await ensureFolder()) {
+
+      setDialog(kind === 'schema' ? 'save' : 'save-data');
 
     }
 
@@ -413,7 +590,7 @@ export default function App() {
 
   const openFile = async (target: 'schema' | 'data') => {
 
-    if (target === 'schema' && !confirmDiscard()) {
+    if (!(target === 'schema' ? confirmDiscard() : confirmDiscardData())) {
 
       return;
 
@@ -435,7 +612,7 @@ export default function App() {
 
       } else {
 
-        setDataText(f.text); setTab('data'); setDataOpen(true);
+        setDataText(f.text); setDataPath(undefined); setDataSaved(''); setTab('data'); setDataOpen(true);
 
       }
 
@@ -451,7 +628,7 @@ export default function App() {
 
     try {
 
-      if (await saveLocalFile(`${doc.name || 'schema'}.schema.json`, schemaText)) {
+      if (await saveLocalFile(doc.path ? doc.name : `${doc.name || 'schema'}.schema.json`, schemaText)) {
 
         notify('Saved to disk');
 
@@ -547,20 +724,21 @@ export default function App() {
 
     if (!ref.startsWith('#')) {
 
-      const base = isObj(schemaValue) && typeof schemaValue.$id === 'string' ? schemaValue.$id : undefined;
       let uri = ref;
 
       try {
 
-        uri = new URL(ref, base).href;
+        uri = new URL(ref, baseUri).href;
 
       } catch { /* keep */ }
 
       const ext = externals[uri.split('#')[0]];
 
-      if (ext?.status === 'ok' && ext.source === 'library' && ext.libraryId) {
+      const file = ext?.status === 'ok' && ext.path ? wsFiles.find((x) => x.path === ext.path) : undefined;
 
-        openFromLibrary(ext.libraryId); return;
+      if (file) {
+
+        openWsFile(file, 'schema'); return;
 
       }
 
@@ -702,11 +880,11 @@ export default function App() {
 
       } else if (mod && e.key.toLowerCase() === 's') {
 
-        e.preventDefault(); e.shiftKey ? download() : requestSave();
+        e.preventDefault(); e.shiftKey ? saveAs('schema') : save();
 
       } else if (mod && e.key.toLowerCase() === 'o') {
 
-        e.preventDefault(); e.shiftKey ? setDialog('library') : openFile('schema');
+        e.preventDefault(); e.shiftKey ? openFolder() : openFile('schema');
 
       } else if (mod && e.altKey && e.key.toLowerCase() === 'n') {
 
@@ -776,23 +954,25 @@ export default function App() {
 
   });
 
-  // ── version comparison ──────────────────────────────────
-  const compareVersion = (schemaId: number, versionId: number, name?: string) => {
+  // ── comparison ──────────────────────────────────────────
+  const compareWithSaved = async () => {
 
-    setDialog(null);
-    setDiff({ schemaId, name: name ?? doc.name, left: { kind: 'version', id: versionId }, right: schemaId === doc.id ? { kind: 'editor' } : { kind: 'saved' } });
+    if (!doc.path || !workspace || !wsReady) {
 
-  };
-
-  const compareWithSaved = () => {
-
-    if (!doc.id) {
-
-      return notify('Save the schema to the library first to compare versions', 'err');
+      return notify('Save the schema to a file first to compare it', 'err');
 
     }
 
-    setDiff({ schemaId: doc.id, name: doc.name, left: { kind: 'saved' }, right: { kind: 'editor' } });
+    try {
+
+      const onDisk = await workspace.read(doc.path);
+      setDiff({ title: `Compare · ${doc.path}`, left: { label: `${doc.path} (on disk)`, text: onDisk }, right: { label: 'Editor', text: schemaText } });
+
+    } catch (e) {
+
+      notify((e as Error).message, 'err');
+
+    }
 
   };
 
@@ -814,17 +994,17 @@ export default function App() {
     { id: 'new', group: 'File', label: 'New schema from template…', keys: 'Ctrl+Alt+N', icon: <FilePlus2 size={14} />, run: () => confirmDiscard() && setDialog('new') },
     { id: 'open', group: 'File', label: 'Open schema file…', keys: 'Ctrl+O', icon: <FolderOpen size={14} />, run: () => openFile('schema') },
     { id: 'open-data', group: 'File', label: 'Open data file…', icon: <FolderOpen size={14} />, run: () => openFile('data') },
-    { id: 'library', group: 'File', label: 'Open library…', keys: 'Ctrl+Shift+O', icon: <Library size={14} />, run: () => setDialog('library') },
-    { id: 'save', group: 'File', label: 'Save to library', keys: 'Ctrl+S', icon: <Save size={14} />, run: requestSave },
-    { id: 'save-as', group: 'File', label: 'Save to library as new…', icon: <Save size={14} />, run: () => {
+    { id: 'open-folder', group: 'File', label: 'Open folder…', keys: 'Ctrl+Shift+O', icon: <FolderOpen size={14} />, run: openFolder },
+    { id: 'files', group: 'File', label: 'Show folder files', icon: <Files size={14} />, run: () => {
 
-      setDoc({ name: doc.name }); setDialog('save');
+      setSideOpen(true); setSideTab('files');
 
     } },
-    { id: 'download', group: 'File', label: 'Save to disk', keys: 'Ctrl+Shift+S', icon: <Download size={14} />, run: download },
-    { id: 'compare-saved', group: 'Versions', label: 'Compare editor with last saved', icon: <GitCompare size={14} />, run: compareWithSaved },
-    { id: 'history', group: 'Versions', label: 'Compare versions…', icon: <GitCompare size={14} />,
-      run: () => (doc.id ? setDiff({ schemaId: doc.id, name: doc.name, left: { kind: 'saved' }, right: { kind: 'editor' } }) : notify('Save the schema to the library first', 'err')) },
+    { id: 'save', group: 'File', label: 'Save', keys: 'Ctrl+S', icon: <Save size={14} />, run: save },
+    { id: 'save-as', group: 'File', label: 'Save schema as…', keys: 'Ctrl+Shift+S', icon: <Save size={14} />, run: () => saveAs('schema') },
+    { id: 'save-data-as', group: 'File', label: 'Save data as…', icon: <Save size={14} />, run: () => saveAs('data') },
+    { id: 'download', group: 'File', label: 'Download schema', icon: <Download size={14} />, run: download },
+    { id: 'compare-saved', group: 'File', label: 'Compare editor with file on disk', icon: <GitCompare size={14} />, run: compareWithSaved },
     { id: 'v-design', group: 'View', label: 'Design view', keys: 'Ctrl+1', icon: <Network size={14} />, run: () => setMode('design') },
     { id: 'v-split', group: 'View', label: 'Split view', keys: 'Ctrl+2', icon: <Columns2 size={14} />, run: () => setMode('split') },
     { id: 'v-code', group: 'View', label: 'Code view', keys: 'Ctrl+3', icon: <Code2 size={14} />, run: () => setMode('code') },
@@ -957,12 +1137,18 @@ export default function App() {
         <div className="group">
           <button onClick={() => confirmDiscard() && setDialog('new')} title="New schema (Ctrl+Alt+N)"><FilePlus2 size={16} /> New</button>
           <button onClick={() => openFile('schema')} title="Open a schema file (Ctrl+O)"><FolderOpen size={16} /> Open</button>
-          <button onClick={() => setDialog('library')} title="Schema library (Ctrl+Shift+O)"><Library size={16} /> Library</button>
-          <button onClick={requestSave} title="Save to library (Ctrl+S)" className={dirty ? 'accent' : ''}><Save size={16} /> Save</button>
-          <button onClick={download} title="Save to disk (Ctrl+Shift+S)"><Download size={16} /></button>
+          <button onClick={() => {
+
+            setSideOpen(true); setSideTab('files');
+
+          }} title="Folder files (Ctrl+Shift+O opens a folder)"><Files size={16} /> Folder</button>
+          <button onClick={save} title="Save (Ctrl+S) · Save as: Ctrl+Shift+S" className={dirty || dataDirty ? 'accent' : ''}><Save size={16} /> Save</button>
+          <button onClick={download} title="Download schema" aria-label="Download schema"><Download size={16} /></button>
         </div>
         <div className="doc-name">
-          <input value={doc.name} onChange={(e) => setDoc({ ...doc, name: e.target.value })} onBlur={() => doc.id && doc.name.trim() && api.update(doc.id, { name: doc.name.trim() }).catch(() => {})} spellCheck={false} />
+          {doc.path
+            ? <button className="doc-path" title={`${workspace?.name ?? ''}/${doc.path} · click to save as`} onClick={() => saveAs('schema')}>{doc.path}</button>
+            : <input value={doc.name} onChange={(e) => setDoc({ ...doc, name: e.target.value })} spellCheck={false} aria-label="Document name" />}
           {dirty && <span className="dot" title="Unsaved changes" />}
         </div>
         <div className="spacer" />
@@ -1079,7 +1265,9 @@ export default function App() {
                   <Status ok={result.dataValid === true} okText="Valid" badText={`${result.dataProblems.length} error${result.dataProblems.length === 1 ? '' : 's'}`} onClick={() => setTab('data')} />
                 )}
                 <div className="spacer" />
+                {dataPath && <span className="data-path" title={dataPath}>{dataPath.split('/').pop()}{dataDirty && <span className="dot" title="Unsaved changes" />}</span>}
                 <button className="ghost" onClick={() => openFile('data')}><FolderOpen size={14} /> Open</button>
+                <button className="ghost" onClick={() => saveAs('data')} title="Save data as…" aria-label="Save data as"><Save size={14} /></button>
                 <button className="ghost" onClick={() => dataEd.current?.format()}><WandSparkles size={14} /></button>
                 <button className="ghost" onClick={() => setDataOpen(false)} title="Hide"><X size={14} /></button>
               </div>
@@ -1111,29 +1299,26 @@ export default function App() {
             <div className="side-tabs">
               <button className={sideTab === 'inspector' ? 'active' : ''} onClick={() => setSideTab('inspector')}><SlidersHorizontal size={14} /> Inspector</button>
               <button className={sideTab === 'help' ? 'active' : ''} onClick={() => setSideTab('help')}><BookOpen size={14} /> Help</button>
+              <button className={sideTab === 'files' ? 'active' : ''} onClick={() => setSideTab('files')}><Files size={14} /> Files</button>
               <div className="spacer" />
               <button className="icon" onClick={() => setSideOpen(false)} title="Close sidebar"><X size={15} /></button>
             </div>
             {sideTab === 'inspector'
               ? <Inspector usages={usagesOf(schemaValue, selected.path)} onSelectPath={(p) => selectPath(p)} key={selected.id} node={selected} value={schemaValue} draft={draft} apply={apply} readOnly={!syntaxOk}
                 onHelp={openHelp} onGoToRef={goToRef} onShowInCode={(p) => selectPath(p, true)} />
-              : <HelpPanel draft={draft} focus={focusKw} onClose={() => setSideOpen(false)} />}
+              : sideTab === 'files'
+                ? <FilesPanel workspace={workspace} needsAccess={wsNeedsAccess} supported={isFolderAccessSupported()} files={wsFiles}
+                  schemaPath={doc.path} dataPath={dataPath} onOpenFolder={openFolder} onReconnect={reconnectFolder} onRefresh={refreshFiles} onOpenFile={openWsFile} />
+                : <HelpPanel draft={draft} focus={focusKw} onClose={() => setSideOpen(false)} />}
           </aside>
         )}
       </div>
 
       {dialog === 'new' && <NewDialog draft={draft} onPick={newFromTemplate} onClose={() => setDialog(null)} />}
-      {dialog === 'save' && <SaveDialog initial={doc.name === 'Untitled' ? '' : doc.name} onSave={save} onClose={() => setDialog(null)} />}
-      {dialog === 'library' && <LibraryDialog currentId={doc.id} onOpen={openFromLibrary} onRestore={restoreVersion} onCompare={compareVersion} onClose={() => setDialog(null)}
-        onDeleted={(id) => {
-
-          if (id === doc.id) {
-
-            setDoc({ name: doc.name }); setSavedText('');
-
-          }
-
-        }} />}
+      {dialog === 'save' && workspace && <SaveDialog kind="schema" folder={workspace.name} taken={wsFiles.map((x) => x.path)}
+        initial={doc.path ?? (doc.name === 'Untitled' ? '' : doc.name.replace(/\s+/g, '-').toLowerCase())} onSave={saveSchemaAs} onClose={() => setDialog(null)} />}
+      {dialog === 'save-data' && workspace && <SaveDialog kind="data" folder={workspace.name} taken={wsFiles.map((x) => x.path)}
+        initial={dataPath ?? ''} onSave={saveDataAs} onClose={() => setDialog(null)} />}
       {dialog === 'infer' && <InferDialog dataText={dataText} draft={draft} onClose={() => setDialog(null)}
         onApply={(sch) => {
 
@@ -1143,9 +1328,9 @@ export default function App() {
 
           }
 
-          // Always a new, unsaved document, so a library schema is never overwritten by accident.
+          // Always a new, unsaved document, so an existing file is never overwritten by accident.
           setSchemaText(pretty(sch)); setDoc({ name: (sch as { title?: string }).title || 'Untitled' }); setSavedText('');
-          setSelPath([]); setDialog(null); notify('Schema created as a new document. Save it to add it to the library.');
+          setSelPath([]); setDialog(null); notify('Schema created as a new document. Save it to write it to a file.');
 
         }} />}
       {migrating && <MigrateDialog value={parsed.value} from={draft} initialTo={migrating.to} onClose={() => setMigrating(null)}
@@ -1156,13 +1341,7 @@ export default function App() {
 
         }} />}
       {paletteOpen && <CommandPalette commands={commands} onClose={() => setPaletteOpen(false)} />}
-      {diff && <DiffDialog schemaId={diff.schemaId} name={diff.name} editorText={schemaText} editorIsThisSchema={diff.schemaId === doc.id}
-        initialLeft={diff.left} initialRight={diff.right} theme={theme} onClose={() => setDiff(null)}
-        onRestore={(sid, vid) => {
-
-          setDiff(null); restoreVersion(sid, vid);
-
-        }} />}
+      {diff && <DiffDialog title={diff.title} left={diff.left} right={diff.right} theme={theme} onClose={() => setDiff(null)} />}
       {toast && <div className={`toast ${toast.kind}`}>{toast.text}</div>}
     </div>
   );

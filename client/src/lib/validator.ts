@@ -27,6 +27,7 @@ import { decodePointer, findKey, nodeRange, walk, type Range } from './json-path
 import { getKeyword, kindFor, MAP_KINDS, type Kind } from './keywords';
 import type { External } from './refs';
 import { findRefs } from './schema-edits';
+import { isObj } from './schema-model';
 
 export type Severity = 'error' | 'warning';
 export interface Problem extends Range {
@@ -257,7 +258,10 @@ function lintKeywords(value: unknown, tree: Node | undefined, draft: Draft): Pro
 // At the root we flag every unknown key; deeper down only things that look like a typo of a keyword ($-prefixed or camelCase near-miss).
 const looksLikeKeyword = (k: string) => k.startsWith('$');
 
-export function validateAll(schemaText: string, dataText: string, draft: Draft, externals: Record<string, External> = {}): ValidationResult {
+//
+// @param baseUri - URI of the open file (see baseUriFor); relative $refs resolve against it
+//
+export function validateAll(schemaText: string, dataText: string, draft: Draft, externals: Record<string, External> = {}, baseUri?: string): ValidationResult {
 
   const result: ValidationResult = { schemaProblems: [], dataProblems: [], schemaUsable: false, dataValid: null, loadingRefs: false };
   const s = parseJson(schemaText);
@@ -328,7 +332,9 @@ export function validateAll(schemaText: string, dataText: string, draft: Draft, 
 
     try {
 
-      validate = ajv.compile(schema as never); result.schemaUsable = true;
+      // Give an $id-less schema its file URI so relative $refs to other files resolve.
+      const root = baseUri && isObj(schema) && typeof (schema as Record<string, unknown>).$id !== 'string' ? { $id: baseUri, ...schema } : schema;
+      validate = ajv.compile(root as never); result.schemaUsable = true;
 
     } catch (err) {
 

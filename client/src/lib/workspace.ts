@@ -1,0 +1,391 @@
+// ----------------------------------------------------------------------------------
+//  Name:    workspace.ts
+//  Author:  Mark Casey
+//
+//  Purpose: The local folder the user works in. Uses the File System Access API to
+//           list, read, write and create JSON files, and remembers the folder between
+//           visits (IndexedDB) so it can be reconnected with one click.
+//
+//  Exported API:
+//   • WORKSPACE_BASE               → string
+//   • FileKind                     → type ('schema' | 'data')
+//   • WorkspaceFile                → interface
+//   • isFolderAccessSupported()    → boolean
+//   • Workspace                    → class
+//   • openWorkspace()              → Promise<Workspace | null>
+//   • restoreWorkspace()           → Promise<{ workspace, granted } | null>
+//   • forgetWorkspace()            → Promise<void>
+// ----------------------------------------------------------------------------------
+
+// ── Types ──────────────────────────────────────────────────
+export type FileKind = 'schema' | 'data';
+
+export interface WorkspaceFile {
+  path:     string;          // relative to the folder, '/'-separated
+  name:     string;
+  kind:     FileKind;
+  id?:      string;          // the schema's $id, if any
+  handle:   FileSystemFileHandle;
+}
+
+// The parts of the File System Access API this module uses (not yet in lib.dom for all browsers).
+interface PermissionHandle { queryPermission(o: { mode: 'readwrite' }): Promise<PermissionState>; requestPermission(o: { mode: 'readwrite' }): Promise<PermissionState> }
+type DirHandle = FileSystemDirectoryHandle & PermissionHandle & { values(): AsyncIterable<FileSystemHandle> };
+type Writable = { write(data: string): Promise<void>; close(): Promise<void> };
+
+// ── Constants ──────────────────────────────────────────────
+const DB_NAME     = 'schema-explorer';
+const STORE       = 'handles';
+const ROOT_KEY    = 'workspace';
+const SKIP_DIRS   = new Set(['node_modules', '.git', 'dist', 'build']);
+const MAX_FILES   = 2_000;
+const MAX_BYTES   = 5 * 1024 * 1024;
+
+// Base URI for files in the open folder (used to resolve relative $refs).
+export const WORKSPACE_BASE = 'file:///workspace/';
+
+// ── Support ────────────────────────────────────────────────
+export function isFolderAccessSupported(): boolean {
+
+  return typeof window !== 'undefined' && 'showDirectoryPicker' in window;
+
+}
+
+// ── IndexedDB (remember the folder) ────────────────────────
+function idb<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest): Promise<T> {
+
+  return new Promise((resolve, reject) => {
+
+    const open = indexedDB.open(DB_NAME, 1);
+    open.onupgradeneeded = () => open.result.createObjectStore(STORE);
+    open.onerror = () => reject(open.error);
+
+    open.onsuccess = () => {
+
+      const tx = open.result.transaction(STORE, mode);
+      const req = run(tx.objectStore(STORE));
+      req.onsuccess = () => resolve(req.result as T);
+      req.onerror = () => reject(req.error);
+      tx.oncomplete = () => open.result.close();
+
+    };
+
+  });
+
+}
+
+// ── Workspace ──────────────────────────────────────────────
+export class Workspace {
+  readonly root: DirHandle;
+
+  files: WorkspaceFile[] = [];
+
+  constructor(root: DirHandle) {
+
+    this.root = root;
+
+  }
+
+  get name(): string {
+
+    return this.root.name;
+
+  }
+
+  //
+  // Lists the folder's .json files (recursively), classifying schemas and data.
+  // @returns {Promise<WorkspaceFile[]>}
+  //
+  async scan(): Promise<WorkspaceFile[]> {
+
+    const found: WorkspaceFile[] = [];
+
+    const walk = async (dir: DirHandle, prefix: string) => {
+
+      for await (const entry of dir.values()) {
+
+        if (found.length >= MAX_FILES) {
+
+          return;
+
+        }
+
+        if (entry.kind === 'directory') {
+
+          if (!SKIP_DIRS.has(entry.name) && !entry.name.startsWith('.')) {
+
+            await walk(entry as DirHandle, `${prefix}${entry.name}/`);
+
+          }
+
+        } else if (entry.name.toLowerCase().endsWith('.json')) {
+
+          found.push(await describe(entry as FileSystemFileHandle, `${prefix}${entry.name}`));
+
+        }
+
+      }
+
+    };
+
+    await walk(this.root, '');
+    found.sort((a, b) => a.path.localeCompare(b.path));
+    this.files = found;
+    return found;
+
+  }
+
+  async read(path: string): Promise<string> {
+
+    const file = await (await this.fileHandle(path)).getFile();
+    return file.text();
+
+  }
+
+  async write(path: string, text: string): Promise<void> {
+
+    const handle = await this.fileHandle(path, true);
+    const out = await (handle as unknown as { createWritable(): Promise<Writable> }).createWritable();
+    await out.write(text);
+    await out.close();
+
+  }
+
+  async remove(path: string): Promise<void> {
+
+    const parts = path.split('/');
+    const dir = await this.dirHandle(parts.slice(0, -1));
+    await dir.removeEntry(parts[parts.length - 1]);
+
+  }
+
+  exists(path: string): boolean {
+
+    return this.files.some((f) => f.path === path);
+
+  }
+
+  //
+  // A file name that is not taken yet, e.g. "person.schema.json" → "person-2.schema.json".
+  //
+  uniquePath(wanted: string): string {
+
+    if (!this.exists(wanted)) {
+
+      return wanted;
+
+    }
+
+    const m = /^(.*?)((\.schema)?\.json)$/i.exec(wanted);
+    const [base, ext] = m ? [m[1], m[2]] : [wanted, ''];
+    let i = 2;
+
+    while (this.exists(`${base}-${i}${ext}`)) {
+
+      i++;
+
+    }
+
+    return `${base}-${i}${ext}`;
+
+  }
+
+  //
+  // The file whose $id matches a URI (fragment ignored), or the file at a path
+  // relative to another file.
+  //
+  findById(uri: string): WorkspaceFile | undefined {
+
+    const norm = (u: string) => u.replace(/#.*$/, '').replace(/\/$/, '');
+    return this.files.find((f) => f.id && norm(f.id) === norm(uri));
+
+  }
+
+  findRelative(fromPath: string | undefined, ref: string): WorkspaceFile | undefined {
+
+    const target = resolvePath(fromPath, ref.replace(/#.*$/, ''));
+    return this.files.find((f) => f.path === target);
+
+  }
+
+  private async dirHandle(parts: string[], create = false): Promise<FileSystemDirectoryHandle> {
+
+    let dir: FileSystemDirectoryHandle = this.root;
+
+    for (const p of parts) {
+
+      dir = await dir.getDirectoryHandle(p, { create });
+
+    }
+
+    return dir;
+
+  }
+
+  private async fileHandle(path: string, create = false): Promise<FileSystemFileHandle> {
+
+    const parts = path.split('/');
+    const dir = await this.dirHandle(parts.slice(0, -1), create);
+    return dir.getFileHandle(parts[parts.length - 1], { create });
+
+  }
+}
+
+// ── Helpers ────────────────────────────────────────────────
+async function describe(handle: FileSystemFileHandle, path: string): Promise<WorkspaceFile> {
+
+  const info: WorkspaceFile = { path, name: handle.name, kind: /\.schema\.json$/i.test(handle.name) ? 'schema' : 'data', handle };
+
+  try {
+
+    const file = await handle.getFile();
+
+    if (file.size <= MAX_BYTES) {
+
+      const v = JSON.parse(await file.text());
+
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+
+        if (typeof v.$schema === 'string' && /json-schema\.org/.test(v.$schema)) {
+
+          info.kind = 'schema';
+
+        }
+
+        if (typeof v.$id === 'string') {
+
+          info.id = v.$id;
+
+        }
+
+      }
+
+    }
+
+  } catch {
+
+    // Unreadable or invalid JSON: list it by name only.
+  }
+
+  return info;
+
+}
+
+//
+// Resolves a relative path ("../common/address.schema.json") against a file's folder.
+//
+export function resolvePath(fromPath: string | undefined, rel: string): string {
+
+  const base = fromPath ? fromPath.split('/').slice(0, -1) : [];
+
+  for (const part of rel.replace(/^\.\//, '').split('/')) {
+
+    if (part === '..') {
+
+      base.pop();
+
+    } else if (part && part !== '.') {
+
+      base.push(part);
+
+    }
+
+  }
+
+  return base.join('/');
+
+}
+
+// ── Opening and remembering ────────────────────────────────
+//
+// Asks the user to pick a folder and remembers it.
+// @returns {Promise<Workspace | null>} - null if the user cancels
+//
+export async function openWorkspace(): Promise<Workspace | null> {
+
+  try {
+
+    const root = await (window as unknown as { showDirectoryPicker(o: { mode: 'readwrite' }): Promise<DirHandle> }).showDirectoryPicker({ mode: 'readwrite' });
+    await idb('readwrite', (s) => s.put(root, ROOT_KEY)).catch((e) => console.error('Could not remember the folder:', e));
+    const ws = new Workspace(root);
+    await ws.scan();
+    return ws;
+
+  } catch (e) {
+
+    if ((e as Error).name === 'AbortError') {
+
+      return null;
+
+    }
+
+    throw e;
+
+  }
+
+}
+
+//
+// The folder from the last visit. "granted" is false when the browser needs the user
+// to allow access again (that must happen from a click: call reconnect()).
+//
+export async function restoreWorkspace(): Promise<{ workspace: Workspace; granted: boolean } | null> {
+
+  if (!isFolderAccessSupported()) {
+
+    return null;
+
+  }
+
+  try {
+
+    const root = await idb<DirHandle | undefined>('readonly', (s) => s.get(ROOT_KEY));
+
+    if (!root) {
+
+      return null;
+
+    }
+
+    const ws = new Workspace(root);
+    const granted = (await root.queryPermission({ mode: 'readwrite' })) === 'granted';
+
+    if (granted) {
+
+      await ws.scan();
+
+    }
+
+    return { workspace: ws, granted };
+
+  } catch (e) {
+
+    console.error('Could not restore the folder:', e);
+    return null;
+
+  }
+
+}
+
+//
+// Asks the browser for access to a remembered folder again (needs a user click).
+//
+export async function reconnect(ws: Workspace): Promise<boolean> {
+
+  const ok = (await ws.root.requestPermission({ mode: 'readwrite' })) === 'granted';
+
+  if (ok) {
+
+    await ws.scan();
+
+  }
+
+  return ok;
+
+}
+
+export async function forgetWorkspace(): Promise<void> {
+
+  await idb('readwrite', (s) => s.delete(ROOT_KEY)).catch(() => undefined);
+
+}

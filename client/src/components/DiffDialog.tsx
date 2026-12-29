@@ -2,8 +2,8 @@
 //  Name:    DiffDialog.tsx
 //  Author:  Mark Casey
 //
-//  Purpose: Compares two saved versions (or the editor) with a Monaco diff and a
-//           structural change list.
+//  Purpose: Compares two JSON texts (e.g. the file on disk and the editor) with a
+//           Monaco diff and a structural change list.
 //
 //  Exported API:
 //   • Side                         → type
@@ -12,70 +12,32 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, CircleMinus, CirclePlus, PenLine, RotateCcw, X } from 'lucide-react';
+import { ArrowRight, CircleMinus, CirclePlus, PenLine, X } from 'lucide-react';
 import { monaco } from '../lib/monaco';
-import { api, type VersionSummary } from '../lib/api';
 import { diffJson, short } from '../lib/json-diff';
 import { parseJson } from '../lib/validator';
 import { walk } from '../lib/json-paths';
-import { draftLabel } from '../lib/drafts';
 
 //
-// A side of the comparison: a stored version, the latest saved content, or the editor's current text.
+// One side of the comparison: a label and its text.
 //
-export type Side = { kind: 'version'; id: number } | { kind: 'saved' } | { kind: 'editor' };
+export interface Side { label: string; text: string }
 
 interface Props {
-  schemaId: number;
-  name: string;
-  editorText: string;
-  editorIsThisSchema: boolean;
-  initialLeft: Side;
-  initialRight: Side;
-  theme: 'dark' | 'light';
-  onRestore(schemaId: number, versionId: number): void;
+  title:  string;
+  left:   Side;
+  right:  Side;
+  theme:  'dark' | 'light';
   onClose(): void;
 }
 
-const key = (s: Side) => (s.kind === 'version' ? `v${s.id}` : s.kind);
-const fromKey = (k: string): Side => (k.startsWith('v') ? { kind: 'version', id: Number(k.slice(1)) } : { kind: k as 'saved' | 'editor' });
-const when = (s: string) => new Date(s.replace(' ', 'T') + 'Z').toLocaleString();
-
 export function DiffDialog(p: Props) {
 
-  const [versions, setVersions] = useState<VersionSummary[]>([]);
-  const [left, setLeft] = useState(p.initialLeft);
-  const [right, setRight] = useState(p.initialRight);
-  const [texts, setTexts] = useState<Record<string, string>>({});
-  const [error, setError] = useState<string>();
   const [inline, setInline] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const diffEd = useRef<monaco.editor.IStandaloneDiffEditor | undefined>(undefined);
 
-  useEffect(() => {
-
-    api.versions(p.schemaId).then(setVersions, (e) => setError(e.message));
-    api.get(p.schemaId).then((r) => setTexts((t) => ({ ...t, saved: r.content })), (e) => setError(e.message));
-
-  }, [p.schemaId]);
-
-  // Load the content of whichever versions are picked.
-  useEffect(() => {
-
-    for (const s of [left, right]) {
-
-      if (s.kind === 'version' && texts[key(s)] === undefined) {
-
-        api.version(s.id).then((v) => setTexts((t) => ({ ...t, [key(s)]: v.content })), (e) => setError(e.message));
-
-      }
-
-    }
-
-  }, [left, right]);
-
-  const textOf = (s: Side) => (s.kind === 'editor' ? p.editorText : texts[key(s)]);
-  const a = textOf(left), b = textOf(right);
+  const a = p.left.text, b = p.right.text;
 
   useEffect(() => {
 
@@ -159,35 +121,23 @@ export function DiffDialog(p: Props) {
 
   };
 
-  const options = (
-    <>
-      {p.editorIsThisSchema && <option value="editor">Current editor (unsaved)</option>}
-      <option value="saved">Latest saved</option>
-      {versions.map((v, i) => <option key={v.id} value={`v${v.id}`}>Version {versions.length - i} · {when(v.created_at)} · {draftLabel(v.draft)}</option>)}
-    </>
-  );
-
   return (
     <div className="backdrop" onMouseDown={p.onClose}>
       <div className="modal diff-modal" onMouseDown={(e) => e.stopPropagation()}>
         <header>
-          <h2>Compare versions · {p.name}</h2>
+          <h2>{p.title}</h2>
           <button className="icon" onClick={p.onClose}><X size={16} /></button>
         </header>
         <div className="diff-bar">
-          <select value={key(left)} onChange={(e) => setLeft(fromKey(e.target.value))}>{options}</select>
+          <span className="diff-side">{p.left.label}</span>
           <ArrowRight size={15} />
-          <select value={key(right)} onChange={(e) => setRight(fromKey(e.target.value))}>{options}</select>
+          <span className="diff-side">{p.right.label}</span>
           <div className="spacer" />
           <div className="seg mini">
             <button className={!inline ? 'on' : ''} onClick={() => setInline(false)}>Side by side</button>
             <button className={inline ? 'on' : ''} onClick={() => setInline(true)}>Inline</button>
           </div>
-          {left.kind === 'version' && (
-            <button className="small" onClick={() => p.onRestore(p.schemaId, (left as { id: number }).id)}><RotateCcw size={12} /> Restore left version</button>
-          )}
         </div>
-        {error && <div className="error-banner">{error}</div>}
         <div className="diff-body">
           <div className="diff-changes">
             <div className="diff-changes-head">
