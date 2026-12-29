@@ -12,7 +12,7 @@ import type { Draft } from '../lib/drafts';
 
 export type Op = (text: string, value: unknown) => string | EditResult | { error: string } | null;
 
-interface Props {
+export interface DesignProps {
   tree: TreeNode;
   draft: Draft;
   selectedId: string;
@@ -28,15 +28,15 @@ interface Props {
   usages: Map<string, number>;
 }
 
-const ICON: Record<string, string> = {
+export const ICON: Record<string, string> = {
   object: '{ }', array: '[ ]', string: 'Aa', number: '#', integer: '1', boolean: '✓', null: '∅', ref: '↗', combo: '⋔', any: '*', never: '⊘', multi: '|', const: '=',
 };
 
 /** Whether a schema accepts properties (object type or untyped). */
-const canHaveProps = (s: unknown) => s === true || (isObj(s) && !s.$ref && (typesOf(s).length === 0 || typesOf(s).includes('object')));
+export const canHaveProps = (s: unknown) => s === true || (isObj(s) && !s.$ref && (typesOf(s).length === 0 || typesOf(s).includes('object')));
 const canHaveItems = (s: unknown) => isObj(s) && !s.$ref && (typesOf(s).length === 0 || typesOf(s).includes('array'));
 
-export function DesignView(p: Props) {
+export function DesignView(p: DesignProps) {
   const { tree, selectedId, onSelect, apply, draft, renaming, setRenaming, readOnly } = p;
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [menu, setMenu] = useState<{ x: number; y: number; node: TreeNode } | null>(null);
@@ -122,7 +122,7 @@ export function DesignView(p: Props) {
 
 function Row({ node, level, guides, selected, open, toggle, onMenu, renaming, onCommitRename, p, drag, setDrag }: {
   node: TreeNode; level: number; guides: boolean[]; selected: boolean; open: boolean; toggle(): void; onMenu(x: number, y: number): void;
-  renaming: boolean; onCommitRename(name: string): void; p: Props;
+  renaming: boolean; onCommitRename(name: string): void; p: DesignProps;
   drag: { node: TreeNode; over?: string } | null; setDrag(d: { node: TreeNode; over?: string } | null): void;
 }) {
   const s = node.schema;
@@ -191,7 +191,7 @@ function Row({ node, level, guides, selected, open, toggle, onMenu, renaming, on
   );
 }
 
-function RenameInput({ initial, onDone, onCancel }: { initial: string; onDone(v: string): void; onCancel(): void }) {
+export function RenameInput({ initial, onDone, onCancel }: { initial: string; onDone(v: string): void; onCancel(): void }) {
   const [v, setV] = useState(initial);
   const done = useRef(false);
   return (
@@ -210,7 +210,7 @@ function RenameInput({ initial, onDone, onCancel }: { initial: string; onDone(v:
 
 interface MenuItem { label: string; icon?: ReactNode; keys?: string; run(): void; danger?: boolean; disabled?: boolean }
 
-function NodeMenu({ x, y, node, p, draft, close }: { x: number; y: number; node: TreeNode; p: Props; draft: Draft; close(): void }) {
+export function NodeMenu({ x, y, node, p, draft, close }: { x: number; y: number; node: TreeNode; p: DesignProps; draft: Draft; close(): void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x, y });
   useEffect(() => {

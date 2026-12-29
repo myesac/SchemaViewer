@@ -49,8 +49,8 @@ export function SaveDialog({ initial, onSave, onClose }: { initial: string; onSa
 
 const when = (s: string) => new Date(s.replace(' ', 'T') + 'Z').toLocaleString();
 
-export function LibraryDialog({ currentId, onOpen, onRestore, onClose, onDeleted }: {
-  currentId?: number; onOpen(id: number): void; onRestore(schemaId: number, versionId: number): void; onClose(): void; onDeleted(id: number): void;
+export function LibraryDialog({ currentId, onOpen, onRestore, onCompare, onClose, onDeleted }: {
+  currentId?: number; onOpen(id: number): void; onRestore(schemaId: number, versionId: number): void; onCompare(schemaId: number, versionId: number, name: string): void; onClose(): void; onDeleted(id: number): void;
 }) {
   const [items, setItems] = useState<SchemaSummary[] | null>(null);
   const [error, setError] = useState<string>();
@@ -91,7 +91,10 @@ export function LibraryDialog({ currentId, onOpen, onRestore, onClose, onDeleted
                 {history.versions.map((v, i) => (
                   <div key={v.id} className="version">
                     <span>Version {history.versions.length - i} · {when(v.created_at)} · {draftLabel(v.draft)}</span>
-                    <button className="small" onClick={() => onRestore(s.id, v.id)}>Restore into editor</button>
+                    <span className="ver-actions">
+                      <button className="small" onClick={() => onCompare(s.id, v.id, s.name)}>Compare</button>
+                      <button className="small" onClick={() => onRestore(s.id, v.id)}>Restore</button>
+                    </span>
                   </div>
                 ))}
               </div>

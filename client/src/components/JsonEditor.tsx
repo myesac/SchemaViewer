@@ -37,6 +37,9 @@ export const JsonEditor = forwardRef<JsonEditorHandle, Props>(function JsonEdito
       placeholder,
     } as monaco.editor.IStandaloneEditorConstructionOptions);
     ed.current = editor;
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyK, () => window.dispatchEvent(new Event('se:palette')));
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyP, () => window.dispatchEvent(new Event('se:palette')));
+    editor.addCommand(monaco.KeyCode.F1, () => window.dispatchEvent(new Event('se:help')));
     const subs = [
       editor.onDidChangeModelContent(() => cb.current.onChange(model.getValue())),
       editor.onDidChangeCursorPosition((e) => cb.current.onCursor?.(model.getOffsetAt(e.position))),

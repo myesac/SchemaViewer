@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen, CircleCheck, CircleX, FilePlus2, FolderOpen, Download, Library, Moon, Save, Sun, Upload, WandSparkles, AlertTriangle,
+  GitCompare, ListTree, Workflow, Command as CommandIcon,
   Network, Columns2, Code2, FlaskConical, PanelRight, SlidersHorizontal, X, Plus, PackagePlus, Wrench, ChevronDown,
 } from 'lucide-react';
 import { FormPreview } from './components/FormPreview';
+import { DiagramView } from './components/DiagramView';
+import { CommandPalette, type Command } from './components/CommandPalette';
+import { DiffDialog, type Side } from './components/DiffDialog';
+import { KEYWORDS } from './lib/keywords';
+import type { TreeNode } from './lib/schemaModel';
 import { InferDialog, MigrateDialog } from './components/ToolDialogs';
 import { generateSample } from './lib/sample';
 import { migrate } from './lib/migrate';
@@ -22,14 +28,14 @@ import { configureJson, DATA_URI, SCHEMA_URI } from './lib/monaco';
 import { TEMPLATES } from './lib/templates';
 import { api } from './lib/api';
 import { openLocalFile, saveLocalFile } from './lib/files';
-import { buildTree, idOf, indexTree, isObj, nodeForPath, type Seg } from './lib/schemaModel';
+import { buildTree, idOf, indexTree, isObj, nodeForPath, typeInfo, type Seg } from './lib/schemaModel';
 import { addDefinition, addProperty, setAt } from './lib/schemaEdits';
 
 const SESSION_KEY = 'schema-explorer.session.v1';
 interface Doc { id?: number; name: string }
 interface Session {
   schemaText: string; dataText: string; draft: Draft; doc: Doc; savedText: string; theme: 'dark' | 'light'; helpOpen: boolean;
-  sideTab?: 'inspector' | 'help'; mode?: 'design' | 'split' | 'code'; dataOpen?: boolean;
+  sideTab?: 'inspector' | 'help'; mode?: 'design' | 'split' | 'code'; dataOpen?: boolean; designView?: 'tree' | 'diagram';
 }
 
 const pretty = (v: unknown) => JSON.stringify(v, null, 2);
@@ -62,6 +68,9 @@ export default function App() {
   const [migrating, setMigrating] = useState<{ to: Draft; switchOnly: boolean } | null>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [dataView, setDataView] = useState<'json' | 'form'>('json');
+  const [designView, setDesignView] = useState<'tree' | 'diagram'>(initial.designView ?? 'tree');
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [diff, setDiff] = useState<{ schemaId: number; name: string; left: Side; right: Side } | null>(null);
   const [externals, setExternals] = useState<Record<string, External>>({});
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null);
   const [focusKw, setFocusKw] = useState<string>();
@@ -120,9 +129,9 @@ export default function App() {
 
   useEffect(() => {
     const t = setTimeout(() => localStorage.setItem(SESSION_KEY, JSON.stringify(
-      { schemaText, dataText, draft, doc, savedText, theme, helpOpen: sideOpen, sideTab, mode, dataOpen } satisfies Session)), 400);
+      { schemaText, dataText, draft, doc, savedText, theme, helpOpen: sideOpen, sideTab, mode, dataOpen, designView } satisfies Session)), 400);
     return () => clearTimeout(t);
-  }, [schemaText, dataText, draft, doc, savedText, theme, sideOpen, sideTab, mode, dataOpen]);
+  }, [schemaText, dataText, draft, doc, savedText, theme, sideOpen, sideTab, mode, dataOpen, designView]);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
   useEffect(() => { document.title = `${dirty ? '● ' : ''}${doc.name} · Schema Explorer`; }, [doc.name, dirty]);
@@ -283,7 +292,9 @@ export default function App() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); e.shiftKey ? download() : requestSave(); }
+      if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setPaletteOpen(true); }
+      else if (mod && e.shiftKey && e.key.toLowerCase() === 'p') { e.preventDefault(); setPaletteOpen(true); }
+      else if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); e.shiftKey ? download() : requestSave(); }
       else if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); e.shiftKey ? setDialog('library') : openFile('schema'); }
       else if (mod && e.altKey && e.key.toLowerCase() === 'n') { e.preventDefault(); if (confirmDiscard()) setDialog('new'); }
       else if (e.key === 'F1') { e.preventDefault(); if (sideOpen && sideTab === 'help') setSideOpen(false); else openHelp(); }
@@ -291,9 +302,64 @@ export default function App() {
       else if (mod && e.key === '2') { e.preventDefault(); setMode('split'); }
       else if (mod && e.key === '3') { e.preventDefault(); setMode('code'); }
     };
+    const pal = () => setPaletteOpen(true);
+    const help = () => { if (sideOpen && sideTab === 'help') setSideOpen(false); else openHelp(); };
     window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
+    window.addEventListener('se:palette', pal);
+    window.addEventListener('se:help', help);
+    return () => { window.removeEventListener('keydown', k); window.removeEventListener('se:palette', pal); window.removeEventListener('se:help', help); };
   });
+
+  // ----- version comparison -----
+  const compareVersion = (schemaId: number, versionId: number, name?: string) => {
+    setDialog(null);
+    setDiff({ schemaId, name: name ?? doc.name, left: { kind: 'version', id: versionId }, right: schemaId === doc.id ? { kind: 'editor' } : { kind: 'saved' } });
+  };
+  const compareWithSaved = () => {
+    if (!doc.id) return notify('Save the schema to the library first to compare versions', 'err');
+    setDiff({ schemaId: doc.id, name: doc.name, left: { kind: 'saved' }, right: { kind: 'editor' } });
+  };
+
+  // ----- command palette -----
+  const allNodes = useMemo(() => { const out: TreeNode[] = []; const w = (n: TreeNode) => { out.push(n); n.children.forEach(w); }; w(tree); return out; }, [tree]);
+  const commands: Command[] = [
+    { id: 'new', group: 'File', label: 'New schema from template…', keys: 'Ctrl+Alt+N', icon: <FilePlus2 size={14} />, run: () => confirmDiscard() && setDialog('new') },
+    { id: 'open', group: 'File', label: 'Open schema file…', keys: 'Ctrl+O', icon: <FolderOpen size={14} />, run: () => openFile('schema') },
+    { id: 'open-data', group: 'File', label: 'Open data file…', icon: <FolderOpen size={14} />, run: () => openFile('data') },
+    { id: 'library', group: 'File', label: 'Open library…', keys: 'Ctrl+Shift+O', icon: <Library size={14} />, run: () => setDialog('library') },
+    { id: 'save', group: 'File', label: 'Save to library', keys: 'Ctrl+S', icon: <Save size={14} />, run: requestSave },
+    { id: 'save-as', group: 'File', label: 'Save to library as new…', icon: <Save size={14} />, run: () => { setDoc({ name: doc.name }); setDialog('save'); } },
+    { id: 'download', group: 'File', label: 'Save to disk', keys: 'Ctrl+Shift+S', icon: <Download size={14} />, run: download },
+    { id: 'compare-saved', group: 'Versions', label: 'Compare editor with last saved', icon: <GitCompare size={14} />, run: compareWithSaved },
+    { id: 'history', group: 'Versions', label: 'Compare versions…', icon: <GitCompare size={14} />,
+      run: () => (doc.id ? setDiff({ schemaId: doc.id, name: doc.name, left: { kind: 'saved' }, right: { kind: 'editor' } }) : notify('Save the schema to the library first', 'err')) },
+    { id: 'v-design', group: 'View', label: 'Design view', keys: 'Ctrl+1', icon: <Network size={14} />, run: () => setMode('design') },
+    { id: 'v-split', group: 'View', label: 'Split view', keys: 'Ctrl+2', icon: <Columns2 size={14} />, run: () => setMode('split') },
+    { id: 'v-code', group: 'View', label: 'Code view', keys: 'Ctrl+3', icon: <Code2 size={14} />, run: () => setMode('code') },
+    { id: 'v-tree', group: 'View', label: 'Show tree', icon: <ListTree size={14} />, run: () => { setDesignView('tree'); if (mode === 'code') setMode('split'); } },
+    { id: 'v-diagram', group: 'View', label: 'Show diagram', icon: <Workflow size={14} />, run: () => { setDesignView('diagram'); if (mode === 'code') setMode('split'); } },
+    { id: 'v-data', group: 'View', label: dataOpen ? 'Hide data pane' : 'Show data pane', icon: <FlaskConical size={14} />, run: () => setDataOpen(!dataOpen) },
+    { id: 'v-form', group: 'View', label: 'Show data as form', icon: <FlaskConical size={14} />, run: () => { setDataOpen(true); setDataView('form'); } },
+    { id: 'v-side', group: 'View', label: sideOpen ? 'Hide sidebar' : 'Show inspector', icon: <PanelRight size={14} />, run: () => { if (sideOpen) setSideOpen(false); else { setSideOpen(true); setSideTab('inspector'); } } },
+    { id: 'v-help', group: 'View', label: 'Keyword help', keys: 'F1', icon: <BookOpen size={14} />, run: () => openHelp() },
+    { id: 'v-theme', group: 'View', label: theme === 'dark' ? 'Light theme' : 'Dark theme', icon: theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />, run: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
+    { id: 'e-prop', group: 'Edit', label: 'Add property to selection', keys: 'Ins', icon: <Plus size={14} />, run: () => apply((t, v) => addProperty(t, v, selected.role === 'group' ? [] : selected.path)) },
+    { id: 'e-def', group: 'Edit', label: 'Add definition', icon: <PackagePlus size={14} />, run: () => apply((t, v) => addDefinition(t, v, draft)) },
+    { id: 'e-format', group: 'Edit', label: 'Format schema', icon: <WandSparkles size={14} />, run: () => schemaEd.current?.format() },
+    { id: 'e-format-data', group: 'Edit', label: 'Format data', icon: <WandSparkles size={14} />, run: () => dataEd.current?.format() },
+    { id: 't-infer', group: 'Tools', label: 'Generate schema from JSON…', icon: <Wrench size={14} />, run: () => setDialog('infer') },
+    { id: 't-sample', group: 'Tools', label: 'Generate sample data', icon: <Wrench size={14} />, run: () => genSample('all') },
+    { id: 't-sample-req', group: 'Tools', label: 'Generate sample data (required only)', icon: <Wrench size={14} />, run: () => genSample('required') },
+    { id: 't-migrate', group: 'Tools', label: 'Migrate to another draft…', icon: <Wrench size={14} />, run: () => setMigrating({ to: draft === '2020-12' ? 'draft-07' : '2020-12', switchOnly: false }) },
+    ...DRAFTS.filter((d) => d.id !== draft).map((d) => ({ id: `draft-${d.id}`, group: 'Draft', label: `Switch to ${d.label}`, icon: <Wrench size={14} />, run: () => changeDraft(d.id) })),
+    ...allNodes.filter((n) => n.role !== 'root').map((n) => ({
+      id: `node-${n.id}`, group: 'Go to', label: n.label, detail: '#' + n.path.map((x) => '/' + x).join(''), searchOnly: true,
+      icon: <span className={`tpill t-${n.role === 'group' ? 'group' : typeInfo(n.schema).kind}`} />, run: () => selectPath(n.path),
+    })),
+    ...KEYWORDS.filter((k) => k.drafts.includes(draft)).map((k) => ({
+      id: `kw-${k.name}`, group: 'Help', label: `Help: ${k.name}`, detail: k.summary, searchOnly: true, icon: <BookOpen size={14} />, run: () => openHelp(k.name),
+    })),
+  ];
 
   const revealSchema = (p: Problem) => { if (mode === 'design') setMode('split'); setTimeout(() => schemaEd.current?.reveal(p.offset, p.length), 30); };
   const revealData = (p: Problem) => dataEd.current?.reveal(p.offset, p.length);
@@ -364,6 +430,7 @@ export default function App() {
             <button key={d.id} role="radio" aria-checked={draft === d.id} className={draft === d.id ? 'on' : ''} onClick={() => changeDraft(d.id)}>{d.label}</button>
           ))}
         </div>
+        <button className="palette-btn" onClick={() => setPaletteOpen(true)} title="Command palette (Ctrl+K)"><CommandIcon size={14} /><span>Ctrl K</span></button>
         <button className={`icon ${sideOpen ? 'on' : ''}`} onClick={() => setSideOpen(!sideOpen)} title="Inspector and help sidebar"><PanelRight size={17} /></button>
         <button className="icon" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Toggle theme">{theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}</button>
       </header>
@@ -374,6 +441,10 @@ export default function App() {
             <section className={`pane ${dropTarget === 'schema' ? 'drop' : ''}`} style={paneStyle('design')} ref={(el) => { paneRefs.current.design = el; }} {...dropProps('schema')}>
               <div className="pane-head">
                 <span className="pane-title">Design</span>
+                <div className="seg mini">
+                  <button className={designView === 'tree' ? 'on' : ''} onClick={() => setDesignView('tree')} title="Indented tree"><ListTree size={12} /> Tree</button>
+                  <button className={designView === 'diagram' ? 'on' : ''} onClick={() => setDesignView('diagram')} title="Boxes and arrows"><Workflow size={12} /> Diagram</button>
+                </div>
                 {schemaStatus}
                 <div className="spacer" />
                 {syntaxOk && <>
@@ -382,9 +453,11 @@ export default function App() {
                 </>}
               </div>
               {!syntaxOk && <div className="banner warn"><AlertTriangle size={14} /> The schema has JSON syntax errors, so this is the last valid structure (read-only). Fix the errors in the code.</div>}
-              <DesignView usages={usages} tree={tree} draft={draft} selectedId={selected.id} onSelect={(p) => selectPath(p)} apply={apply} marks={marks}
-                renaming={renaming} setRenaming={setRenaming} onGoToRef={goToRef} readOnly={!syntaxOk}
-                onUndo={() => schemaEd.current?.undo()} onRedo={() => schemaEd.current?.redo()} />
+              {(() => {
+                const dp = { usages, tree, draft, selectedId: selected.id, onSelect: (p: Seg[]) => selectPath(p), apply, marks, renaming, setRenaming,
+                  onGoToRef: goToRef, readOnly: !syntaxOk, onUndo: () => schemaEd.current?.undo(), onRedo: () => schemaEd.current?.redo() };
+                return designView === 'diagram' ? <DiagramView {...dp} /> : <DesignView {...dp} />;
+              })()}
               {dropTarget === 'schema' && <div className="drop-hint"><Upload size={20} /> Drop to open schema</div>}
             </section>
             {splitterAfter('design')}
@@ -457,13 +530,17 @@ export default function App() {
 
       {dialog === 'new' && <NewDialog draft={draft} onPick={newFromTemplate} onClose={() => setDialog(null)} />}
       {dialog === 'save' && <SaveDialog initial={doc.name === 'Untitled' ? '' : doc.name} onSave={save} onClose={() => setDialog(null)} />}
-      {dialog === 'library' && <LibraryDialog currentId={doc.id} onOpen={openFromLibrary} onRestore={restoreVersion} onClose={() => setDialog(null)}
+      {dialog === 'library' && <LibraryDialog currentId={doc.id} onOpen={openFromLibrary} onRestore={restoreVersion} onCompare={compareVersion} onClose={() => setDialog(null)}
         onDeleted={(id) => { if (id === doc.id) { setDoc({ name: doc.name }); setSavedText(''); } }} />}
       {dialog === 'infer' && <InferDialog dataText={dataText} draft={draft} onClose={() => setDialog(null)}
         onApply={(sch) => { setSchemaText(pretty(sch)); setDoc(doc.id ? doc : { name: (sch as { title?: string }).title || 'Untitled' }); setSelPath([]); setDialog(null); notify('Schema generated. Undo with Ctrl+Z in the code.'); }} />}
       {migrating && <MigrateDialog value={parsed.value} from={draft} initialTo={migrating.to} onClose={() => setMigrating(null)}
         onSwitchOnly={migrating.switchOnly ? switchDraft : undefined}
         onApply={(sch, to) => { setDraft(to); setSchemaText(pretty(sch)); setMigrating(null); setSelPath([]); notify(`Migrated to ${DRAFTS.find((d) => d.id === to)!.label}`); }} />}
+      {paletteOpen && <CommandPalette commands={commands} onClose={() => setPaletteOpen(false)} />}
+      {diff && <DiffDialog schemaId={diff.schemaId} name={diff.name} editorText={schemaText} editorIsThisSchema={diff.schemaId === doc.id}
+        initialLeft={diff.left} initialRight={diff.right} theme={theme} onClose={() => setDiff(null)}
+        onRestore={(sid, vid) => { setDiff(null); restoreVersion(sid, vid); }} />}
       {toast && <div className={`toast ${toast.kind}`}>{toast.text}</div>}
     </div>
   );
