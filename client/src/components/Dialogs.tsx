@@ -106,3 +106,32 @@ function withExtension(name: string, kind: 'schema' | 'data'): string {
   return name + (kind === 'schema' ? '.schema.json' : '.json');
 
 }
+
+//
+// A question with up to three answers: an optional Save, the confirming action, and Cancel.
+//
+export interface Ask {
+  title:        string;
+  message:      string;
+  confirmLabel: string;
+  danger?:      boolean;
+  canSave?:     boolean;
+  resolve(answer: 'save' | 'confirm' | 'cancel'): void;
+}
+
+export function ConfirmDialog({ ask }: { ask: Ask }) {
+
+  return (
+    <Modal title={ask.title} onClose={() => ask.resolve('cancel')}>
+      <div className="form">
+        <p>{ask.message}</p>
+        <div className="actions">
+          <button type="button" onClick={() => ask.resolve('cancel')}>Cancel</button>
+          <button type="button" className={ask.danger && !ask.canSave ? 'danger' : ''} autoFocus={!ask.canSave} onClick={() => ask.resolve('confirm')}>{ask.confirmLabel}</button>
+          {ask.canSave && <button type="button" className="primary" autoFocus onClick={() => ask.resolve('save')}>Save</button>}
+        </div>
+      </div>
+    </Modal>
+  );
+
+}

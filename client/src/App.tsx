@@ -29,7 +29,7 @@ import { baseUriFor, externalDocs, resolveExternal, usageCounts, usagesOf, type 
 import { JsonEditor, type JsonEditorHandle } from './components/JsonEditor';
 import { ProblemsPanel } from './components/ProblemsPanel';
 import { HelpPanel } from './components/HelpPanel';
-import { NewDialog, SaveDialog } from './components/Dialogs';
+import { ConfirmDialog, NewDialog, SaveDialog, type Ask } from './components/Dialogs';
 import { FilesPanel } from './components/FilesPanel';
 import { Splitter } from './components/Splitter';
 import { DesignView, type Op } from './components/DesignView';
@@ -110,6 +110,7 @@ export default function App() {
   const [dataView, setDataView] = useState<'json' | 'form'>('json');
   const [designView, setDesignView] = useState<'tree' | 'diagram'>(initial.designView ?? 'tree');
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [ask, setAsk] = useState<Ask | null>(null);
   const [diff, setDiff] = useState<{ title: string; left: Side; right: Side } | null>(null);
   const [externals, setExternals] = useState<Record<string, External>>({});
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
@@ -315,8 +316,87 @@ export default function App() {
 
   }, [result, index, schemaValue]);
 
-  const confirmDiscard = () => !dirty || confirm('You have unsaved changes to the schema. Discard them?');
-  const confirmDiscardData = () => !dataDirty || confirm(`You have unsaved changes to ${dataPath}. Discard them?`);
+  // Asks a question in an in-app dialog; resolves with the answer.
+  const askUser = (q: Omit<Ask, 'resolve'>) => new Promise<'save' | 'confirm' | 'cancel'>((resolve) => {
+
+    setAsk({ ...q, resolve: (a) => {
+
+      setAsk(null); resolve(a);
+
+    } });
+
+  });
+
+  // Resolves true when it is fine to replace the schema: no changes, saved, or discarded.
+  const confirmDiscard = async (): Promise<boolean> => {
+
+    if (!dirty) {
+
+      return true;
+
+    }
+
+    const canSave = !!doc.path && wsReady;
+    const a = await askUser({ title: 'Unsaved changes', confirmLabel: 'Discard changes', danger: true, canSave,
+      message: `${doc.path ?? 'This schema'} has changes that are not saved.${canSave ? ' Save them first?' : ' Discard them?'}` });
+
+    if (a === 'save' && workspace && doc.path) {
+
+      try {
+
+        await workspace.write(doc.path, schemaText); setSavedText(schemaText); return true;
+
+      } catch (e) {
+
+        notify((e as Error).message, 'err'); return false;
+
+      }
+
+    }
+
+    return a === 'confirm';
+
+  };
+
+  const confirmDiscardData = async (): Promise<boolean> => {
+
+    if (!dataDirty || !dataPath) {
+
+      return true;
+
+    }
+
+    const canSave = wsReady;
+    const a = await askUser({ title: 'Unsaved changes', confirmLabel: 'Discard changes', danger: true, canSave,
+      message: `${dataPath} has changes that are not saved.${canSave ? ' Save them first?' : ' Discard them?'}` });
+
+    if (a === 'save' && workspace) {
+
+      try {
+
+        await workspace.write(dataPath, dataText); setDataSaved(dataText); return true;
+
+      } catch (e) {
+
+        notify((e as Error).message, 'err'); return false;
+
+      }
+
+    }
+
+    return a === 'confirm';
+
+  };
+
+  const newSchema = async () => {
+
+    if (await confirmDiscard()) {
+
+      setDialog('new');
+
+    }
+
+  };
 
   const loadSchema = (text: string, d: Doc, saved: string) => {
 
@@ -447,7 +527,7 @@ export default function App() {
 
   const openWsFile = async (file: WorkspaceFile, as: 'schema' | 'data') => {
 
-    if (!workspace || !(as === 'schema' ? confirmDiscard() : confirmDiscardData())) {
+    if (!workspace || !(await (as === 'schema' ? confirmDiscard() : confirmDiscardData()))) {
 
       return;
 
@@ -598,7 +678,7 @@ export default function App() {
 
   const openFile = async (target: 'schema' | 'data') => {
 
-    if (!(target === 'schema' ? confirmDiscard() : confirmDiscardData())) {
+    if (!(await (target === 'schema' ? confirmDiscard() : confirmDiscardData()))) {
 
       return;
 
@@ -676,15 +756,16 @@ export default function App() {
 
       if (target === 'schema') {
 
-        if (confirmDiscard()) {
+        if (await confirmDiscard()) {
 
           loadSchema(text, { name: f.name.replace(/\.json$/i, '') }, '');
 
         }
 
-      } else {
+      } else if (await confirmDiscardData()) {
 
-        setDataText(text); setTab('data');
+        // A dropped file is not in the folder: detach the old path so Save cannot overwrite it.
+        setDataText(text); setDataPath(undefined); setDataSaved(''); setTab('data');
 
       }
 
@@ -823,11 +904,11 @@ export default function App() {
 
   };
 
-  const genSample = (mode: 'all' | 'required') => {
+  const genSample = async (mode: 'all' | 'required') => {
 
     const v = generateSample(parsed.value, parsed.value, { mode });
 
-    if (dataText.trim() && !confirm('Replace the current data with generated sample data?')) {
+    if (dataText.trim() && dataText !== dataSaved && await askUser({ title: 'Replace data?', message: 'Replace the current data with generated sample data? The current data has not been saved.', confirmLabel: 'Replace', danger: true }) !== 'confirm') {
 
       return;
 
@@ -896,13 +977,7 @@ export default function App() {
 
       } else if (mod && e.altKey && e.key.toLowerCase() === 'n') {
 
-        e.preventDefault();
-
-        if (confirmDiscard()) {
-
-          setDialog('new');
-
-        }
+        e.preventDefault(); newSchema();
 
       } else if (e.key === 'F1') {
 
@@ -999,7 +1074,7 @@ export default function App() {
 
   }, [tree]);
   const commands: Command[] = [
-    { id: 'new', group: 'File', label: 'New schema from template…', keys: 'Ctrl+Alt+N', icon: <FilePlus2 size={14} />, run: () => confirmDiscard() && setDialog('new') },
+    { id: 'new', group: 'File', label: 'New schema from template…', keys: 'Ctrl+Alt+N', icon: <FilePlus2 size={14} />, run: newSchema },
     { id: 'open', group: 'File', label: 'Open schema file…', keys: 'Ctrl+O', icon: <FolderOpen size={14} />, run: () => openFile('schema') },
     { id: 'open-data', group: 'File', label: 'Open data file…', icon: <FolderOpen size={14} />, run: () => openFile('data') },
     { id: 'open-folder', group: 'File', label: 'Open folder…', keys: 'Ctrl+Shift+O', icon: <FolderOpen size={14} />, run: openFolder },
@@ -1143,7 +1218,7 @@ export default function App() {
       <header className="toolbar">
         <div className="brand"><span className="logo">{'{ }'}</span> Schema Explorer</div>
         <div className="group">
-          <button onClick={() => confirmDiscard() && setDialog('new')} title="New schema (Ctrl+Alt+N)"><FilePlus2 size={16} /> New</button>
+          <button onClick={newSchema} title="New schema (Ctrl+Alt+N)"><FilePlus2 size={16} /> New</button>
           <button onClick={() => openFile('schema')} title="Open a schema file (Ctrl+O)"><FolderOpen size={16} /> Open</button>
           <button onClick={() => {
 
@@ -1328,9 +1403,9 @@ export default function App() {
       {dialog === 'save-data' && workspace && <SaveDialog kind="data" folder={workspace.name} taken={wsFiles.map((x) => x.path)}
         initial={dataPath ?? ''} onSave={saveDataAs} onClose={() => setDialog(null)} />}
       {dialog === 'infer' && <InferDialog dataText={dataText} draft={draft} onClose={() => setDialog(null)}
-        onApply={(sch) => {
+        onApply={async (sch) => {
 
-          if (!confirmDiscard()) {
+          if (!(await confirmDiscard())) {
 
             return;
 
@@ -1348,6 +1423,7 @@ export default function App() {
           setDraft(to); setSchemaText(pretty(sch)); setMigrating(null); setSelPath([]); notify(`Migrated to ${DRAFTS.find((d) => d.id === to)!.label}`);
 
         }} />}
+      {ask && <ConfirmDialog ask={ask} />}
       {paletteOpen && <CommandPalette commands={commands} onClose={() => setPaletteOpen(false)} />}
       {diff && <DiffDialog title={diff.title} left={diff.left} right={diff.right} theme={theme} onClose={() => setDiff(null)} />}
       {toast && <div className={`toast ${toast.kind}`}>{toast.text}</div>}
