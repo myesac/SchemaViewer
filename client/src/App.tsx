@@ -13,8 +13,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen, FilePlus2, FolderOpen, Download, Files, Moon, Save, Sun, Upload, WandSparkles, AlertTriangle,
-  GitCompare, ListTree, Workflow, Command as CommandIcon,
-  Network, Columns2, Code2, FlaskConical, PanelRight, SlidersHorizontal, X, Plus, PackagePlus, Wrench, ChevronDown,
+  GitCompare, ListTree, Workflow,
+  Network, Columns2, Code2, FlaskConical, PanelRight, SlidersHorizontal, X, Plus, PackagePlus, Wrench,
 } from 'lucide-react';
 import { FormPreview } from './components/FormPreview';
 import { DiagramView } from './components/DiagramView';
@@ -32,6 +32,7 @@ import { useAutosave } from './hooks/use-autosave';
 import { useExternals } from './hooks/use-externals';
 import { useWorkspace } from './hooks/use-workspace';
 import { Status } from './components/Status';
+import { Toolbar } from './components/Toolbar';
 import { JsonEditor, type JsonEditorHandle } from './components/JsonEditor';
 import { ProblemsPanel } from './components/ProblemsPanel';
 import { HelpPanel } from './components/HelpPanel';
@@ -79,7 +80,6 @@ export default function App() {
   const [tab, setTab] = useState<'schema' | 'data'>('schema');
   const [dialog, setDialog] = useState<'new' | 'save' | 'save-data' | 'infer' | null>(null);
   const [migrating, setMigrating] = useState<{ to: Draft; switchOnly: boolean } | null>(null);
-  const [toolsOpen, setToolsOpen] = useState(false);
   const [dataView, setDataView] = useState<'json' | 'form'>('json');
   const [designView, setDesignView] = useState<'tree' | 'diagram'>(initial.designView ?? 'tree');
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -1029,72 +1029,19 @@ export default function App() {
 
   return (
     <div className="app">
-      <header className="toolbar">
-        <div className="brand"><span className="logo">{'{ }'}</span> Schema Explorer</div>
-        <div className="group">
-          <button onClick={newSchema} title="New schema (Ctrl+Alt+N)"><FilePlus2 size={16} /> New</button>
-          <button onClick={() => openFile('schema')} title="Open a schema file (Ctrl+O)"><FolderOpen size={16} /> Open</button>
-          <button onClick={() => {
+      <Toolbar doc={doc} folderName={workspace?.name} dirty={dirty} anyDirty={dirty || dataDirty} mode={mode} draft={draft} dataOpen={dataOpen}
+        sideOpen={sideOpen} theme={theme} canUseSchema={syntaxOk}
+        onRename={(name) => setDoc({ ...doc, name })} onNew={newSchema} onOpenFile={() => openFile('schema')} onOpenFolder={openFolder}
+        onShowFiles={() => {
 
-            setSideOpen(true); setSideTab('files');
+          setSideOpen(true); setSideTab('files');
 
-          }} title="Folder files (Ctrl+Shift+O opens a folder)"><Files size={16} /> Folder</button>
-          <button onClick={save} title="Save (Ctrl+S) · Save as: Ctrl+Shift+S" className={dirty || dataDirty ? 'accent' : ''}><Save size={16} /> Save</button>
-          <button onClick={download} title="Download schema" aria-label="Download schema"><Download size={16} /></button>
-        </div>
-        <div className="doc-name">
-          {doc.path
-            ? <button className="doc-path" title={`${workspace?.name ?? ''}/${doc.path} · click to save as`} onClick={() => saveAs('schema')}>{doc.path}</button>
-            : <input value={doc.name} onChange={(e) => setDoc({ ...doc, name: e.target.value })} spellCheck={false} aria-label="Document name" />}
-          {dirty && <span className="dot" title="Unsaved changes" />}
-        </div>
-        <div className="spacer" />
-        <div className="seg-ctl" role="radiogroup" aria-label="View">
-          {([['design', 'Design', <Network size={14} key="d" />], ['split', 'Split', <Columns2 size={14} key="s" />], ['code', 'Code', <Code2 size={14} key="c" />]] as const).map(([m, l, ic], i) => (
-            <button key={m} role="radio" aria-checked={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)} title={`${l} view (Ctrl+${i + 1})`}>{ic}{l}</button>
-          ))}
-        </div>
-        <div className="tools">
-          <button onClick={() => setToolsOpen(!toolsOpen)} className={toolsOpen ? 'on' : ''}><Wrench size={15} /> Tools <ChevronDown size={13} /></button>
-          {toolsOpen && (
-            <div className="menu tools-menu" onMouseLeave={() => setToolsOpen(false)}>
-              <div className="menu-section">
-                <button onClick={() => {
-
-                  setToolsOpen(false); setDialog('infer');
-
-                }}>Generate schema from JSON…</button>
-                <button disabled={!syntaxOk} onClick={() => {
-
-                  setToolsOpen(false); genSample('all');
-
-                }}>Generate sample data</button>
-                <button disabled={!syntaxOk} onClick={() => {
-
-                  setToolsOpen(false); genSample('required');
-
-                }}>Generate sample data (required only)</button>
-              </div>
-              <div className="menu-section">
-                <button disabled={!syntaxOk} onClick={() => {
-
-                  setToolsOpen(false); setMigrating({ to: draft === '2020-12' ? 'draft-07' : '2020-12', switchOnly: false });
-
-                }}>Migrate to another draft…</button>
-              </div>
-            </div>
-          )}
-        </div>
-        <button className={`toggle-btn ${dataOpen ? 'on' : ''}`} onClick={() => setDataOpen(!dataOpen)} title="Show or hide the data validation pane"><FlaskConical size={15} /> Validate data</button>
-        <div className="seg-ctl" role="radiogroup" aria-label="JSON Schema draft">
-          {DRAFTS.map((d) => (
-            <button key={d.id} role="radio" aria-checked={draft === d.id} className={draft === d.id ? 'on' : ''} onClick={() => changeDraft(d.id)}>{d.label}</button>
-          ))}
-        </div>
-        <button className="palette-btn" onClick={() => setPaletteOpen(true)} title="Command palette (Ctrl+K)"><CommandIcon size={14} /><span>Ctrl K</span></button>
-        <button className={`icon ${sideOpen ? 'on' : ''}`} onClick={() => setSideOpen(!sideOpen)} title="Inspector and help sidebar"><PanelRight size={17} /></button>
-        <button className="icon" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Toggle theme">{theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}</button>
-      </header>
+        }}
+        onSave={save} onSaveAs={() => saveAs('schema')} onDownload={download} onCompare={compareWithSaved}
+        onInfer={() => setDialog('infer')} onSample={genSample}
+        onMigrate={() => setMigrating({ to: draft === '2020-12' ? 'draft-07' : '2020-12', switchOnly: false })}
+        onMode={setMode} onDraft={changeDraft} onToggleData={() => setDataOpen(!dataOpen)} onToggleSide={() => setSideOpen(!sideOpen)}
+        onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} onPalette={() => setPaletteOpen(true)} />
 
       <div className="body">
         <main className="work" ref={workRef}>

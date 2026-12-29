@@ -1819,20 +1819,6 @@ select:focus {
 }
 
 /* ── Stage 3 ─────────────────────────────────────────── */
-.tools {
-    position: relative;
-}
-
-.tools > button.on {
-    border-color: var(--accent);
-}
-
-.tools-menu {
-    position: absolute;
-    top: calc(100% + 4px);
-    left: 0;
-}
-
 .seg.mini {
     padding: 1px;
 }
@@ -2745,4 +2731,72 @@ kbd {
     align-items: center;
     gap: 6px;
     color: var(--muted);
+}
+
+/* ── Toolbar: menus and narrow screens ─────────────────── */
+.menu-button {
+    position: relative;
+}
+
+.menu-button > button.on {
+    border-color: var(--accent);
+}
+
+.drop-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+}
+
+.toolbar .lbl {
+    white-space: nowrap;
+}
+
+.toolbar {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+/* Below ~1400px the button labels go (icons keep their tooltips), and below ~1100px
+   the sidebar floats over the panes instead of squeezing them. */
+@media (max-width: 1400px) {
+    .toolbar .seg-ctl:not(.drafts) .lbl,
+    .toolbar .toggle-btn .lbl,
+    .toolbar .palette-btn span {
+        display: none;
+    }
+}
+
+@media (max-width: 1180px) {
+    .toolbar {
+        gap: 8px;
+    }
+
+    .toolbar .brand .lbl,
+    .toolbar .menu-button .lbl,
+    .toolbar > button .lbl {
+        display: none;
+    }
+
+    .doc-name input,
+    .doc-path {
+        max-width: 160px;
+    }
+}
+
+@media (max-width: 1100px) {
+    .side {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 40;
+        width: min(360px, 90vw);
+        box-shadow: var(--shadow);
+    }
+
+    .body {
+        position: relative;
+    }
 }
