@@ -33,7 +33,7 @@ In the design tree: arrows to move around, Insert to add a property, F2 to renam
 ## Layout
 - `client/src/lib/keywords.ts`: the keyword reference per draft. It drives the help panel, editor hovers, autocomplete and unknown-keyword warnings.
 - `client/src/lib/validator.ts`: Ajv validation, plain-English errors, and mapping errors to text positions.
-- `client/src/lib/schemaModel.ts`, `schemaEdits.ts`: the design-view tree, and text-preserving edits.
+- `client/src/lib/schema-model.ts`, `schema-edits.ts`: the design-view tree, and text-preserving edits.
 - `server/src/index.ts`: REST API (`/api/schemas`, version history, `/api/resolve` for external refs).
 
 ## Code style
