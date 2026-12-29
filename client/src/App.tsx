@@ -12,7 +12,7 @@
 // ── Imports ─────────────────────────────────────────────
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BookOpen, CircleCheck, CircleX, FilePlus2, FolderOpen, Download, Files, Moon, Save, Sun, Upload, WandSparkles, AlertTriangle,
+  BookOpen, FilePlus2, FolderOpen, Download, Files, Moon, Save, Sun, Upload, WandSparkles, AlertTriangle,
   GitCompare, ListTree, Workflow, Command as CommandIcon,
   Network, Columns2, Code2, FlaskConical, PanelRight, SlidersHorizontal, X, Plus, PackagePlus, Wrench, ChevronDown,
 } from 'lucide-react';
@@ -25,7 +25,13 @@ import type { TreeNode } from './lib/schema-model';
 import { InferDialog, MigrateDialog } from './components/ToolDialogs';
 import { generateSample } from './lib/sample';
 import { migrate } from './lib/migrate';
-import { baseUriFor, externalDocs, resolveExternal, usageCounts, usagesOf, type External } from './lib/refs';
+import { baseUriFor, usageCounts, usagesOf } from './lib/refs';
+import { loadSession, type Doc, type SideTab } from './lib/session';
+import { findAnchorPath, typedPath } from './lib/schema-paths';
+import { useAutosave } from './hooks/use-autosave';
+import { useExternals } from './hooks/use-externals';
+import { useWorkspace } from './hooks/use-workspace';
+import { Status } from './components/Status';
 import { JsonEditor, type JsonEditorHandle } from './components/JsonEditor';
 import { ProblemsPanel } from './components/ProblemsPanel';
 import { HelpPanel } from './components/HelpPanel';
@@ -40,45 +46,12 @@ import { createValidationClient } from './lib/validation-client';
 import { decodePointer, findKey, keywordAt, nodeRange, pathAt, schemaPathRange, walk } from './lib/json-paths';
 import { configureJson, DATA_URI, SCHEMA_URI } from './lib/monaco';
 import { TEMPLATES } from './lib/templates';
-import { isFolderAccessSupported, openWorkspace, reconnect, restoreWorkspace, type Workspace, type WorkspaceFile } from './lib/workspace';
+import { isFolderAccessSupported, type Workspace, type WorkspaceFile } from './lib/workspace';
 import { openLocalFile, saveLocalFile } from './lib/files';
 import { buildTree, idOf, indexTree, isObj, nodeForPath, typeInfo, type Seg } from './lib/schema-model';
 import { addDefinition, addProperty, setAt } from './lib/schema-edits';
 
-const SESSION_KEY = 'schema-explorer.session.v1';
-// path: the file in the open folder (relative), when the document has been saved there.
-interface Doc { path?: string; name: string }
-type SideTab = 'inspector' | 'help' | 'files';
-interface Session {
-  schemaText: string; dataText: string; draft: Draft; doc: Doc; savedText: string; theme: 'dark' | 'light'; helpOpen: boolean;
-  sideTab?: SideTab; dataPath?: string; dataSaved?: string; mode?: 'design' | 'split' | 'code'; dataOpen?: boolean; designView?: 'tree' | 'diagram';
-}
-
 const pretty = (v: unknown) => JSON.stringify(v, null, 2);
-
-function defaultSession(): Session {
-
-  const t = TEMPLATES.find((x) => x.id === 'person')!;
-  return { schemaText: pretty(t.build('2020-12')), dataText: pretty(t.sample), draft: '2020-12', doc: { name: 'Untitled' }, savedText: '', theme: 'dark', helpOpen: true };
-
-}
-
-function loadSession(): Session {
-
-  try {
-
-    const s: Session = { ...defaultSession(), ...JSON.parse(localStorage.getItem(SESSION_KEY) ?? '{}') };
-    // Sessions from the server-library era identified documents by id.
-    s.doc = { name: s.doc?.name ?? 'Untitled', path: s.doc?.path };
-    return s;
-
-  } catch {
-
-    return defaultSession();
-
-  }
-
-}
 
 type Mode = 'design' | 'split' | 'code';
 type PaneKey = 'design' | 'code' | 'data';
@@ -112,10 +85,6 @@ export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [diff, setDiff] = useState<{ title: string; left: Side; right: Side } | null>(null);
-  const [externals, setExternals] = useState<Record<string, External>>({});
-  const [workspace, setWorkspace] = useState<Workspace | null>(null);
-  const [wsNeedsAccess, setWsNeedsAccess] = useState(false);
-  const [wsFiles, setWsFiles] = useState<WorkspaceFile[]>([]);
   const [dataPath, setDataPath] = useState<string | undefined>(initial.dataPath);
   const [dataSaved, setDataSaved] = useState(initial.dataSaved ?? '');
 
@@ -134,7 +103,6 @@ export default function App() {
   const paneRefs = useRef<Partial<Record<PaneKey, HTMLElement | null>>>({});
   const dirty = schemaText !== savedText;
   const dataDirty = dataPath !== undefined && dataText !== dataSaved;
-  const wsReady = workspace !== null && !wsNeedsAccess;
 
   // Parsed schema; the design view keeps showing the last valid structure while the text has syntax errors.
   const parsed = useMemo(() => parseJson(schemaText), [schemaText]);
@@ -160,6 +128,14 @@ export default function App() {
 
   }, []);
 
+  const folder = useWorkspace(notify, () => {
+
+    setSideOpen(true); setSideTab('files');
+
+  });
+  const { workspace, wsNeedsAccess, wsFiles, setWsFiles, wsReady, openFolder, reconnectFolder, refreshFiles, ensureFolder } = folder;
+  const externals = useExternals({ schemaText, value: syntaxOk ? parsed.value : undefined, baseUri, workspace: wsReady ? workspace : null, files: wsFiles, docPath: doc.path });
+
   useEffect(() => {
 
     // Validation runs in a worker; configuring Monaco's schema is cheap.
@@ -173,98 +149,11 @@ export default function App() {
 
   }, [schemaText, dataText, draft, externals, baseUri]);
 
-  // Reload referenced files whenever the folder, its files or this document's location change.
-  useEffect(() => {
-
-    setExternals({});
-
-  }, [workspace, wsFiles, doc.path]);
-
-  // Load schemas from the open folder referenced by external $refs (by $id or relative path), recursively.
-  useEffect(() => {
-
-    if (!syntaxOk) {
-
-      return;
-
-    }
-
-    const t = setTimeout(() => {
-
-      const need = externalDocs(parsed.value, baseUri).filter((u) => !externals[u]);
-
-      for (const [, e] of Object.entries(externals)) {
-
-        if (e.status === 'ok') {
-
-          need.push(...externalDocs(e.schema, baseUriFor(e.schema, e.path)).filter((u) => !externals[u]));
-
-        }
-
-      }
-
-      const uniq = [...new Set(need)];
-
-      if (!uniq.length) {
-
-        return;
-
-      }
-
-      setExternals((x) => ({ ...x, ...Object.fromEntries(uniq.map((u) => [u, { status: 'loading' } as External])) }));
-
-      for (const u of uniq) {
-
-        resolveExternal(u, wsReady ? workspace : null).then((r) => setExternals((x) => ({ ...x, [u]: r })));
-
-      }
-
-    }, 400);
-    return () => clearTimeout(t);
-
-  }, [schemaText, externals, baseUri, workspace, wsReady]);
-
   const usages = useMemo(() => usageCounts(schemaValue), [schemaValue]);
-  const autosaveWarned = useRef(false);
   const dataParsed = useMemo(() => parseJson(dataText), [dataText]);
 
-  useEffect(() => {
-
-    const t = setTimeout(() => {
-
-      const session: Session = { schemaText, dataText, draft, doc, savedText, theme, helpOpen: sideOpen, sideTab, mode, dataOpen, designView, dataPath, dataSaved };
-
-      try {
-
-        localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-
-      } catch {
-
-        // Storage is full (usually a very large data document): keep the schema, drop the data.
-        try {
-
-          localStorage.setItem(SESSION_KEY, JSON.stringify({ ...session, dataText: '' }));
-
-        } catch (e) {
-
-          console.error('Autosave failed:', e);
-
-        }
-
-        if (!autosaveWarned.current) {
-
-          autosaveWarned.current = true;
-          notify('The data is too large to autosave in the browser. The schema is still autosaved.', 'err');
-
-        }
-
-      }
-
-    }, 400);
-
-    return () => clearTimeout(t);
-
-  }, [schemaText, dataText, draft, doc, savedText, theme, sideOpen, sideTab, mode, dataOpen, designView, dataPath, dataSaved]);
+  useAutosave({ schemaText, dataText, draft, doc, savedText, theme, helpOpen: sideOpen, sideTab, mode, dataOpen, designView, dataPath, dataSaved },
+    () => notify('The data is too large to autosave in the browser. The schema is still autosaved.', 'err'));
 
   useEffect(() => {
 
@@ -447,81 +336,6 @@ export default function App() {
     const t = TEMPLATES.find((x) => x.id === id)!;
     setSchemaText(pretty(t.build(draft))); setDataText(t.sample !== undefined ? pretty(t.sample) : ''); setDataPath(undefined); setDataSaved('');
     setDoc({ name: 'Untitled' }); setSavedText(''); setDialog(null); setSelPath([]);
-
-  };
-
-  // ── folder ──────────────────────────────────────────────
-  const adoptWorkspace = (ws: Workspace, granted: boolean) => {
-
-    setWorkspace(ws); setWsNeedsAccess(!granted); setWsFiles(granted ? [...ws.files] : []);
-
-  };
-
-  useEffect(() => {
-
-    restoreWorkspace().then((r) => r && adoptWorkspace(r.workspace, r.granted));
-
-  }, []);
-
-  const openFolder = async (): Promise<Workspace | null> => {
-
-    try {
-
-      const ws = await openWorkspace();
-
-      if (ws) {
-
-        adoptWorkspace(ws, true); setSideOpen(true); setSideTab('files');
-        notify(`Opened “${ws.name}” · ${ws.files.length} JSON file${ws.files.length === 1 ? '' : 's'}`);
-
-      }
-
-      return ws;
-
-    } catch (e) {
-
-      notify((e as Error).message, 'err'); return null;
-
-    }
-
-  };
-
-  const reconnectFolder = async () => {
-
-    if (workspace && await reconnect(workspace).catch(() => false)) {
-
-      adoptWorkspace(workspace, true);
-
-    }
-
-  };
-
-  const refreshFiles = async () => {
-
-    if (workspace && wsReady) {
-
-      setWsFiles([...await workspace.scan()]);
-
-    }
-
-  };
-
-  // A usable folder: the open one, or ask the user to pick one. null if they cancel.
-  const ensureFolder = async (): Promise<Workspace | null> => {
-
-    if (workspace && wsReady) {
-
-      return workspace;
-
-    }
-
-    if (workspace && wsNeedsAccess && await reconnect(workspace).catch(() => false)) {
-
-      adoptWorkspace(workspace, true); return workspace;
-
-    }
-
-    return openFolder();
 
   };
 
@@ -1431,95 +1245,3 @@ export default function App() {
   );
 
 }
-
-//
-// Convert pointer segments to a typed path (numbers for array indices), following the actual value.
-//
-function findAnchorPath(v: unknown, name: string, path: Seg[] = []): Seg[] | undefined {
-
-  if (Array.isArray(v)) {
-
-    for (let i = 0; i < v.length; i++) {
-
-      const r = findAnchorPath(v[i], name, [...path, i]);
-
-      if (r) {
-
-        return r;
-
-      }
-
-    }
-
-    return undefined;
-
-  }
-
-  if (!isObj(v)) {
-
-    return undefined;
-
-  }
-
-  if (v.$anchor === name || v.$dynamicAnchor === name || v.$id === `#${name}`) {
-
-    return path;
-
-  }
-
-  for (const [k, x] of Object.entries(v)) {
-
-    if (k === 'enum' || k === 'const') {
-
-      continue;
-
-    }
-
-    const r = findAnchorPath(x, name, [...path, k]);
-
-    if (r) {
-
-      return r;
-
-    }
-
-  }
-
-  return undefined;
-
-}
-
-function typedPath(value: unknown, segs: string[]): Seg[] {
-
-  const out: Seg[] = [];
-  let v = value;
-
-  for (const s of segs) {
-
-    if (Array.isArray(v)) {
-
-      out.push(Number(s)); v = v[Number(s)];
-
-    } else {
-
-      out.push(s); v = isObj(v) ? v[s] : undefined;
-
-    }
-
-  }
-
-  return out;
-
-}
-
-function Status({ ok, warn = 0, okText, badText, onClick }: { ok: boolean; warn?: number; okText: string; badText: string; onClick(): void }) {
-
-  return (
-    <button className={`status ${ok ? (warn ? 'warn' : 'ok') : 'bad'}`} onClick={onClick}>
-      {ok ? (warn ? <AlertTriangle size={13} /> : <CircleCheck size={13} />) : <CircleX size={13} />}
-      {ok ? (warn ? `${okText} · ${warn} warning${warn === 1 ? '' : 's'}` : okText) : badText}
-    </button>
-  );
-
-}
-
