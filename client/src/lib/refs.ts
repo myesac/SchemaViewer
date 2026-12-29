@@ -13,6 +13,7 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
+import { api } from './api';
 import { findRefs } from './schema-edits';
 import { encodePointer } from './json-paths';
 import { isObj, type Seg } from './schema-model';
@@ -140,15 +141,7 @@ export async function resolveExternal(uri: string): Promise<External> {
 
   try {
 
-    const r = await fetch(`/api/resolve?uri=${encodeURIComponent(uri)}`);
-    const body = await r.json();
-
-    if (!r.ok) {
-
-      return { status: 'error', error: body.error ?? `Failed (${r.status})` };
-
-    }
-
+    const body = await api.resolve(uri);
     return { status: 'ok', schema: JSON.parse(body.content), source: body.source, libraryId: body.id, name: body.name };
 
   } catch (e) {

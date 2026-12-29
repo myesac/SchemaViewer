@@ -5,6 +5,8 @@
 //  Purpose: Express API for Schema Explorer: stores schemas and their version history in
 //           SQLite and resolves external $ref targets against the library. Serves the built client in production.
 //
+//  All /api routes require "Authorization: Bearer <token>" (see Access token).
+//
 //  Exported API (HTTP):
 //   • GET    /api/schemas               → schema summaries
 //   • GET    /api/schemas/:id           → schema record
@@ -21,8 +23,10 @@ import express, { type Request, type Response } from 'express';
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
 const PORT = Number(process.env.PORT ?? 3001);
+const HOST = process.env.HOST ?? '0.0.0.0';
 const root = path.resolve(import.meta.dirname, '..');
 const dataDir = path.join(root, 'data');
 fs.mkdirSync(dataDir, { recursive: true });
@@ -108,10 +112,69 @@ function readBody(body: SchemaBody, partial = false) {
 
 }
 
+// ── Access token ───────────────────────────────────────────
+// Every /api request must carry this token. It comes from SCHEMA_EXPLORER_TOKEN,
+// or is generated once and kept in data/access-token.txt.
+const TOKEN_FILE = path.join(dataDir, 'access-token.txt');
+
+function loadAccessToken(): string {
+
+  const fromEnv = process.env.SCHEMA_EXPLORER_TOKEN?.trim();
+
+  if (fromEnv) {
+
+    return fromEnv;
+
+  }
+
+  if (fs.existsSync(TOKEN_FILE)) {
+
+    const saved = fs.readFileSync(TOKEN_FILE, 'utf8').trim();
+
+    if (saved) {
+
+      return saved;
+
+    }
+
+  }
+
+  const generated = crypto.randomBytes(24).toString('base64url');
+  fs.writeFileSync(TOKEN_FILE, generated + '\n', { mode: 0o600 });
+  return generated;
+
+}
+
+const ACCESS_TOKEN = loadAccessToken();
+
+function isTokenValid(candidate: string): boolean {
+
+  const a = Buffer.from(candidate);
+  const b = Buffer.from(ACCESS_TOKEN);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+
+}
+
 const app = express();
-app.use(express.json({ limit: '20mb' }));
 
 const fail = (res: Response, status: number, message: string) => res.status(status).json({ error: message });
+
+app.use('/api', (req, res, next) => {
+
+  const header = req.get('authorization') ?? '';
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+
+  if (!isTokenValid(token)) {
+
+    return fail(res, 401, 'Access token required');
+
+  }
+
+  next();
+
+});
+
+app.use(express.json({ limit: '20mb' }));
 
 app.get('/api/schemas', (_req, res) => {
 
@@ -270,4 +333,9 @@ if (fs.existsSync(dist)) {
 
 }
 
-app.listen(PORT, () => console.log(`Schema Explorer API on http://localhost:${PORT}`));
+app.listen(PORT, HOST, () => {
+
+  console.log(`Schema Explorer API on http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT} (listening on ${HOST})`);
+  console.log(`Access token: ${process.env.SCHEMA_EXPLORER_TOKEN ? 'from SCHEMA_EXPLORER_TOKEN' : TOKEN_FILE}`);
+
+});

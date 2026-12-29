@@ -9,6 +9,13 @@ npm run build && npm start   # production: built client served by the API on :30
 npm run lint       # check code style (npm run lint:fix to apply)
 ```
 
+## Sharing on a network
+The server listens on all interfaces (`HOST`, default `0.0.0.0`; `PORT`, default 3001). Every `/api` request needs the access token:
+- On first start it is generated into `server/data/access-token.txt`. Set `SCHEMA_EXPLORER_TOKEN` to choose your own.
+- Users are asked for it once and the browser remembers it. You can also share a link with it: `http://<host>:3001/?token=<token>`. The token is removed from the address bar after it is read.
+- Anyone with the token has full access to the library, so share it only with people you trust. To revoke access, change the token and restart the server.
+- Without HTTPS the token travels in plain text. On an untrusted network, put the server behind an HTTPS reverse proxy.
+
 Schemas are stored in `server/data/schemas.db` (SQLite, via Node's built-in `node:sqlite`; Node 22.5+ required).
 
 ## Shortcuts

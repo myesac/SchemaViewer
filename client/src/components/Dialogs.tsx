@@ -170,3 +170,34 @@ export function LibraryDialog({ currentId, onOpen, onRestore, onCompare, onClose
   );
 
 }
+
+//
+// Asks for the server access token.
+// @param rejected - true when a previously entered token was refused
+//
+export function TokenDialog({ rejected, onSubmit, onCancel }: { rejected: boolean; onSubmit(token: string): void; onCancel(): void }) {
+
+  const [token, setToken] = useState('');
+
+  return (
+    <Modal title="Access token required" onClose={onCancel}>
+      <form className="form" onSubmit={(e) => {
+
+        e.preventDefault();
+
+        if (token.trim()) {
+
+          onSubmit(token.trim());
+
+        }
+
+      }}>
+        {rejected && <div className="error-banner flush">That token was not accepted.</div>}
+        <p className="hint">This server is protected. Ask its owner for the access token: it is in <code>server/data/access-token.txt</code> on the server, or in a shared link.</p>
+        <label>Access token<input autoFocus type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} /></label>
+        <div className="actions"><button type="button" onClick={onCancel}>Cancel</button><button className="primary" disabled={!token.trim()}>Continue</button></div>
+      </form>
+    </Modal>
+  );
+
+}
