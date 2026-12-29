@@ -18,7 +18,7 @@ Direction changed during the fixes: schemas and data now live in a local folder 
 | C9 form preview | Fixed | 610994c |
 | C10 remote fetch size | Removed with remote fetching | fc8a96e |
 | C11 App.tsx size | 1,525 → ~1,200 lines: hooks, Toolbar, session. Further splitting (panes) possible | 44f98f1, d1f9970 |
-| C12 virtualisation | **Open**: needs profiling in a browser first | |
+| C12 virtualisation | Done: tree rows windowed above 300; diagram culls off-screen boxes above 150. Not yet profiled in a browser | |
 | U1 generate overwrites | Fixed | 90b91ee |
 | U3 accessibility | Tree, menus, dialogs, tabs, problems | 2de9958, e4cc323 |
 | U4 contrast | Fixed | 9194db4 |
@@ -26,7 +26,7 @@ Direction changed during the fixes: schemas and data now live in a local folder 
 | U6 confirm() | In-app dialog with Save / Discard / Cancel | 90000fb |
 | U7 loading message | Fixed | 810140a |
 | U8 target size | Fixed | a2b082a |
-| Ideas | Done: explain link, tree find box, CI. Not done: diagram focus mode. Dropped (no server library): library export/import, server status | |
+| Ideas | Done: explain link, tree find box, CI, diagram focus mode. Dropped (no server library): library export/import, server status | |
 
 ## 1. Summary
 
