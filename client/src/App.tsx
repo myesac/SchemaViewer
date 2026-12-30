@@ -1382,7 +1382,7 @@ export default function App() {
           <div style={{ height: compact ? undefined : problemsH }} className={`problems-wrap ${compact ? 'compact' : ''}`}>
             <ProblemsPanel result={result} tab={tab} onTab={setTab} hasData={hasData} compact={compact} current={currentError}
               listName={list?.label.replace(/^(Inner array|Each entry in): /, '').replace(/^Top-level array$/, 'the top-level array')}
-              onSchemaProblem={revealSchema} onDataProblem={revealData} onShowRule={showRule} onExplain={openHelp} />
+              onSchemaProblem={revealSchema} onDataProblem={revealData} onShowRule={showRule} onExplain={openHelp} onForget={() => setCurrentError(undefined)} />
           </div>
         </main>
         {sideOpen && (

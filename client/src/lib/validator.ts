@@ -48,6 +48,10 @@ export interface Problem extends Range {
   // For data checked entry by entry: the name of the entry.
   //
   entry?: string;
+  //
+  // For the same: where it is inside the entry.
+  //
+  within?: string;
 }
 
 export interface ValidationResult {
@@ -448,7 +452,7 @@ function withData(result: ValidationResult, dataText: string, validate: Validate
       if (result.dataErrors++ < MAX_PROBLEMS) {
 
         result.dataProblems.push({ id: `data-${result.dataErrors}`, severity: 'error', message: friendly(e), path: encodePointer(prefix) + e.instancePath,
-          schemaPath: e.schemaPath, keyword: e.keyword, entry, ...locateError(e, d.tree, prefix) });
+          schemaPath: e.schemaPath, keyword: e.keyword, entry, within: entry === undefined ? undefined : e.instancePath, ...locateError(e, d.tree, prefix) });
 
       }
 
