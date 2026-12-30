@@ -2518,6 +2518,11 @@ kbd {
     gap: 10px;
 }
 
+.pal-item[aria-disabled='true'] {
+    opacity: .5;
+    cursor: default;
+}
+
 .pal-item.active {
     background: var(--accent-soft);
 }
@@ -2809,7 +2814,8 @@ kbd {
     }
 }
 
-.files-none {
+.files-none,
+.files-note {
     padding: 4px 8px;
     font-size: 12px;
     color: var(--faint);

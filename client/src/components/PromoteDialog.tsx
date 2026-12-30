@@ -10,7 +10,7 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, CircleCheck, CircleX, Rocket } from 'lucide-react';
 import { CommitBox } from './CommitBox';
 import { Modal } from './Dialogs';
@@ -79,7 +79,7 @@ function Form({ reg, file, doc, schemaText, schemaValue, valid, data, onPromoted
   const [done, setDone] = useState<{ paths: string[]; name: string } | null>(null);
 
   const promotion: Promotion = { schema: target, details: { id, title, description, owner, source_path: folder ?? `${id}-schemas` }, version, released, breaking, latest, subscribers };
-  const next = useMemo(() => promote(catalog, promotion), [catalog, JSON.stringify(promotion)]);
+  const next = promote(catalog, promotion);
   const at = target ?? catalog.schemas.length;
   const path = file.root + versionDefaults(catalog, next.schemas[at], version).source_path;
   const errors = checkCatalog(next, reg.missing).filter((i) => i.schema === at && i.severity === 'error').map((i) => i.message);

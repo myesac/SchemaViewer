@@ -107,7 +107,9 @@ export const JsonEditor = forwardRef<JsonEditorHandle, Props>(function JsonEdito
 
     };
 
-  }, [uri]);
+    // The editor is made once for each document; the effects below pass on later changes.
+
+  }, [uri]);      // eslint-disable-line react-hooks/exhaustive-deps
 
   // External value changes (open file, template…) keep undo history.
   useEffect(() => {

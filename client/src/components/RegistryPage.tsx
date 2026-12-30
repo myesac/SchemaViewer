@@ -75,7 +75,7 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
 
     return () => onDirty(false);
 
-  }, [dirty]);
+  }, [dirty, onDirty]);
   useEffect(() => {
 
     let live = true;

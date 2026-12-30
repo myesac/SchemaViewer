@@ -20,6 +20,7 @@ export interface Command {
   group: string;
   detail?: string;
   keys?: string;
+  disabled?: boolean;
   icon?: ReactNode;
   //
   // Only shown once the user types something (e.g. node and keyword lookups).
@@ -103,7 +104,7 @@ export function CommandPalette({ commands, onClose }: { commands: Command[]; onC
 
   const run = (c?: Command) => {
 
-    if (!c) {
+    if (!c || c.disabled) {
 
       return;
 
@@ -156,7 +157,7 @@ export function CommandPalette({ commands, onClose }: { commands: Command[]; onC
             return (
               <div key={c.id}>
                 {head && <div className="pal-group">{head}</div>}
-                <button className={`pal-item ${i === active ? 'active' : ''}`} onMouseMove={() => setActive(i)} onClick={() => run(c)}>
+                <button className={`pal-item ${i === active ? 'active' : ''}`} aria-disabled={c.disabled} onMouseMove={() => setActive(i)} onClick={() => run(c)}>
                   <span className="pal-icon">{c.icon}</span>
                   <span className="pal-label">{c.label}</span>
                   {c.detail && <span className="pal-detail">{c.detail}</span>}

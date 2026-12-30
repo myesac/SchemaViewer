@@ -48,9 +48,11 @@ export function GitPanel(p: Props) {
   const [cloneName, setCloneName] = useState('adf-schemas.git');
   const [history, setHistory] = useState<GitCommit[]>([]);
 
+  const { ready, docPath, notify } = p;
+
   const refresh = useCallback(async () => {
 
-    if (!repo || !p.ready) {
+    if (!repo || !ready) {
 
       setState(null); return;
 
@@ -70,15 +72,15 @@ export function GitPanel(p: Props) {
       setState({ isRepo, empty: false, branch, remote });
       setChanges(list);
       setPicked(new Set(list.map((c) => c.path)));
-      setHistory(p.docPath ? await repo.history(p.docPath) : []);
+      setHistory(docPath ? await repo.history(docPath) : []);
 
     } catch (e) {
 
-      p.notify((e as Error).message, 'err');
+      notify((e as Error).message, 'err');
 
     }
 
-  }, [repo, p.ready, p.docPath]);
+  }, [repo, ready, docPath, notify]);
 
   useEffect(() => {
 

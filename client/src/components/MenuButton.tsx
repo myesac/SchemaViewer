@@ -23,6 +23,7 @@ export interface MenuItem {
   keys?:     string;
   disabled?: boolean;
   checked?:  boolean;               // set for something that is on or off
+  danger?:   boolean;
   run(): void;
 }
 

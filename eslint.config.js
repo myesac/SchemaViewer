@@ -3,12 +3,14 @@
 //  Author:  Mark Casey
 //
 //  Purpose: Enforces the MKC coding style guide on the client and server
-//           TypeScript sources (braces, padding, quotes, commas, indentation).
+//           TypeScript sources (braces, padding, quotes, commas, indentation), and
+//           React's rules for hooks on the client.
 // ----------------------------------------------------------------------------------
 
 // ── Imports ────────────────────────────────────────────────
 import tseslint from 'typescript-eslint';
 import stylistic from '@stylistic/eslint-plugin';
+import reactHooks from 'eslint-plugin-react-hooks';
 
 // ── Configuration ──────────────────────────────────────────
 export default tseslint.config(
@@ -42,6 +44,14 @@ export default tseslint.config(
         { blankLine: 'always', prev: '*', next: 'block-like' },
         { blankLine: 'always', prev: 'block-like', next: '*' },
       ],
+    },
+  },
+  {
+    files: ['client/src/**/*.{ts,tsx}'],
+    plugins: { 'react-hooks': reactHooks },
+    rules: {
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'error',
     },
   },
 );

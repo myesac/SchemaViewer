@@ -19,6 +19,7 @@
 //   • indexTree()                  → function
 //   • nodeForPath()                → function
 //   • pointerOf                    → constant
+//   • canHaveProps                 → constant
 //   • TypeKind                     → type
 //   • typesOf()                    → function
 //   • typeInfo()                   → function
@@ -483,3 +484,8 @@ export function facets(s: unknown): string[] {
   return f.filter((x): x is string => !!x);
 
 }
+
+//
+// Whether a schema accepts properties (object type or untyped).
+//
+export const canHaveProps = (s: unknown) => s === true || (isObj(s) && !s.$ref && (typesOf(s).length === 0 || typesOf(s).includes('object')));

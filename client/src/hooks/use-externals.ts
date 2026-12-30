@@ -15,7 +15,6 @@ import { baseUriFor, externalDocs, resolveExternal, type External } from '../lib
 import type { Workspace, WorkspaceFile } from '../lib/workspace';
 
 interface Input {
-  schemaText: string;
   value:      unknown;               // parsed schema, undefined while it has syntax errors
   baseUri?:   string;
   workspace:  Workspace | null;      // null when no folder is open or access is pending
@@ -23,7 +22,7 @@ interface Input {
   docPath?:   string;
 }
 
-export function useExternals({ schemaText, value, baseUri, workspace, files, docPath }: Input): Record<string, External> {
+export function useExternals({ value, baseUri, workspace, files, docPath }: Input): Record<string, External> {
 
   const [externals, setExternals] = useState<Record<string, External>>({});
   const round = useRef(0);     // goes up on every reload, so slow reads of an earlier folder are ignored
@@ -80,7 +79,7 @@ export function useExternals({ schemaText, value, baseUri, workspace, files, doc
     }, 400);
     return () => clearTimeout(t);
 
-  }, [schemaText, externals, baseUri, workspace]);
+  }, [value, externals, baseUri, workspace]);
 
   return externals;
 

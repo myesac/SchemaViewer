@@ -35,7 +35,7 @@ export function useWorkspace(notify: (text: string, kind?: 'ok' | 'err') => void
 
     restoreWorkspace(key).then((r) => r && adoptWorkspace(r.workspace, r.granted));
 
-  }, []);
+  }, [key]);
 
   const openFolder = async (): Promise<Workspace | null> => {
 

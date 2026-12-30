@@ -13,7 +13,7 @@ import { useEffect, useRef } from 'react';
 import { saveSession, type Session } from '../lib/session';
 
 //
-// @param session - everything to restore on reload
+// @param session - everything to restore on reload; objects in it must be the same ones while they are unchanged
 // @param onFull  - called once if storage is full and only the schema could be kept
 //
 export function useAutosave(session: Session, onFull: () => void): void {
@@ -37,6 +37,8 @@ export function useAutosave(session: Session, onFull: () => void): void {
 
     return () => clearTimeout(t);
 
-  }, Object.values(session));
+    // The session is made anew on every render; its values say whether anything changed.
+
+  }, Object.values(session));      // eslint-disable-line react-hooks/exhaustive-deps
 
 }

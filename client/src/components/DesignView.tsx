@@ -9,26 +9,27 @@
 //   • Op                           → type
 //   • DesignProps                  → interface
 //   • ICON                         → constant
-//   • canHaveProps                 → constant
 //   • DesignView()                 → function
 //   • RenameInput()                → function
 //   • NodeMenu()                   → function
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronRight, Plus, MoreHorizontal, ArrowUp, ArrowDown, Copy, Trash2, Pencil, Asterisk, Link2, Layers, Braces, Brackets, PackagePlus, ListTree, CornerDownRight,
   Search,
 } from 'lucide-react';
 import { encodePointer } from '../lib/json-paths';
-import { COMBINATORS, facets, idOf, typeInfo, typesOf, isObj, type Seg, type TreeNode } from '../lib/schema-model';
+import { canHaveProps, COMBINATORS, facets, idOf, typeInfo, typesOf, isObj, type Seg, type TreeNode } from '../lib/schema-model';
 import {
   addBranch, addDefinition, addPatternProperty, addProperty, addTupleItem, deleteNode, duplicateNode, extractToDefs, moveBefore, moveNode, renameKey,
   setItems, setRequired, wrapIn, type EditResult,
 } from '../lib/schema-edits';
 import type { Draft } from '../lib/drafts';
 import { menuKeyDown } from '../lib/focus';
+import { editKey, useOpenNodes } from '../hooks/use-tree-nodes';
+import type { MenuItem } from './MenuButton';
 
 export type Op = (text: string, value: unknown) => string | EditResult | { error: string } | null;
 
@@ -52,10 +53,6 @@ export const ICON: Record<string, string> = {
   object: '{ }', array: '[ ]', string: 'Aa', number: '#', integer: '1', boolean: '✓', null: '∅', ref: '↗', combo: '⋔', any: '*', never: '⊘', multi: '|', const: '=',
 };
 
-//
-// Whether a schema accepts properties (object type or untyped).
-//
-export const canHaveProps = (s: unknown) => s === true || (isObj(s) && !s.$ref && (typesOf(s).length === 0 || typesOf(s).includes('object')));
 const canHaveItems = (s: unknown) => isObj(s) && !s.$ref && (typesOf(s).length === 0 || typesOf(s).includes('array'));
 
 // Row windowing: above VIRTUAL_MIN rows only the rows on screen (plus OVERSCAN) are rendered.
@@ -64,8 +61,8 @@ const ROW_H = 28, LIST_PAD = 6, OVERSCAN = 20, VIRTUAL_MIN = 300;
 
 export function DesignView(p: DesignProps) {
 
-  const { tree, selectedId, onSelect, apply, draft, renaming, setRenaming, readOnly } = p;
-  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const { tree, selectedId, onSelect, apply, draft, renaming, setRenaming } = p;
+  const [open, setOpen] = useOpenNodes(selectedId);
   const [menu, setMenu] = useState<{ x: number; y: number; node: TreeNode } | null>(null);
   const [drag, setDrag] = useState<{ node: TreeNode; over?: string } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -119,7 +116,7 @@ export function DesignView(p: DesignProps) {
 
   }, [tree, q]);
 
-  const isOpen = (n: TreeNode, level: number) => (keep ? true : open[n.id] ?? level < 4);
+  const isOpen = useCallback((n: TreeNode, level: number) => (keep ? true : open[n.id] ?? level < 4), [keep, open]);
   const rows = useMemo(() => {
 
     const out: { node: TreeNode; level: number; guides: boolean[] }[] = [];
@@ -140,7 +137,7 @@ export function DesignView(p: DesignProps) {
     visit(tree, 0, []);
     return out;
 
-  }, [tree, open, keep]);
+  }, [tree, isOpen, keep]);
 
   const virtual = rows.length > VIRTUAL_MIN;
 
@@ -186,32 +183,7 @@ export function DesignView(p: DesignProps) {
 
     list.querySelector(`[data-id="${CSS.escape(selectedId)}"]`)?.scrollIntoView({ block: 'nearest' });
 
-  }, [selectedId, rows]);
-  useEffect(() => {
-
-    const path = JSON.parse(selectedId) as Seg[];
-    setOpen((o) => {
-
-      let changed = false; const next = { ...o };
-
-      for (let i = 0; i < path.length; i++) {
-
-        const id = idOf(path.slice(0, i));
-
-        if (next[id] === false) {
-
-          next[id] = true; changed = true;
-
-        }
-
-      }
-
-      return changed ? next : o;
-
-    });
-
-  }, [selectedId]);
-
+  }, [selectedId, rows, virtual]);
   const selIndex = rows.findIndex((r) => r.node.id === selectedId);
   const first = virtual ? Math.max(0, Math.floor((port.top - LIST_PAD) / ROW_H) - OVERSCAN) : 0;
   const last = virtual ? Math.min(rows.length, Math.ceil((port.top + port.h) / ROW_H) + OVERSCAN) : rows.length;
@@ -226,7 +198,11 @@ export function DesignView(p: DesignProps) {
 
     }
 
-    const mod = e.ctrlKey || e.metaKey;
+    if (editKey(e, sel, p)) {
+
+      return;
+
+    }
 
     const go = (i: number) => {
 
@@ -239,32 +215,6 @@ export function DesignView(p: DesignProps) {
       }
 
     };
-
-    if (mod && e.key.toLowerCase() === 'z') {
-
-      e.preventDefault(); e.shiftKey ? p.onRedo() : p.onUndo(); return;
-
-    }
-
-    if (mod && e.key.toLowerCase() === 'y') {
-
-      e.preventDefault(); p.onRedo(); return;
-
-    }
-
-    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-
-      e.preventDefault();
-
-      if (!readOnly) {
-
-        apply((t, v) => moveNode(t, v, sel, e.key === 'ArrowUp' ? -1 : 1));
-
-      }
-
-      return;
-
-    }
 
     switch (e.key) {
       case 'ArrowDown': e.preventDefault(); go(selIndex + 1); break;
@@ -314,34 +264,6 @@ export function DesignView(p: DesignProps) {
 
       }
 
-      case 'F2': e.preventDefault();
-
-        if (sel.mapPath && !readOnly) {
-
-          setRenaming(sel.id);
-
-        }
-
-        break;
-      case 'Delete': e.preventDefault();
-
-        if (!readOnly && sel.role !== 'root') {
-
-          apply((t, v) => deleteNode(t, v, sel));
-
-        }
-
-        break;
-      case 'Insert': e.preventDefault();
-
-        if (!readOnly && canHaveProps(sel.schema)) {
-
-          apply((t, v) => addProperty(t, v, sel.path));
-
-        }
-
-        break;
-
       case 'ContextMenu': {
 
         e.preventDefault(); const r = listRef.current?.querySelector(`[data-id="${CSS.escape(sel.id)}"]`)?.getBoundingClientRect();
@@ -355,12 +277,6 @@ export function DesignView(p: DesignProps) {
         break;
 
       }
-    }
-
-    if (mod && e.key.toLowerCase() === 'd' && !readOnly) {
-
-      e.preventDefault(); apply((t, v) => duplicateNode(t, v, sel));
-
     }
 
   };
@@ -594,8 +510,6 @@ export function RenameInput({ initial, onDone, onCancel }: { initial: string; on
 
 }
 
-interface MenuItem { label: string; icon?: ReactNode; keys?: string; run(): void; danger?: boolean; disabled?: boolean }
-
 export function NodeMenu({ x, y, node, p, draft, close }: { x: number; y: number; node: TreeNode; p: DesignProps; draft: Draft; close(): void }) {
 
   const ref = useRef<HTMLDivElement>(null);
@@ -604,10 +518,14 @@ export function NodeMenu({ x, y, node, p, draft, close }: { x: number; y: number
 
     const r = ref.current!.getBoundingClientRect();
     setPos({ x: Math.min(x, window.innerWidth - r.width - 8), y: Math.min(y, window.innerHeight - r.height - 8) });
+    ref.current!.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus();
+
+  }, [x, y]);
+  useEffect(() => {
+
     const off = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && close();
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
     window.addEventListener('mousedown', off); window.addEventListener('keydown', esc);
-    ref.current!.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus();
 
     return () => {
 
@@ -615,7 +533,7 @@ export function NodeMenu({ x, y, node, p, draft, close }: { x: number; y: number
 
     };
 
-  }, []);
+  }, [close]);
 
   const s = node.schema;
 

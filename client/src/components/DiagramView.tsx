@@ -10,12 +10,13 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Asterisk, ChevronsDownUp, Focus, ChevronsUpDown, Link2, ListTree, Layers, Maximize, Minus, Plus, Waypoints } from 'lucide-react';
 import { COMBINATORS, facets, idOf, isObj, typeInfo, type Seg, type TreeNode } from '../lib/schema-model';
-import { addProperty, deleteNode, duplicateNode, moveNode, renameKey } from '../lib/schema-edits';
+import { renameKey } from '../lib/schema-edits';
 import { encodePointer, decodePointer } from '../lib/json-paths';
-import { ICON, NodeMenu, RenameInput, canHaveProps, type DesignProps } from './DesignView';
+import { editKey, useOpenNodes } from '../hooks/use-tree-nodes';
+import { ICON, NodeMenu, RenameInput, type DesignProps } from './DesignView';
 
 // Layout constants (px, unscaled).
 const H = 46, GROUP_H = 30, VGAP = 14, HGAP = 64, PAD = 40;
@@ -91,7 +92,7 @@ function layout(root: TreeNode, isOpen: (n: TreeNode, depth: number) => boolean,
 
   const root_ = build(root, 0);
   const colX: number[] = [];
-  colW.forEach((w, i) => (colX[i] = i === 0 ? PAD : colX[i - 1] + colW[i - 1] + HGAP));
+  colW.forEach((_, i) => (colX[i] = i === 0 ? PAD : colX[i - 1] + colW[i - 1] + HGAP));
   let cursor = PAD;
 
   const place = (l: LNode) => {
@@ -126,8 +127,8 @@ const curve = (x1: number, y1: number, x2: number, y2: number) => {
 
 export function DiagramView(p: DesignProps) {
 
-  const { tree, selectedId, onSelect, apply, readOnly, draft, renaming, setRenaming } = p;
-  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const { tree, selectedId, onSelect, apply, draft, renaming, setRenaming } = p;
+  const [open, setOpen] = useOpenNodes(selectedId);
   const [view, setView] = useState({ x: 0, y: 0, k: 1 });
   const [showRefs, setShowRefs] = useState(true);
   const [menu, setMenu] = useState<{ x: number; y: number; node: TreeNode } | null>(null);
@@ -137,36 +138,10 @@ export function DiagramView(p: DesignProps) {
   const fitted = useRef(false);
 
   // Focus mode shows only the focused node's ancestors and its own subtree.
-  const isOpen = (n: TreeNode, depth: number) => open[n.id] ?? (focus ? true : depth < 3);
-  const L = useMemo(() => layout(tree, isOpen, focus ? (n) => isPrefix(n.path, focus) || isPrefix(focus, n.path) : undefined), [tree, open, focus]);
+  const isOpen = useCallback((n: TreeNode, depth: number) => open[n.id] ?? (focus ? true : depth < 3), [open, focus]);
+  const L = useMemo(() => layout(tree, isOpen, focus ? (n) => isPrefix(n.path, focus) || isPrefix(focus, n.path) : undefined), [tree, isOpen, focus]);
   const byId = useMemo(() => new Map(L.all.map((l) => [l.node.id, l])), [L]);
   const sel = byId.get(selectedId);
-
-  // Open ancestors of the selection so it is always visible.
-  useEffect(() => {
-
-    const path = JSON.parse(selectedId) as Seg[];
-    setOpen((o) => {
-
-      let changed = false; const next = { ...o };
-
-      for (let i = 0; i < path.length; i++) {
-
-        const id = idOf(path.slice(0, i));
-
-        if (next[id] === false) {
-
-          next[id] = true; changed = true;
-
-        }
-
-      }
-
-      return changed ? next : o;
-
-    });
-
-  }, [selectedId]);
 
   const fit = () => {
 
@@ -202,7 +177,7 @@ export function DiagramView(p: DesignProps) {
 
     }
 
-  }, [byId]);
+  }, [byId, focus]);
 
   // A selection made outside the focused branch (from the tree or a $ref) moves the focus.
   useEffect(() => {
@@ -215,7 +190,7 @@ export function DiagramView(p: DesignProps) {
 
     }
 
-  }, [selectedId]);
+  }, [selectedId, focus]);
   useEffect(() => {
 
     fitted.current = false;
@@ -240,26 +215,27 @@ export function DiagramView(p: DesignProps) {
 
   });
 
-  // Keep the selected box in view.
+  // Keep the selected box in view. Only a new selection or place counts, so panning away from it is possible.
+  const { x: selX, y: selY, w: selW, h: selH } = sel ?? {};
   useEffect(() => {
 
     const r = host.current?.getBoundingClientRect();
 
-    if (!sel || !r) {
+    if (selX === undefined || selY === undefined || selW === undefined || selH === undefined || !r) {
 
       return;
 
     }
 
-    const bx = sel.x * view.k + view.x, by = sel.y * view.k + view.y, bw = sel.w * view.k, bh = sel.h * view.k;
+    setView((v) => {
 
-    if (bx < 0 || by < 0 || bx + bw > r.width || by + bh > r.height) {
+      const x = selX * v.k + v.x, y = selY * v.k + v.y;
+      const inside = x >= 0 && y >= 0 && x + selW * v.k <= r.width && y + selH * v.k <= r.height;
+      return inside ? v : { ...v, x: r.width / 2 - (selX + selW / 2) * v.k, y: r.height / 2 - (selY + selH / 2) * v.k };
 
-      setView((v) => ({ ...v, x: r.width / 2 - (sel.x + sel.w / 2) * v.k, y: r.height / 2 - (sel.y + sel.h / 2) * v.k }));
+    });
 
-    }
-
-  }, [selectedId, sel?.x, sel?.y]);
+  }, [selectedId, selX, selY, selW, selH]);
 
   // Wheel: scroll pans, Ctrl+wheel zooms around the pointer.
   useEffect(() => {
@@ -359,33 +335,7 @@ export function DiagramView(p: DesignProps) {
     const n = sel.node, mod = e.ctrlKey || e.metaKey;
     const siblings = sel.parent?.kids ?? [sel], i = siblings.indexOf(sel);
 
-    if (mod && e.key.toLowerCase() === 'z') {
-
-      e.preventDefault(); e.shiftKey ? p.onRedo() : p.onUndo(); return;
-
-    }
-
-    if (mod && e.key.toLowerCase() === 'y') {
-
-      e.preventDefault(); p.onRedo(); return;
-
-    }
-
-    if (mod && e.key.toLowerCase() === 'd' && !readOnly) {
-
-      e.preventDefault(); apply((t, v) => duplicateNode(t, v, n)); return;
-
-    }
-
-    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-
-      e.preventDefault();
-
-      if (!readOnly) {
-
-        apply((t, v) => moveNode(t, v, n, e.key === 'ArrowUp' ? -1 : 1));
-
-      }
+    if (editKey(e, n, p)) {
 
       return;
 
@@ -449,33 +399,6 @@ export function DiagramView(p: DesignProps) {
         if (n.children.length) {
 
           setOpen({ ...open, [n.id]: !isOpen(n, sel.depth) });
-
-        }
-
-        break;
-      case 'F2': e.preventDefault();
-
-        if (n.mapPath && !readOnly) {
-
-          setRenaming(n.id);
-
-        }
-
-        break;
-      case 'Delete': e.preventDefault();
-
-        if (!readOnly && n.role !== 'root') {
-
-          apply((t, v) => deleteNode(t, v, n));
-
-        }
-
-        break;
-      case 'Insert': e.preventDefault();
-
-        if (!readOnly && canHaveProps(n.schema)) {
-
-          apply((t, v) => addProperty(t, v, n.path));
 
         }
 
