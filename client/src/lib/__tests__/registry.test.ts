@@ -8,7 +8,7 @@
 // ── Imports ─────────────────────────────────────────────
 import { describe, expect, it } from 'vitest';
 import {
-  checkCatalog, compareVersions, findMissing, loadCatalog, nextVersion, promote, saveCatalog, serializeCatalog, versionDefaults, type Catalog, type Promotion,
+  checkCatalog, compareVersions, findMissing, loadCatalog, nextVersion, otherVersion, promote, saveCatalog, serializeCatalog, versionDefaults, type Catalog, type Promotion,
 } from '../registry';
 import { Workspace } from '../workspace';
 import { fakeFolder } from './fake-folder';
@@ -120,6 +120,8 @@ describe('checkCatalog', () => {
     expect(messages(change({ latest_version: '9.0.0' }))[0]).toMatch(/^error: The latest version is set to 9\.0\.0/);
     const m = messages(change({ versions: [{ ...v2, version: '3.0.0' }, v2] }));
     expect(m).toContain('warning: 3.0.0 points to the 2.0.0 file');
+    expect(otherVersion({ version: '3.0.0', source_path: 'x-schemas/2.0.0/x.json' })).toBe('2.0.0');
+    expect(otherVersion({ version: '2.0.0', source_path: 'x-schemas/2.0.0/x.json' })).toBeUndefined();
     expect(m).toContain('warning: 3.0.0 is newer than the version marked as latest (2.0.0)');
 
   });

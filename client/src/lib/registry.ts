@@ -17,6 +17,7 @@
 //   • serializeCatalog()           → string
 //   • findMissing()                → Promise<Set<string>>
 //   • checkCatalog()               → CatalogIssue[]
+//   • otherVersion()               → string | undefined
 //   • compareVersions()            → number
 //   • highestVersion()             → string | undefined
 //   • nextVersion()                → string
@@ -300,6 +301,16 @@ export async function findMissing(ws: Workspace, file: CatalogFile): Promise<Set
 
 // ── Checking ───────────────────────────────────────────────
 //
+// The version whose file an entry points to by mistake, e.g. 2.1.0 for a 3.0.0 entry.
+//
+export function otherVersion(v: CatalogVersion): string | undefined {
+
+  const inPath = text(v.source_path).split('/').find(isVersion);
+  return inPath && inPath !== v.version ? inPath : undefined;
+
+}
+
+//
 // @param missing - from findMissing()
 //
 export function checkCatalog(catalog: Catalog, missing: Set<string>): CatalogIssue[] {
@@ -352,7 +363,7 @@ export function checkCatalog(catalog: Catalog, missing: Set<string>): CatalogIss
       }
 
       const path = text(v.source_path);
-      const inPath = path.split('/').find(isVersion);
+      const other = otherVersion(v);
 
       if (!path) {
 
@@ -364,9 +375,9 @@ export function checkCatalog(catalog: Catalog, missing: Set<string>): CatalogIss
 
       }
 
-      if (inPath && inPath !== v.version) {
+      if (other) {
 
-        add('warning', 'versions', `${v.version} points to the ${inPath} file`);
+        add('warning', 'versions', `${v.version} points to the ${other} file`);
 
       }
 

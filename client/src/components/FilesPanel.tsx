@@ -81,13 +81,17 @@ export function FilesPanel(p: Props) {
   const row = (f: WorkspaceFile) => {
 
     const active = f.path === p.schemaPath || f.path === p.dataPath;
+    const cut = f.path.lastIndexOf('/');
     const other = f.kind === 'schema' ? 'data' : 'schema';
     return (
       <li key={f.path}>
         <button className={`file-row ${active ? 'sel' : ''}`} title={`${f.path}${f.id ? `\n$id: ${f.id}` : ''}`}
           onClick={() => p.onOpenFile(f, f.kind)}>
           {f.kind === 'schema' ? <Braces size={14} /> : <FileJson size={14} />}
-          <span className="file-name">{f.path}</span>
+          <span className="file-text">
+            <span className="file-name">{f.path.slice(cut + 1)}</span>
+            {cut > 0 && <span className="file-dir">{f.path.slice(0, cut)}</span>}
+          </span>
         </button>
         <button className="file-alt small" title={`Open as ${other}`} onClick={() => p.onOpenFile(f, other)}>as {other}</button>
       </li>

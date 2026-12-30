@@ -13,7 +13,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import {
-  Command as CommandIcon, Download, File, FilePlus2, Files, FlaskConical, FolderOpen, GitCompare, Moon, Network, PanelRight, Save, Sun, Wrench,
+  Search, Download, File, FilePlus2, Files, FlaskConical, FolderOpen, GitCompare, Moon, Network, PanelRight, Save, Sun, Wrench,
 } from 'lucide-react';
 import { MenuButton } from './MenuButton';
 import { DRAFTS, type Draft } from '../lib/drafts';
@@ -77,7 +77,7 @@ export function Toolbar(p: ToolbarProps) {
 
       <div className="doc-name">
         {p.doc.path
-          ? <button className="doc-path" title={`${p.folderName ?? ''}/${p.doc.path} · click to save as`} onClick={p.onSaveAs}>{p.doc.path}</button>
+          ? <button className="doc-path" title={`${p.folderName ?? ''}/${p.doc.path} · click to save as`} onClick={p.onSaveAs}>{p.doc.path.split('/').pop()}</button>
           : <input value={p.doc.name} onChange={(e) => p.onRename(e.target.value)} spellCheck={false} aria-label="Document name" />}
         {p.dirty && <span className="dot" title="Unsaved changes" />}
       </div>
@@ -104,7 +104,7 @@ export function Toolbar(p: ToolbarProps) {
           <button key={d.id} role="radio" aria-checked={p.draft === d.id} className={p.draft === d.id ? 'on' : ''} onClick={() => p.onDraft(d.id)}>{d.label}</button>
         ))}
       </div>
-      <button className="palette-btn" onClick={p.onPalette} title="Command palette (Ctrl+K)" aria-label="Command palette"><CommandIcon size={14} /><span>Ctrl K</span></button>
+      <button className="palette-btn" onClick={p.onPalette} title="Command palette (Ctrl+K)" aria-label="Command palette"><Search size={14} /><span>Ctrl K</span></button>
       <button className={`icon ${p.sideOpen ? 'on' : ''}`} onClick={p.onToggleSide} aria-pressed={p.sideOpen} title="Sidebar: inspector, help and files" aria-label="Sidebar"><PanelRight size={17} /></button>
       <button className="icon" onClick={p.onToggleTheme} title="Toggle theme" aria-label="Toggle theme">{p.theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}</button>
     </header>

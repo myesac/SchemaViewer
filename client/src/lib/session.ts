@@ -42,7 +42,9 @@ const pretty = (v: unknown) => JSON.stringify(v, null, 2);
 function defaultSession(): Session {
 
   const t = TEMPLATES.find((x) => x.id === 'person')!;
-  return { schemaText: pretty(t.build('2020-12')), dataText: pretty(t.sample), draft: '2020-12', doc: { name: 'Untitled' }, savedText: '', theme: 'dark', helpOpen: true };
+  // The sample counts as saved until the user changes it, so replacing it loses nothing.
+  const schemaText = pretty(t.build('2020-12')), dataText = pretty(t.sample);
+  return { schemaText, dataText, draft: '2020-12', doc: { name: 'Untitled' }, savedText: schemaText, dataSaved: dataText, theme: 'dark', helpOpen: true };
 
 }
 
@@ -50,9 +52,24 @@ export function loadSession(): Session {
 
   try {
 
-    const s: Session = { ...defaultSession(), ...JSON.parse(localStorage.getItem(SESSION_KEY) ?? '{}') };
+    const sample = defaultSession();
+    const s: Session = { ...sample, ...JSON.parse(localStorage.getItem(SESSION_KEY) ?? '{}') };
     // Sessions from the server-library era identified documents by id.
     s.doc = { name: s.doc?.name ?? 'Untitled', path: s.doc?.path, released: s.doc?.released };
+
+    // Earlier versions stored the untouched sample as unsaved.
+    if (!s.doc.path && s.schemaText === sample.schemaText) {
+
+      s.savedText = s.schemaText;
+
+    }
+
+    if (!s.dataPath && s.dataText === sample.dataText) {
+
+      s.dataSaved = s.dataText;
+
+    }
+
     // Earlier versions stored the text with the file's own line endings.
     const plain = (t?: string) => t?.replace(/\r\n/g, '\n') ?? '';
     s.schemaText = plain(s.schemaText); s.savedText = plain(s.savedText);

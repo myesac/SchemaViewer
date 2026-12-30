@@ -44,11 +44,11 @@
     --accent: #5157e8;
     --accent-soft: rgba(81, 87, 232, 0.1);
     --accent-fill: #5157e8;
-    --ok: #14945a;
+    --ok: #0b7040;
     --ok-soft: rgba(20, 148, 90, 0.1);
-    --err: #d93636;
+    --err: #c02626;
     --err-soft: rgba(217, 54, 54, 0.08);
-    --warn: #b7791f;
+    --warn: #8a5508;
     --warn-soft: rgba(183, 121, 31, 0.1);
     --shadow: 0 12px 40px rgba(20, 24, 40, 0.18);
     color-scheme: light;
@@ -233,7 +233,9 @@ input {
     background: transparent;
     border-color: transparent;
     font-weight: 550;
-    width: 200px;
+    field-sizing: content;
+    min-width: 80px;
+    max-width: 260px;
 }
 
 .doc-name input:hover,
@@ -927,17 +929,27 @@ input {
     border-radius: 7px;
 }
 
-.toast {
+.toasts {
     position: fixed;
     bottom: 18px;
     left: 50%;
     transform: translateX(-50%);
+    z-index: 60;
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    max-width: 90vw;
+}
+
+.toast {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     background: var(--raised);
     border: 1px solid var(--border-strong);
     padding: 8px 16px;
     border-radius: 9px;
     box-shadow: var(--shadow);
-    z-index: 60;
     animation: pop .15s ease-out;
 }
 
@@ -1297,7 +1309,7 @@ input {
 
 [data-theme='light'] {
     --t-object: #5157e8;
-    --t-array: #0284c7;
+    --t-array: #0369a1;
     --t-string: #15803d;
     --t-number: #b45309;
     --t-integer: #c2410c;
@@ -3431,4 +3443,95 @@ input[aria-invalid='true'] {
 .commit-box .hint,
 .commit-box .err-text {
     grid-column: 1 / -1;
+}
+
+/* ── Review fixes: clearer names, targets and messages ─── */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.pane-head button,
+.crumbs button,
+.error-nav button,
+button.small {
+    min-height: 24px;
+}
+
+.modal button.danger {
+    border-color: var(--err);
+    background: var(--err-soft);
+    color: var(--err);
+}
+
+.files-list li {
+    position: relative;
+}
+
+.file-row {
+    padding: 4px 8px;
+}
+
+.file-text {
+    display: grid;
+    min-width: 0;
+}
+
+.file-dir {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11.5px;
+    color: var(--muted);
+}
+
+.files-list .file-alt {
+    position: absolute;
+    right: 6px;
+    background: var(--raised);
+}
+
+@media (pointer: coarse) {
+    .file-row {
+        padding-right: 84px;
+    }
+}
+
+.crumbs-label {
+    margin-right: 6px;
+    font-family: inherit;
+    color: var(--faint);
+}
+
+.editor-hint {
+    position: absolute;
+    right: 18px;
+    bottom: 14px;
+    z-index: 5;
+    padding: 6px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--raised);
+    box-shadow: var(--shadow);
+    font-size: 12px;
+    pointer-events: none;
+}
+
+.problems-wrap.compact {
+    border-top: 1px solid var(--border);
+}
+
+.compact .problems-tabs {
+    align-items: center;
+    border-bottom: none;
+}
+
+.compact .empty {
+    margin-left: auto;
+    padding: 6px 10px;
+    min-width: 0;
 }

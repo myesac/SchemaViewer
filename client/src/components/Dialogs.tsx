@@ -162,8 +162,8 @@ export function ConfirmDialog({ ask }: { ask: Ask }) {
       <div className="form">
         <p>{ask.message}</p>
         <div className="actions">
-          <button type="button" onClick={() => ask.resolve('cancel')}>Cancel</button>
-          <button type="button" className={ask.danger && !ask.canSave ? 'danger' : ''} autoFocus={!ask.canSave} onClick={() => ask.resolve('confirm')}>{ask.confirmLabel}</button>
+          <button type="button" autoFocus={!!ask.danger && !ask.canSave} onClick={() => ask.resolve('cancel')}>Cancel</button>
+          <button type="button" className={ask.danger ? 'danger' : ''} autoFocus={!ask.canSave && !ask.danger} onClick={() => ask.resolve('confirm')}>{ask.confirmLabel}</button>
           {ask.canSave && <button type="button" className="primary" autoFocus onClick={() => ask.resolve('save')}>Save</button>}
         </div>
       </div>

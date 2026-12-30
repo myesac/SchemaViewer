@@ -50,7 +50,7 @@ import { parseJson, validateAll, type Problem, type ValidationResult } from './l
 import { createValidationClient } from './lib/validation-client';
 import { decodePointer, findKey, keywordAt, nodeRange, pathAt, schemaPathRange, walk } from './lib/json-paths';
 import { configureJson, DATA_URI, SCHEMA_URI } from './lib/monaco';
-import type { CatalogSchema, CatalogVersion } from './lib/registry';
+import { otherVersion, type CatalogSchema, type CatalogVersion } from './lib/registry';
 import { findSampleLists, guessList } from './lib/sample-lists';
 import { TEMPLATES } from './lib/templates';
 import { isFolderAccessSupported, type Workspace, type WorkspaceFile } from './lib/workspace';
@@ -58,6 +58,8 @@ import { openLocalFile, saveLocalFile } from './lib/files';
 import { buildTree, idOf, indexTree, isObj, nodeForPath, typeInfo, type Seg } from './lib/schema-model';
 import { addDefinition, addProperty, setAt } from './lib/schema-edits';
 
+// Text as the editors hold it, with \n line endings.
+const plain = (t: string) => t.replace(/\r\n/g, '\n');
 const pretty = (v: unknown) => JSON.stringify(v, null, 2);
 
 type PaneKey = 'design' | 'code' | 'data';
@@ -99,7 +101,8 @@ export default function App() {
   // A large data file from the last visit, to be read again once the folder is available.
   const [reloadPath, setReloadPath] = useState(initial.dataReload ? initial.dataPath : undefined);
 
-  const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null);
+  const [toast, setToast] = useState('');
+  const [failure, setFailure] = useState('');        // stays until dismissed
   const [focusKw, setFocusKw] = useState<string>();
   const [crumb, setCrumb] = useState<(string | number)[]>([]);
   const [weights, setWeights] = useState<Record<PaneKey, number>>({ design: 1, code: 1, data: 1 });
@@ -114,6 +117,8 @@ export default function App() {
   const paneRefs = useRef<Partial<Record<PaneKey, HTMLElement | null>>>({});
   const dirty = schemaText !== savedText;
   const dataDirty = dataPath !== undefined && dataText !== dataSaved;
+  // Also true for data that is in no file yet, such as pasted text.
+  const dataUnsaved = dataDirty || (!!dataText.trim() && dataText !== dataSaved);
 
   // Parsed schema; the design view keeps showing the last valid structure while the text has syntax errors.
   const parsed = useMemo(() => parseJson(schemaText), [schemaText]);
@@ -134,8 +139,14 @@ export default function App() {
 
   const notify = useCallback((text: string, kind: 'ok' | 'err' = 'ok') => {
 
-    setToast({ text, kind });
-    window.setTimeout(() => setToast((t) => (t?.text === text ? null : t)), 3200);
+    if (kind === 'err') {
+
+      setFailure(text); return;
+
+    }
+
+    setToast(text);
+    window.setTimeout(() => setToast((t) => (t === text ? '' : t)), 3200);
 
   }, []);
 
@@ -312,17 +323,18 @@ export default function App() {
 
   const confirmDiscardData = async (): Promise<boolean> => {
 
-    if (!dataDirty || !dataPath) {
+    if (!dataUnsaved) {
 
       return true;
 
     }
 
-    const canSave = wsReady;
+    const canSave = !!dataPath && wsReady;
     const a = await askUser({ title: 'Unsaved changes', confirmLabel: 'Discard changes', danger: true, canSave,
-      message: `${dataPath} has changes that are not saved.${canSave ? ' Save them first?' : ' Discard them?'}` });
+      message: dataPath ? `${dataPath} has changes that are not saved.${canSave ? ' Save them first?' : ' Discard them?'}`
+        : 'The JSON in the Data panel is not saved in a file. To keep it, cancel and use “Save data as” in the Data panel.' });
 
-    if (a === 'save' && workspace) {
+    if (a === 'save' && workspace && dataPath) {
 
       try {
 
@@ -342,7 +354,8 @@ export default function App() {
 
   const newSchema = async () => {
 
-    if (await confirmDiscard()) {
+    // A template brings its own sample data, so both panels are replaced.
+    if (await confirmDiscard() && await confirmDiscardData()) {
 
       setDialog('new');
 
@@ -399,8 +412,9 @@ export default function App() {
   const newFromTemplate = (id: string) => {
 
     const t = TEMPLATES.find((x) => x.id === id)!;
-    setSchemaText(pretty(t.build(draft))); setDataText(t.sample !== undefined ? pretty(t.sample) : ''); setDataPath(undefined); setDataSaved('');
-    setDoc({ name: 'Untitled' }); setSavedText(''); setDialog(null); setSelPath([]); setChosenList(undefined);
+    const schema = pretty(t.build(draft)), sample = t.sample !== undefined ? pretty(t.sample) : '';
+    setSchemaText(schema); setDataText(sample); setDataPath(undefined); setDataSaved(sample);
+    setDoc({ name: 'Untitled' }); setSavedText(schema); setDialog(null); setSelPath([]); setChosenList(undefined);
 
   };
 
@@ -662,11 +676,11 @@ export default function App() {
 
       if (target === 'schema') {
 
-        loadSchema(f.text, { name: f.name.replace(/\.json$/i, '') }, '');
+        loadSchema(f.text, { name: f.name.replace(/\.json$/i, '') }, plain(f.text));
 
       } else {
 
-        setDataText(f.text); setDataPath(undefined); setDataSaved(''); setTab('data'); setDataOpen(true);
+        setDataText(plain(f.text)); setDataPath(undefined); setDataSaved(plain(f.text)); setTab('data'); setDataOpen(true);
 
       }
 
@@ -718,25 +732,45 @@ export default function App() {
       }
 
       e.preventDefault(); setDropTarget(null);
-      const text = await f.text();
+      const text = plain(await f.text());
 
       if (target === 'schema') {
 
         if (await confirmDiscard()) {
 
-          loadSchema(text, { name: f.name.replace(/\.json$/i, '') }, '');
+          loadSchema(text, { name: f.name.replace(/\.json$/i, '') }, text);
 
         }
 
       } else if (await confirmDiscardData()) {
 
         // A dropped file is not in the folder: detach the old path so Save cannot overwrite it.
-        setDataText(text); setDataPath(undefined); setDataSaved(''); setTab('data');
+        setDataText(text); setDataPath(undefined); setDataSaved(text); setTab('data');
 
       }
 
     },
   });
+
+  // The results panel shrinks to one line when there is nothing to list. Waiting a moment keeps
+  // the layout still while typing passes through invalid JSON.
+  const clean = result.schemaProblems.length === 0 && result.dataProblems.length === 0;
+  const [compact, setCompact] = useState(clean);
+  const [spoken, setSpoken] = useState('');         // the result, for screen readers
+
+  useEffect(() => {
+
+    const t = window.setTimeout(() => {
+
+      setCompact(clean);
+      const count = (n: number) => `${n} error${n === 1 ? '' : 's'}`;
+      setSpoken(schemaErrors ? `Schema: ${count(schemaErrors)}` : result.dataErrors ? `Data: ${count(result.dataErrors)}` : result.dataValid ? 'The data is valid' : 'The schema is valid');
+
+    }, 1000);
+
+    return () => window.clearTimeout(t);
+
+  }, [clean, result]);
 
   // ── design <-> code sync ────────────────────────────────
   const rangeOfPath = (path: Seg[]) => {
@@ -861,15 +895,16 @@ export default function App() {
 
   const genSample = async (mode: 'all' | 'required') => {
 
-    const v = generateSample(parsed.value, parsed.value, { mode });
+    const sample = pretty(generateSample(parsed.value, parsed.value, { mode }));
 
-    if (dataText.trim() && dataText !== dataSaved && await askUser({ title: 'Replace data?', message: 'Replace the current data with generated sample data? The current data has not been saved.', confirmLabel: 'Replace', danger: true }) !== 'confirm') {
+    if (!(await confirmDiscardData())) {
 
       return;
 
     }
 
-    setDataText(pretty(v)); setDataOpen(true); setTab('data');
+    // Detach the file that was open, so Save cannot replace it with the sample.
+    setDataText(sample); setDataPath(undefined); setDataSaved(sample); setDataOpen(true); setTab('data');
     notify('Sample data generated');
 
   };
@@ -1283,12 +1318,12 @@ export default function App() {
                     }
 
                   }}>
-                    {!released && <option value="">{schemaName} (Schema panel)</option>}
+                    {!released && <option value="">{schemaName}</option>}
                     {released && !registry.file && <option value={`${released.schema}@${released.version}`}>{schemaName}</option>}
                     {registry.file?.catalog.schemas.map((s) => (
                       <optgroup key={s.id} label={s.title}>
                         {s.versions.map((v) => (
-                          <option key={v.version} value={`${s.id}@${v.version}`} disabled={!v.source_path || registry.missing.has(v.source_path)}>{s.id} {v.version}{v.version === s.latest_version ? ' (latest)' : ''}</option>
+                          <option key={v.version} value={`${s.id}@${v.version}`} disabled={!v.source_path || registry.missing.has(v.source_path) || !!otherVersion(v)}>{s.id} {v.version}{v.version === s.latest_version ? ' (latest)' : ''}</option>
                         ))}
                       </optgroup>
                     ))}
@@ -1309,7 +1344,7 @@ export default function App() {
                   onChange={(v) => setDataText(v === undefined ? '' : pretty(v))} />
               )}
               <div className={dataView === 'form' ? 'hidden-editor' : 'editor-wrap'}>
-                <JsonEditor ref={dataEd} uri={DATA_URI} value={dataText} onChange={setDataText} problems={result.dataProblems} theme={theme}
+                <JsonEditor ref={dataEd} label="Data JSON" uri={DATA_URI} value={dataText} onChange={setDataText} problems={result.dataProblems} theme={theme}
                   placeholder="Paste or drop a JSON document here to validate it…" />
               </div>
               {dropTarget === 'data' && <div className="drop-hint"><Upload size={20} /> Drop to validate this file</div>}
@@ -1329,22 +1364,23 @@ export default function App() {
                   <button className="small promote-btn" onClick={() => openRegistry('promote')} disabled={!syntaxOk} title="Add this schema to the ADF Registry"><Rocket size={13} /> Promote</button>
                 </div>
               </div>
-              <nav className="crumbs">
-                <button onClick={() => selectPath([], true)}>#</button>
+              <nav className="crumbs" aria-label="Position in the schema">
+                <span className="crumbs-label">Position</span>
+                <button onClick={() => selectPath([], true)}>{crumb.length ? '#' : 'top of the schema'}</button>
                 {crumb.map((c, i) => <span key={i}><span className="sep">/</span><button onClick={() => jumpToCrumb(i)}>{String(c)}</button></span>)}
               </nav>
-              <JsonEditor ref={schemaEd} uri={SCHEMA_URI} value={schemaText} onChange={setSchemaText} problems={result.schemaProblems} theme={theme} onCursor={onSchemaCursor} />
+              <JsonEditor ref={schemaEd} label="Schema JSON" uri={SCHEMA_URI} value={schemaText} onChange={setSchemaText} problems={result.schemaProblems} theme={theme} onCursor={onSchemaCursor} />
               {dropTarget === 'schema' && <div className="drop-hint"><Upload size={20} /> Drop to open schema</div>}
             </section>
           </div>
-          <Splitter dir="v" onDrag={(y) => {
+          {!compact && <Splitter dir="v" onDrag={(y) => {
 
             const r = workRef.current!.getBoundingClientRect();
             setProblemsH(Math.min(r.height - 160, Math.max(80, r.bottom - y)));
 
-          }} />
-          <div style={{ height: problemsH }} className="problems-wrap">
-            <ProblemsPanel result={result} tab={tab} onTab={setTab} hasData={hasData} current={currentError}
+          }} />}
+          <div style={{ height: compact ? undefined : problemsH }} className={`problems-wrap ${compact ? 'compact' : ''}`}>
+            <ProblemsPanel result={result} tab={tab} onTab={setTab} hasData={hasData} compact={compact} current={currentError}
               listName={list?.label.replace(/^(Inner array|Each entry in): /, '').replace(/^Top-level array$/, 'the top-level array')}
               onSchemaProblem={revealSchema} onDataProblem={revealData} onShowRule={showRule} onExplain={openHelp} />
           </div>
@@ -1415,7 +1451,13 @@ export default function App() {
       {ask && <ConfirmDialog ask={ask} />}
       {paletteOpen && <CommandPalette commands={commands} onClose={() => setPaletteOpen(false)} />}
       {diff && <DiffDialog title={diff.title} left={diff.left} right={diff.right} theme={theme} onClose={() => setDiff(null)} />}
-      {toast && <div className={`toast ${toast.kind}`}>{toast.text}</div>}
+      <div className="toasts">
+        <div role="alert">
+          {failure && <div className="toast err">{failure}<button className="icon" aria-label="Dismiss" title="Dismiss" onClick={() => setFailure('')}><X size={14} /></button></div>}
+        </div>
+        <div role="status">{toast && <div className="toast">{toast}</div>}</div>
+      </div>
+      <div className="sr-only" role="status">{spoken}</div>
     </div>
   );
 

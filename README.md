@@ -41,6 +41,7 @@ The **Git** tab in the sidebar works with GitHub from the browser:
 | F1 | Keyword help |
 | Ctrl+Space | Keyword / value suggestions |
 | Ctrl+1 / Ctrl+2 | Show or hide the Design view / Data panel |
+| Ctrl+M | In an editor: switch Tab between indenting and leaving the editor |
 | Alt+F8 / Shift+Alt+F8 | Next / previous data error |
 
 In the design tree: arrows to move around, Insert to add a property, F2 to rename, Del to delete, Alt+↑/↓ to reorder, Ctrl+D to duplicate, Ctrl+Z/Y to undo and redo, right-click for all actions. Drag properties to reorder them.

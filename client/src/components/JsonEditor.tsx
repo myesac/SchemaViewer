@@ -11,8 +11,8 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
-import { monaco } from '../lib/monaco';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { monaco, TabFocus } from '../lib/monaco';
 import type { Problem } from '../lib/validator';
 
 export interface JsonEditorHandle {
@@ -27,18 +27,20 @@ interface Props {
   uri: string;
   value: string;
   onChange(v: string): void;
+  label: string;                   // names the editor for screen readers
   problems: Problem[];
   theme: 'dark' | 'light';
   onCursor?(offset: number): void;
   placeholder?: string;
 }
 
-export const JsonEditor = forwardRef<JsonEditorHandle, Props>(function JsonEditor({ uri, value, onChange, problems, theme, onCursor, placeholder }, ref) {
+export const JsonEditor = forwardRef<JsonEditorHandle, Props>(function JsonEditor({ uri, value, label, onChange, problems, theme, onCursor, placeholder }, ref) {
 
   const host = useRef<HTMLDivElement>(null);
   const ed = useRef<monaco.editor.IStandaloneCodeEditor | undefined>(undefined);
   const cb = useRef({ onChange, onCursor });
   cb.current = { onChange, onCursor };
+  const [hint, setHint] = useState('');
 
   useEffect(() => {
 
@@ -51,19 +53,56 @@ export const JsonEditor = forwardRef<JsonEditorHandle, Props>(function JsonEdito
       scrollBeyondLastLine: false, renderLineHighlight: 'all', smoothScrolling: true, padding: { top: 10 },
       formatOnPaste: true, quickSuggestions: { strings: true, other: true, comments: false }, fixedOverflowWidgets: true,
       bracketPairColorization: { enabled: true }, guides: { bracketPairs: 'active', indentation: true }, stickyScroll: { enabled: true },
-      placeholder,
+      placeholder, ariaLabel: `${label}. Press Control M, then Tab, to leave the editor.`,
     } as monaco.editor.IStandaloneEditorConstructionOptions);
     ed.current = editor;
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyK, () => window.dispatchEvent(new Event('se:palette')));
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyP, () => window.dispatchEvent(new Event('se:palette')));
     editor.addCommand(monaco.KeyCode.F1, () => window.dispatchEvent(new Event('se:help')));
+
+    // Tab indents in the editor, so tell people who got here with Tab how to get out again.
+    let tabbedAt = -1000;
+
+    const onKey = (e: KeyboardEvent) => {
+
+      if (e.key === 'Tab') {
+
+        tabbedAt = performance.now();
+
+      }
+
+    };
+
+    document.addEventListener('keydown', onKey, true);
+    const showHint = () => setHint(TabFocus.getTabFocusMode() ? 'Tab leaves the editor · Ctrl+M to indent with Tab again' : 'Press Ctrl+M, then Tab, to leave the editor');
+
     const subs = [
+      editor.onDidFocusEditorText(() => {
+
+        if (performance.now() - tabbedAt < 200) {
+
+          showHint();
+
+        }
+
+      }),
+      editor.onDidBlurEditorText(() => setHint('')),
+      TabFocus.onDidChangeTabFocus(() => {
+
+        if (editor.hasTextFocus()) {
+
+          showHint();
+
+        }
+
+      }),
       editor.onDidChangeModelContent(() => cb.current.onChange(model.getValue())),
       editor.onDidChangeCursorPosition((e) => cb.current.onCursor?.(model.getOffsetAt(e.position))),
     ];
 
     return () => {
 
+      document.removeEventListener('keydown', onKey, true);
       subs.forEach((s) => s.dispose()); editor.dispose(); model.dispose();
 
     };
@@ -219,6 +258,11 @@ export const JsonEditor = forwardRef<JsonEditorHandle, Props>(function JsonEdito
     },
   }), []);
 
-  return <div className="editor-host" ref={host} />;
+  return (
+    <>
+      <div className="editor-host" ref={host} />
+      {hint && <div className="editor-hint">{hint}</div>}
+    </>
+  );
 
 });

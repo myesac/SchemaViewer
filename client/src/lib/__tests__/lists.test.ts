@@ -100,6 +100,8 @@ describe('session', () => {
   it('leaves a large unchanged data file on disk, but keeps unsaved changes', () => {
 
     const big = 'x'.repeat(600_000);
+    const first = loadSession();
+    expect([first.savedText, first.dataSaved]).toEqual([first.schemaText, first.dataText]);
     saveSession({ ...loadSession(), dataText: big, dataSaved: big, dataPath: 'big.json' });
     expect(loadSession()).toMatchObject({ dataText: '', dataPath: 'big.json', dataReload: true });
     saveSession({ ...loadSession(), dataText: `${big}!`, dataSaved: big, dataPath: 'big.json', dataReload: false });

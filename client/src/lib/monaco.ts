@@ -23,6 +23,8 @@ import 'monaco-editor/esm/vs/editor/contrib/cursorUndo/browser/cursorUndo';
 import 'monaco-editor/esm/vs/editor/contrib/dnd/browser/dnd';
 import 'monaco-editor/esm/vs/editor/contrib/find/browser/findController';
 import 'monaco-editor/esm/vs/editor/contrib/folding/browser/folding';
+import { TabFocus } from 'monaco-editor/esm/vs/editor/browser/config/tabFocus';
+import 'monaco-editor/esm/vs/editor/contrib/toggleTabFocusMode/browser/toggleTabFocusMode';
 import 'monaco-editor/esm/vs/editor/contrib/format/browser/formatActions';
 import 'monaco-editor/esm/vs/editor/contrib/documentSymbols/browser/documentSymbols';
 import 'monaco-editor/esm/vs/editor/contrib/gotoError/browser/gotoError';
@@ -76,4 +78,4 @@ export function configureJson(draft: Draft, userSchema: unknown) {
 
 }
 
-export { monaco };
+export { monaco, TabFocus };

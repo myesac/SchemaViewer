@@ -24,13 +24,14 @@ interface Props {
   onExplain(keyword: string): void;
   hasData: boolean;
   listName?: string;               // the list whose entries are checked
+  compact?: boolean;               // nothing to list: show the result beside the tabs
   current?: string;                // id of the data problem last jumped to
 }
 
 // Rows shown at first; the rest are added on request, to keep a long list quick.
 const PAGE = 200;
 
-export function ProblemsPanel({ result, tab, onTab, onSchemaProblem, onDataProblem, onShowRule, onExplain, hasData, listName, current }: Props) {
+export function ProblemsPanel({ result, tab, onTab, onSchemaProblem, onDataProblem, onShowRule, onExplain, hasData, listName, compact, current }: Props) {
 
   const [shown, setShown] = useState(PAGE);
   const box = useRef<HTMLDivElement>(null);
@@ -61,8 +62,9 @@ export function ProblemsPanel({ result, tab, onTab, onSchemaProblem, onDataProbl
         <button className={tab === 'data' ? 'active' : ''} onClick={() => onTab('data')}>
           Data validation <Count n={result.dataErrors} err />
         </button>
+        {compact && list.length === 0 && <Empty tab={tab} result={result} hasData={hasData} />}
       </div>
-      <div className="problems-list" ref={box}>
+      {!compact && <div className="problems-list" ref={box}>
         {tab === 'data' && entries && entries.invalid > 0 && (
           <div className="problems-sum">{entries.invalid} of {entries.total} entries{listName ? ` in “${listName}”` : ''} do not match the schema</div>
         )}
@@ -104,7 +106,7 @@ export function ProblemsPanel({ result, tab, onTab, onSchemaProblem, onDataProbl
         ))}
         {visible.length < list.length && <button className="small more" onClick={() => setShown(shown + PAGE)}>Show more ({list.length - visible.length})</button>}
         {tab === 'data' && visible.length === list.length && result.dataErrors > list.length && <div className="problems-sum">Showing the first {list.length} of {result.dataErrors} errors</div>}
-      </div>
+      </div>}
     </div>
   );
 

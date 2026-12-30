@@ -20,7 +20,7 @@ import { RegistryGate } from './RegistryGate';
 import { SubscribersTable } from './SubscribersTable';
 import type { RegistryState } from '../hooks/use-registry';
 import {
-  checkCatalog, highestVersion, nextVersion, serializeCatalog, today, versionDefaults,
+  checkCatalog, highestVersion, nextVersion, otherVersion, serializeCatalog, today, versionDefaults,
   type Catalog, type CatalogFile, type CatalogSchema, type CatalogTab, type CatalogVersion,
 } from '../lib/registry';
 import type { Workspace } from '../lib/workspace';
@@ -270,6 +270,9 @@ function Versions({ catalog, schema, missing, onChange, onOpen }: {
         {schema.versions.map((v, i) => {
 
           const latest = v.version === schema.latest_version;
+          const other = otherVersion(v);
+          const blocked = !v.source_path ? 'This version has no schema file' : missing.has(v.source_path) ? 'The schema file is not in the folder'
+            : other ? `This entry points to the ${other} file. Fix the version first` : '';
           const text = (key: 'version' | 'major' | 'git_tag' | 'source_path' | 'url', label: string, wide = false) => (
             <label className={wide ? 'full' : ''}>{label}<input value={v[key] ?? ''} onChange={(e) => set(i, { [key]: e.target.value })} /></label>
           );
@@ -285,7 +288,7 @@ function Versions({ catalog, schema, missing, onChange, onOpen }: {
                   <span className="spacer" />
                   <span className="registry-date">{v.released}</span>
                 </button>
-                <button onClick={() => onOpen(v)} disabled={!v.source_path || missing.has(v.source_path)} title={v.source_path && missing.has(v.source_path) ? 'The schema file is not in the folder' : 'Open this version in the Schema panel'}>Open</button>
+                <button onClick={() => onOpen(v)} disabled={!!blocked} title={blocked || 'Open this version in the Schema panel'}>Open</button>
               </div>
               {open === i && (
                 <div className="reg-fields">
