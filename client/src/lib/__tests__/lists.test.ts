@@ -9,7 +9,7 @@
 // ── Imports ─────────────────────────────────────────────
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { findSampleLists, guessList, listEntries } from '../sample-lists';
-import { loadSession, rememberedList, rememberList, saveSession } from '../session';
+import { isEmptySchema, loadSession, nothingOpen, rememberedList, rememberList, saveSession } from '../session';
 import { validateAll } from '../validator';
 
 // ── Fixtures ───────────────────────────────────────────────
@@ -106,6 +106,16 @@ describe('session', () => {
     expect(loadSession()).toMatchObject({ dataText: '', dataPath: 'big.json', dataReload: true });
     saveSession({ ...loadSession(), dataText: `${big}!`, dataSaved: big, dataPath: 'big.json', dataReload: false });
     expect(loadSession().dataText).toHaveLength(600_001);
+
+  });
+
+  it('starts empty, and knows when there is nothing to go back to', () => {
+
+    const s = loadSession();
+    expect([isEmptySchema(JSON.parse(s.schemaText)), s.dataText, nothingOpen(s)]).toEqual([true, '', true]);
+    expect(nothingOpen({ ...s, dataText: '[1]' })).toBe(false);
+    expect(nothingOpen({ ...s, schemaText: '{"type":"object"}' })).toBe(false);
+    expect(nothingOpen({ ...s, doc: { name: 'a', path: 'a.json' } })).toBe(false);
 
   });
 

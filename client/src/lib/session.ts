@@ -10,13 +10,15 @@
 //   • Session                       → interface
 //   • loadSession()                 → Session
 //   • saveSession()                 → 'ok' | 'schema-only' | 'failed'
+//   • emptySchema(), isEmptySchema() → the state before a schema is chosen
+//   • nothingOpen()                 → boolean
 //   • rememberedList()              → string | undefined
 //   • rememberList()                → void
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
 import { TEMPLATES } from './templates';
-import type { Draft } from './drafts';
+import { draftUri, type Draft } from './drafts';
 
 // ── Types ──────────────────────────────────────────────────
 const SESSION_KEY = 'schema-explorer.session.v1';
@@ -41,10 +43,37 @@ const pretty = (v: unknown) => JSON.stringify(v, null, 2);
 // ── Load and save ──────────────────────────────────────────
 function defaultSession(): Session {
 
+  const schemaText = emptySchema('2020-12');
+  return { schemaText, dataText: '', draft: '2020-12', doc: { name: 'Untitled' }, savedText: schemaText, dataSaved: '', theme: 'dark', helpOpen: true };
+
+}
+
+// The example that earlier versions opened with.
+function example() {
+
   const t = TEMPLATES.find((x) => x.id === 'person')!;
-  // The sample counts as saved until the user changes it, so replacing it loses nothing.
-  const schemaText = pretty(t.build('2020-12')), dataText = pretty(t.sample);
-  return { schemaText, dataText, draft: '2020-12', doc: { name: 'Untitled' }, savedText: schemaText, dataSaved: dataText, theme: 'dark', helpOpen: true };
+  return { schemaText: pretty(t.build('2020-12')), dataText: pretty(t.sample) };
+
+}
+
+//
+// The text of a schema without any rules: the state before a schema is chosen or created.
+//
+export const emptySchema = (draft: Draft): string => pretty({ $schema: draftUri(draft) });
+
+//
+// True for a schema value that has no rules yet.
+//
+export const isEmptySchema = (v: unknown): boolean => typeof v === 'object' && v !== null && !Array.isArray(v) && Object.keys(v).every((k) => k === '$schema');
+
+//
+// True when there is nothing to go back to: no files, and only an empty document or the example.
+//
+export function nothingOpen(s: Session): boolean {
+
+  const e = example();
+  return !s.doc.path && !s.doc.released && !s.dataPath
+    && (s.schemaText === emptySchema(s.draft) || s.schemaText === e.schemaText) && (!s.dataText.trim() || s.dataText === e.dataText);
 
 }
 
@@ -52,8 +81,8 @@ export function loadSession(): Session {
 
   try {
 
-    const sample = defaultSession();
-    const s: Session = { ...sample, ...JSON.parse(localStorage.getItem(SESSION_KEY) ?? '{}') };
+    const sample = example();
+    const s: Session = { ...defaultSession(), ...JSON.parse(localStorage.getItem(SESSION_KEY) ?? '{}') };
     // Sessions from the server-library era identified documents by id.
     s.doc = { name: s.doc?.name ?? 'Untitled', path: s.doc?.path, released: s.doc?.released };
 

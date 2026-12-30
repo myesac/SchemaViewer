@@ -44,6 +44,7 @@ export interface ToolbarProps {
   onSample(mode: 'all' | 'required'): void;
   onMigrate(): void;
   onRegistry(): void;
+  onHome(): void;
   onToggleDesign(): void;
   onPromote(): void;
   onDraft(d: Draft): void;
@@ -58,7 +59,7 @@ export function Toolbar(p: ToolbarProps) {
 
   return (
     <header className="toolbar">
-      <div className="brand"><span className="logo">{'{ }'}</span><span className="lbl">Schema Explorer</span></div>
+      <button className="brand" onClick={p.onHome} title="Start page"><span className="logo">{'{ }'}</span><span className="lbl">Schema Explorer</span></button>
 
       <MenuButton label="File" icon={<File size={15} />} sections={[
         [

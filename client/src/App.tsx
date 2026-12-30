@@ -26,7 +26,7 @@ import { InferDialog, MigrateDialog } from './components/ToolDialogs';
 import { generateSample } from './lib/sample';
 import { migrate } from './lib/migrate';
 import { baseUriFor, usageCounts, usagesOf } from './lib/refs';
-import { loadSession, rememberedList, rememberList, type Doc, type SideTab } from './lib/session';
+import { isEmptySchema, loadSession, nothingOpen, rememberedList, rememberList, type Doc, type SideTab } from './lib/session';
 import { findAnchorPath, typedPath } from './lib/schema-paths';
 import { useAutosave } from './hooks/use-autosave';
 import { useExternals } from './hooks/use-externals';
@@ -40,6 +40,7 @@ import { HelpPanel } from './components/HelpPanel';
 import { ConfirmDialog, NewDialog, SaveDialog, type Ask } from './components/Dialogs';
 import { FilesPanel } from './components/FilesPanel';
 import { GitPanel } from './components/GitPanel';
+import { StartPage, type SchemaChoice } from './components/StartPage';
 import { PromoteDialog } from './components/PromoteDialog';
 import { RegistryDialog } from './components/RegistryDialog';
 import { Splitter } from './components/Splitter';
@@ -62,11 +63,13 @@ import { addDefinition, addProperty, setAt } from './lib/schema-edits';
 const plain = (t: string) => t.replace(/\r\n/g, '\n');
 const pretty = (v: unknown) => JSON.stringify(v, null, 2);
 
+type Page = 'start' | 'work';
 type PaneKey = 'design' | 'code' | 'data';
 
 export default function App() {
 
   const initial = useMemo(loadSession, []);
+  const [page, setPage] = useState<Page>(() => (nothingOpen(initial) ? 'start' : 'work'));
   const [schemaText, setSchemaText] = useState(initial.schemaText);
   const [dataText, setDataText] = useState(initial.dataText);
   const [draft, setDraft] = useState<Draft>(initial.draft);
@@ -132,6 +135,7 @@ export default function App() {
   }
 
   const schemaValue = lastGood.current;
+  const noSchema = syntaxOk && isEmptySchema(parsed.value);
   const baseUri = baseUriFor(schemaValue, doc.path);
   const tree = useMemo(() => buildTree(schemaValue, draft), [schemaValue, draft]);
   const index = useMemo(() => indexTree(tree), [tree]);
@@ -373,7 +377,7 @@ export default function App() {
 
     }
 
-    setSchemaText(text); setDoc(d); setSavedText(saved); setSelPath([]);
+    setSchemaText(text); setDoc(d); setSavedText(saved); setSelPath([]); setPage('work');
     const key = d.path ?? (d.released && `registry:${d.released.schema}`);
     setChosenList(key ? rememberedList(key) : undefined);
 
@@ -414,15 +418,26 @@ export default function App() {
     const t = TEMPLATES.find((x) => x.id === id)!;
     const schema = pretty(t.build(draft)), sample = t.sample !== undefined ? pretty(t.sample) : '';
     setSchemaText(schema); setDataText(sample); setDataPath(undefined); setDataSaved(sample);
-    setDoc({ name: 'Untitled' }); setSavedText(schema); setDialog(null); setSelPath([]); setChosenList(undefined);
+    setDoc({ name: 'Untitled' }); setSavedText(schema); setDialog(null); setSelPath([]); setPage('work'); setChosenList(undefined);
 
   };
 
   const openWsFile = async (file: WorkspaceFile, as: 'schema' | 'data') => {
 
-    if (!workspace || !(await (as === 'schema' ? confirmDiscard() : confirmDiscardData()))) {
+    if (await (as === 'schema' ? confirmDiscard() : confirmDiscardData())) {
 
-      return;
+      await loadWsFile(file, as);
+
+    }
+
+  };
+
+  // Opens a file without asking about unsaved changes. Resolves true when it worked.
+  const loadWsFile = async (file: WorkspaceFile, as: 'schema' | 'data'): Promise<boolean> => {
+
+    if (!workspace) {
+
+      return false;
 
     }
 
@@ -436,13 +451,15 @@ export default function App() {
 
       } else {
 
-        setDataText(text); setDataPath(file.path); setDataSaved(text); setDataOpen(true); setTab('data');
+        setDataText(text); setDataPath(file.path); setDataSaved(text); setDataOpen(true); setTab('data'); setPage('work');
 
       }
 
+      return true;
+
     } catch (e) {
 
-      notify(`${file.path}: ${(e as Error).message}`, 'err');
+      notify(`${file.path}: ${(e as Error).message}`, 'err'); return false;
 
     }
 
@@ -465,7 +482,17 @@ export default function App() {
   // Opens a released schema to check data against, or to start a new version from.
   const openVersion = async (s: CatalogSchema, v: CatalogVersion) => {
 
-    if (!registry.ws || !registry.file || !v.source_path || !(await confirmDiscard())) {
+    if (await confirmDiscard()) {
+
+      await loadVersion(s, v);
+
+    }
+
+  };
+
+  const loadVersion = async (s: CatalogSchema, v: CatalogVersion) => {
+
+    if (!registry.ws || !registry.file || !v.source_path) {
 
       return;
 
@@ -656,6 +683,37 @@ export default function App() {
 
   };
 
+  // ── start page ──────────────────────────────────────────
+  const startCheck = async (data: WorkspaceFile, choice: SchemaChoice) => {
+
+    if (await confirmDiscardData() && await confirmDiscard() && await loadWsFile(data, 'data')) {
+
+      await ('file' in choice ? loadWsFile(choice.file, 'schema') : loadVersion(choice.schema, choice.version));
+
+    }
+
+  };
+
+  const startCreate = async (data: WorkspaceFile) => {
+
+    if (await confirmDiscardData() && await loadWsFile(data, 'data')) {
+
+      setDialog('infer');
+
+    }
+
+  };
+
+  const startSample = async () => {
+
+    if (await confirmDiscard() && await confirmDiscardData()) {
+
+      newFromTemplate('person');
+
+    }
+
+  };
+
   const openFile = async (target: 'schema' | 'data') => {
 
     if (!(await (target === 'schema' ? confirmDiscard() : confirmDiscardData()))) {
@@ -680,7 +738,7 @@ export default function App() {
 
       } else {
 
-        setDataText(plain(f.text)); setDataPath(undefined); setDataSaved(plain(f.text)); setTab('data'); setDataOpen(true);
+        setDataText(plain(f.text)); setDataPath(undefined); setDataSaved(plain(f.text)); setTab('data'); setDataOpen(true); setPage('work');
 
       }
 
@@ -764,7 +822,7 @@ export default function App() {
 
       setCompact(clean);
       const count = (n: number) => `${n} error${n === 1 ? '' : 's'}`;
-      setSpoken(schemaErrors ? `Schema: ${count(schemaErrors)}` : result.dataErrors ? `Data: ${count(result.dataErrors)}` : result.dataValid ? 'The data is valid' : 'The schema is valid');
+      setSpoken(noSchema ? '' : schemaErrors ? `Schema: ${count(schemaErrors)}` : result.dataErrors ? `Data: ${count(result.dataErrors)}` : result.dataValid ? 'The data is valid' : 'The schema is valid');
 
     }, 1000);
 
@@ -1210,7 +1268,7 @@ export default function App() {
   const { released } = doc;
   const schemaName = released ? `${released.schema} ${released.version}` : doc.path?.split('/').pop() ?? doc.name;
   const suggestRegistry = workspace && wsReady && workspace.files.some((f) => /^([^/]+\/)?registry\/catalog\.json$/.test(f.path)) ? workspace : null;
-  const schemaStatus = <Status ok={schemaErrors === 0} warn={schemaWarnings} okText="Valid schema" badText={`${schemaErrors} error${schemaErrors === 1 ? '' : 's'}`} onClick={() => setTab('schema')} />;
+  const schemaStatus = noSchema ? null : <Status ok={schemaErrors === 0} warn={schemaWarnings} okText="Valid schema" badText={`${schemaErrors} error${schemaErrors === 1 ? '' : 's'}`} onClick={() => setTab('schema')} />;
 
   return (
     <div className="app">
@@ -1225,7 +1283,7 @@ export default function App() {
         onSave={save} onSaveAs={() => saveAs('schema')} onDownload={download} onCompare={compareWithSaved}
         onInfer={() => setDialog('infer')} onSample={genSample}
         onMigrate={() => setMigrating({ to: draft === '2020-12' ? 'draft-07' : '2020-12', switchOnly: false })}
-        onRegistry={() => openRegistry()} onPromote={() => openRegistry('promote')} onToggleDesign={toggleDesign}
+        onRegistry={() => openRegistry()} onPromote={() => openRegistry('promote')} onToggleDesign={toggleDesign} onHome={() => setPage('start')}
         onDraft={changeDraft} onToggleData={() => setDataOpen(!dataOpen)} onToggleSide={() => setSideOpen(!sideOpen)}
         onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} onPalette={() => setPaletteOpen(true)} />
 
@@ -1237,7 +1295,24 @@ export default function App() {
         </div>
       )}
 
-      <div className="body">
+      {page === 'start' && (
+        <StartPage workspace={workspace} needsAccess={wsNeedsAccess} supported={isFolderAccessSupported()} files={wsFiles} registry={registry}
+          current={nothingOpen({ ...initial, schemaText, dataText, draft, doc, dataPath: dataPath ?? reloadPath }) ? '' : dataPath?.split('/').pop() ?? (noSchema ? 'your data' : schemaName)}
+          onOpenFolder={openFolder} onReconnect={reconnectFolder} onCheck={startCheck} onCreate={startCreate}
+          onSingleFile={async (create) => {
+
+            await openFile('data');
+
+            if (create) {
+
+              setDialog('infer');
+
+            }
+
+          }}
+          onRegistry={() => openRegistry()} onSample={startSample} onContinue={() => setPage('work')} />
+      )}
+      <div className="body" style={page === 'work' ? undefined : { display: 'none' }}>
         <main className="work" ref={workRef}>
           <div className="panes">
             <section className={`pane ${dropTarget === 'schema' ? 'drop' : ''}`} style={paneStyle('design')} ref={(el) => {
@@ -1278,7 +1353,7 @@ export default function App() {
                   <button className={dataView === 'json' ? 'on' : ''} onClick={() => setDataView('json')}>JSON</button>
                   <button className={dataView === 'form' ? 'on' : ''} disabled={!!list} title={list ? 'The form shows a whole document: choose “the whole file” below to use it' : undefined} onClick={() => setDataView('form')}>Form</button>
                 </div>
-                {hasData && result.schemaUsable && (
+                {hasData && result.schemaUsable && (!noSchema || result.dataErrors > 0) && (
                   <Status ok={result.dataValid === true} okText="Valid" badText={`${result.dataErrors} error${result.dataErrors === 1 ? '' : 's'}`} onClick={() => setTab('data')} />
                 )}
                 <div className="pane-actions">
@@ -1318,7 +1393,7 @@ export default function App() {
                     }
 
                   }}>
-                    {!released && <option value="">{schemaName}</option>}
+                    {!released && <option value="">{noSchema ? 'no schema yet' : schemaName}</option>}
                     {released && !registry.file && <option value={`${released.schema}@${released.version}`}>{schemaName}</option>}
                     {registry.file?.catalog.schemas.map((s) => (
                       <optgroup key={s.id} label={s.title}>
@@ -1361,7 +1436,7 @@ export default function App() {
                 <div className="pane-actions">
                   {(doc.path || released) && <span className="data-path" title={doc.path ?? released?.path}>{schemaName}{dirty && <span className="dot" title="Unsaved changes" />}</span>}
                   <button className="ghost" onClick={() => schemaEd.current?.format()} title="Format (Shift+Alt+F)"><WandSparkles size={14} /><span className="lbl">Format</span></button>
-                  <button className="small promote-btn" onClick={() => openRegistry('promote')} disabled={!syntaxOk} title="Add this schema to the ADF Registry"><Rocket size={13} /> Promote</button>
+                  <button className="small promote-btn" onClick={() => openRegistry('promote')} disabled={!syntaxOk || noSchema} title="Add this schema to the ADF Registry"><Rocket size={13} /> Promote</button>
                 </div>
               </div>
               <nav className="crumbs" aria-label="Position in the schema">
@@ -1369,6 +1444,18 @@ export default function App() {
                 <button onClick={() => selectPath([], true)}>{crumb.length ? '#' : 'top of the schema'}</button>
                 {crumb.map((c, i) => <span key={i}><span className="sep">/</span><button onClick={() => jumpToCrumb(i)}>{String(c)}</button></span>)}
               </nav>
+              {noSchema && (
+                <div className="banner no-schema">
+                  <span>No schema yet.</span>
+                  <button className={hasData ? 'primary' : ''} onClick={() => setDialog('infer')}><WandSparkles size={14} /> Create from data</button>
+                  <button onClick={() => {
+
+                    setSideOpen(true); setSideTab('files');
+
+                  }}><FolderOpen size={14} /> Open a file</button>
+                  <button onClick={() => openRegistry()}>Released version</button>
+                </div>
+              )}
               <JsonEditor ref={schemaEd} label="Schema JSON" uri={SCHEMA_URI} value={schemaText} onChange={setSchemaText} problems={result.schemaProblems} theme={theme} onCursor={onSchemaCursor} />
               {dropTarget === 'schema' && <div className="drop-hint"><Upload size={20} /> Drop to open schema</div>}
             </section>
@@ -1380,7 +1467,7 @@ export default function App() {
 
           }} />}
           <div style={{ height: compact ? undefined : problemsH }} className={`problems-wrap ${compact ? 'compact' : ''}`}>
-            <ProblemsPanel result={result} tab={tab} onTab={setTab} hasData={hasData} compact={compact} current={currentError}
+            <ProblemsPanel result={result} tab={tab} onTab={setTab} hasData={hasData} noSchema={noSchema} compact={compact} current={currentError}
               listName={list?.label.replace(/^(Inner array|Each entry in): /, '').replace(/^Top-level array$/, 'the top-level array')}
               onSchemaProblem={revealSchema} onDataProblem={revealData} onShowRule={showRule} onExplain={openHelp} onForget={() => setCurrentError(undefined)} />
           </div>

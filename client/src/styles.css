@@ -932,7 +932,7 @@ input {
 
 .toasts {
     position: fixed;
-    bottom: 18px;
+    bottom: 56px;
     left: 50%;
     transform: translateX(-50%);
     z-index: 60;
@@ -3588,4 +3588,129 @@ button.small {
 
 .problem-group .problem {
     padding-left: 38px;
+}
+
+/* ── Start page ────────────────────────────────────────── */
+button.brand {
+    padding: 4px 6px;
+    border-color: transparent;
+    background: none;
+    font-weight: 650;
+}
+
+.start {
+    flex: 1;
+    display: grid;
+    place-items: safe center;
+    padding: 24px;
+    overflow: auto;
+}
+
+.start-in {
+    display: grid;
+    gap: 16px;
+    justify-items: start;
+    width: min(920px, 100%);
+}
+
+.start h1 {
+    margin: 0;
+    font-size: 20px;
+}
+
+.start h2 {
+    margin: 0 0 6px;
+    font-size: 13px;
+}
+
+.start-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 14px;
+    width: 100%;
+}
+
+.start-card {
+    display: grid;
+    gap: 8px;
+    padding: 20px;
+    border-radius: 12px;
+    background: var(--panel);
+    text-align: left;
+    align-content: start;
+}
+
+.start-card svg {
+    color: var(--accent);
+}
+
+.start-card strong {
+    font-size: 15px;
+}
+
+.start-card span {
+    color: var(--muted);
+}
+
+.start-card:hover:not(:disabled) {
+    border-color: var(--accent);
+}
+
+.start-more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.start .gate {
+    padding: 0;
+}
+
+.start .hint {
+    margin: 0;
+}
+
+.start-lists {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 16px;
+    width: 100%;
+}
+
+.start-list {
+    display: flex;
+    flex-direction: column;
+    height: min(420px, 50vh);
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--panel);
+}
+
+.start-list ul {
+    flex: 1;
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    list-style: none;
+}
+
+.start-list .file-row {
+    width: 100%;
+}
+
+.start-in > .actions {
+    justify-self: end;
+}
+
+button.link {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--accent);
+    text-decoration: underline;
+}
+
+.no-schema {
+    flex-wrap: wrap;
 }

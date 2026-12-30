@@ -25,6 +25,7 @@ interface Props {
   onExplain(keyword: string): void;
   onForget(): void;                // no data problem is the current one any more
   hasData: boolean;
+  noSchema: boolean;               // no schema has been chosen yet
   listName?: string;               // the list whose entries are checked
   compact?: boolean;               // nothing to list: show the result beside the tabs
   current?: string;                // id of the data problem last jumped to
@@ -33,7 +34,7 @@ interface Props {
 // Rows shown at first; the rest are added on request, to keep a long list quick.
 const PAGE = 200;
 
-export function ProblemsPanel({ result, tab, onTab, onSchemaProblem, onDataProblem, onShowRule, onExplain, onForget, hasData, listName, compact, current }: Props) {
+export function ProblemsPanel({ result, tab, onTab, onSchemaProblem, onDataProblem, onShowRule, onExplain, onForget, hasData, noSchema, listName, compact, current }: Props) {
 
   const [shown, setShown] = useState(PAGE);
   const box = useRef<HTMLDivElement>(null);
@@ -117,7 +118,7 @@ export function ProblemsPanel({ result, tab, onTab, onSchemaProblem, onDataProbl
         <button className={tab === 'data' ? 'active' : ''} onClick={() => onTab('data')}>
           Data validation <Count n={result.dataErrors} err />
         </button>
-        {compact && list.length === 0 && <Empty tab={tab} result={result} hasData={hasData} />}
+        {compact && list.length === 0 && <Empty tab={tab} result={result} hasData={hasData} noSchema={noSchema} />}
       </div>
       {!compact && <div className="problems-list" ref={box}>
         {tab === 'data' && entries && entries.invalid > 0 && (
@@ -126,7 +127,7 @@ export function ProblemsPanel({ result, tab, onTab, onSchemaProblem, onDataProbl
             <span><strong>{entries.invalid} of {entries.total}</strong> entries{listName ? ` in “${listName}”` : ''} do not match the schema{groups.length > 0 && result.dataErrors <= list.length ? ` · ${groups.length} cause${groups.length === 1 ? '' : 's'}` : ''}</span>
           </div>
         )}
-        {list.length === 0 && <Empty tab={tab} result={result} hasData={hasData} />}
+        {list.length === 0 && <Empty tab={tab} result={result} hasData={hasData} noSchema={noSchema} />}
         {tab === 'schema' && visible.map(row)}
         {tab === 'data' && groups.slice(0, shown).map((g) => {
 
@@ -161,7 +162,13 @@ export function ProblemsPanel({ result, tab, onTab, onSchemaProblem, onDataProbl
 
 const Count = ({ n, err }: { n: number; err: boolean }) => (n ? <span className={`count ${err ? 'err' : 'warn'}`}>{n}</span> : null);
 
-function Empty({ tab, result, hasData }: { tab: string; result: ValidationResult; hasData: boolean }) {
+function Empty({ tab, result, hasData, noSchema }: { tab: string; result: ValidationResult; hasData: boolean; noSchema: boolean }) {
+
+  if (noSchema && !result.dataProblems.length) {
+
+    return <div className="empty">There is no schema yet. Choose or create one to check the data.</div>;
+
+  }
 
   if (tab === 'schema') {
 
