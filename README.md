@@ -63,6 +63,8 @@ In the design tree: arrows to move around, Insert to add a property, F2 to renam
 The **View** menu shows and hides the panels and sidebar tabs. In windows up to 1000px wide, one panel is shown at a time, with tabs for Data, Schema and Design. The app is meant for screens of 768px and wider.
 
 ## Layout
+![Architecture: files from local folders pass through the workspace to the schema and data panels, are validated in an Ajv worker, and are released to the registry and git](schema-explorer-arch.png)
+
 - `client/src/lib/keywords.ts`: the keyword reference per draft. It drives the help panel, editor hovers, autocomplete and unknown-keyword warnings.
 - `client/src/lib/validator.ts`: Ajv validation, plain-English errors, and mapping errors to text positions.
 - `client/src/lib/schema-model.ts`, `schema-edits.ts`: the design-view tree, and text-preserving edits.
