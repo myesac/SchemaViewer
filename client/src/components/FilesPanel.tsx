@@ -64,7 +64,7 @@ export function FilesPanel(p: Props) {
     return (
       <div className="files-panel">
         <div className="empty">
-          <p>Allow access to “{p.workspace.name}” again to see its files.</p>
+          <p>Allow access to “{p.workspace.name}” again to see its files. If offered, choose “Allow on every visit” to stop being asked.</p>
           <button className="primary" onClick={p.onReconnect}><FolderOpen size={14} /> Reconnect “{p.workspace.name}”</button>
           <button onClick={p.onOpenFolder}>Open another folder…</button>
         </div>

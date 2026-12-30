@@ -23,11 +23,12 @@ import type { ErrorObject } from 'ajv';
 import addFormats from 'ajv-formats';
 import { parse, parseTree, printParseErrorCode, type Node, type ParseError } from 'jsonc-parser';
 import { draftUri, draftLabel, type Draft } from './drafts';
-import { decodePointer, findKey, nodeRange, walk, type Range } from './json-paths';
+import { decodePointer, encodePointer, findKey, nodeRange, walk, type Range } from './json-paths';
 import { getKeyword, kindFor, MAP_KINDS, type Kind } from './keywords';
 import type { External } from './refs';
 import { findRefs } from './schema-edits';
 import { isObj } from './schema-model';
+import { listEntries } from './sample-lists';
 
 export type Severity = 'error' | 'warning';
 export interface Problem extends Range {
@@ -43,6 +44,10 @@ export interface Problem extends Range {
   //
   schemaPath?: string;
   keyword?: string;
+  //
+  // For data checked entry by entry: the name of the entry.
+  //
+  entry?: string;
 }
 
 export interface ValidationResult {
@@ -56,9 +61,20 @@ export interface ValidationResult {
   // null = no data to validate
   //
   dataValid: boolean | null;
+  //
+  // How many errors the data has; dataProblems holds the first MAX_PROBLEMS of them.
+  //
+  dataErrors: number;
+  //
+  // Set when every entry of a list was checked, instead of the whole document.
+  //
+  entries: { total: number; invalid: number } | null;
   // True while external $ref schemas are still loading (validation is postponed).
   loadingRefs: boolean;
 }
+
+// More than this is not useful to read, and slows the editor down.
+const MAX_PROBLEMS = 1000;
 
 function makeAjv(draft: Draft): AjvCore {
 
@@ -69,14 +85,35 @@ function makeAjv(draft: Draft): AjvCore {
 
 }
 
-interface Parsed { value: unknown; tree: Node | undefined; errors: ParseError[] }
+interface Parsed { value: unknown; readonly tree: Node | undefined; errors: ParseError[] }
+
+//
+// Parses JSON, with every syntax error. The tree (for text positions) is slow to build for
+// a large document, so it is made only when asked for.
+//
 
 export function parseJson(text: string): Parsed {
 
   const errors: ParseError[] = [];
   const o = { disallowComments: true, allowTrailingComma: false };
-  const value = parse(text, errors, o);
-  return { value, tree: parseTree(text, undefined, o), errors };
+  let value: unknown;
+
+  try {
+
+    value = JSON.parse(text);
+
+  } catch {
+
+    value = parse(text, errors, o);
+
+  }
+
+  let tree: { node: Node | undefined } | undefined;
+  return { value, errors, get tree() {
+
+    return (tree ??= { node: parseTree(text, undefined, o) }).node;
+
+  } };
 
 }
 
@@ -140,9 +177,9 @@ export function friendly(e: ErrorObject): string {
 
 }
 
-function locateError(e: ErrorObject, tree: Node | undefined): Range {
+function locateError(e: ErrorObject, tree: Node | undefined, prefix: string[] = []): Range {
 
-  const segs = decodePointer(e.instancePath);
+  const segs = [...prefix, ...decodePointer(e.instancePath)];
   const p = e.params as Record<string, string>;
   const keyName = p.additionalProperty ?? p.unevaluatedProperty ?? p.propertyName;
 
@@ -274,19 +311,20 @@ let schemaCache: {
 
 //
 // @param baseUri - URI of the open file (see baseUriFor); relative $refs resolve against it
+// @param listId  - check every entry of this list (see listEntries), not the whole document
 //
-export function validateAll(schemaText: string, dataText: string, draft: Draft, externals: Record<string, External> = NO_EXTERNALS, baseUri?: string): ValidationResult {
+export function validateAll(schemaText: string, dataText: string, draft: Draft, externals: Record<string, External> = NO_EXTERNALS, baseUri?: string, listId = ''): ValidationResult {
 
   const key = `${draft}\u0000${baseUri ?? ''}\u0000${schemaText}`;
 
   if (schemaCache && schemaCache.key === key && schemaCache.externals === externals) {
 
     const c = schemaCache;
-    return withData({ schemaProblems: [...c.problems], dataProblems: [], schemaUsable: c.usable, dataValid: null, loadingRefs: c.loadingRefs }, dataText, c.validate);
+    return withData({ schemaProblems: [...c.problems], dataProblems: [], schemaUsable: c.usable, dataValid: null, dataErrors: 0, entries: null, loadingRefs: c.loadingRefs }, dataText, c.validate, listId);
 
   }
 
-  const result: ValidationResult = { schemaProblems: [], dataProblems: [], schemaUsable: false, dataValid: null, loadingRefs: false };
+  const result: ValidationResult = { schemaProblems: [], dataProblems: [], schemaUsable: false, dataValid: null, dataErrors: 0, entries: null, loadingRefs: false };
   const s = parseJson(schemaText);
   result.schemaProblems.push(...syntaxProblems(s, 'schema'));
 
@@ -368,11 +406,11 @@ export function validateAll(schemaText: string, dataText: string, draft: Draft, 
   }
 
   schemaCache = { key, externals, problems: [...result.schemaProblems], usable: result.schemaUsable, loadingRefs: loading, validate: validate ?? null };
-  return withData(result, dataText, validate ?? null);
+  return withData(result, dataText, validate ?? null, listId);
 
 }
 
-function withData(result: ValidationResult, dataText: string, validate: Validate | null): ValidationResult {
+function withData(result: ValidationResult, dataText: string, validate: Validate | null, listId = ''): ValidationResult {
 
   if (!dataText.trim()) {
 
@@ -385,7 +423,7 @@ function withData(result: ValidationResult, dataText: string, validate: Validate
 
   if (d.errors.length) {
 
-    result.dataValid = false; return result;
+    result.dataValid = false; result.dataErrors = d.errors.length; return result;
 
   }
 
@@ -395,11 +433,43 @@ function withData(result: ValidationResult, dataText: string, validate: Validate
 
   }
 
-  result.dataValid = validate(d.value);
-  (validate.errors ?? []).forEach((e, i) => result.dataProblems.push({
-    id: `data-${i}`, severity: 'error', message: friendly(e), path: e.instancePath, schemaPath: e.schemaPath, keyword: e.keyword,
-    ...locateError(e, d.tree),
-  }));
+  const entries = listId ? listEntries(d.value, listId) : [];
+
+  const check = (value: unknown, prefix: string[], entry?: string): boolean => {
+
+    if (validate(value)) {
+
+      return true;
+
+    }
+
+    for (const e of validate.errors ?? []) {
+
+      if (result.dataErrors++ < MAX_PROBLEMS) {
+
+        result.dataProblems.push({ id: `data-${result.dataErrors}`, severity: 'error', message: friendly(e), path: encodePointer(prefix) + e.instancePath,
+          schemaPath: e.schemaPath, keyword: e.keyword, entry, ...locateError(e, d.tree, prefix) });
+
+      }
+
+    }
+
+    return false;
+
+  };
+
+  if (entries.length) {
+
+    const invalid = entries.filter((e) => !check(e.value, e.path, e.name)).length;
+    result.entries = { total: entries.length, invalid };
+    result.dataValid = invalid === 0;
+
+  } else {
+
+    result.dataValid = check(d.value, []);
+
+  }
+
   return result;
 
 }

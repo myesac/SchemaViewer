@@ -16,7 +16,7 @@ import { ArrowRight, CircleMinus, CirclePlus, PenLine, X } from 'lucide-react';
 import { monaco } from '../lib/monaco';
 import { diffJson, short } from '../lib/json-diff';
 import { parseJson } from '../lib/validator';
-import { useFocusTrap } from '../lib/focus';
+import { useEscape, useFocusTrap } from '../lib/focus';
 import { walk } from '../lib/json-paths';
 
 //
@@ -29,6 +29,7 @@ interface Props {
   left:   Side;
   right:  Side;
   theme:  'dark' | 'light';
+  action?: { label: string; run(): void };   // e.g. save the right-hand side
   onClose(): void;
 }
 
@@ -39,13 +40,7 @@ export function DiffDialog(p: Props) {
   const box = useRef<HTMLDivElement>(null);
   useFocusTrap(box);
 
-  useEffect(() => {
-
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && p.onClose();
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-
-  }, [p.onClose]);
+  useEscape(p.onClose);
 
   const diffEd = useRef<monaco.editor.IStandaloneDiffEditor | undefined>(undefined);
 
@@ -61,7 +56,14 @@ export function DiffDialog(p: Props) {
 
     return () => {
 
-      const m = ed.getModel(); ed.dispose(); m?.original.dispose(); m?.modified.dispose();
+      const m = ed.getModel();
+      ed.dispose();
+      // The editor reports an error if the texts disappear while it is still comparing them.
+      setTimeout(() => {
+
+        m?.original.dispose(); m?.modified.dispose();
+
+      }, 2000);
 
     };
 
@@ -149,6 +151,7 @@ export function DiffDialog(p: Props) {
             <button className={!inline ? 'on' : ''} onClick={() => setInline(false)}>Side by side</button>
             <button className={inline ? 'on' : ''} onClick={() => setInline(true)}>Inline</button>
           </div>
+          {p.action && <button className="primary" onClick={p.action.run}>{p.action.label}</button>}
         </div>
         <div className="diff-body">
           <div className="diff-changes">

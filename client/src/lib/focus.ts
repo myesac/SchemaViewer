@@ -7,11 +7,12 @@
 //
 //  Exported API:
 //   • useFocusTrap()               → hook
+//   • useEscape()                  → hook
 //   • menuKeyDown()                → function
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useEffect, type KeyboardEvent, type RefObject } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -87,6 +88,35 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>): void {
     };
 
   }, [ref]);
+
+}
+
+// The open dialogs, innermost last.
+const open: object[] = [];
+
+//
+// Calls onClose on Escape, but only for the dialog on top when several are open.
+//
+export function useEscape(onClose: () => void): void {
+
+  const latest = useRef(onClose);
+  latest.current = onClose;
+
+  useEffect(() => {
+
+    const me = {};
+    open.push(me);
+    const k = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && open[open.length - 1] === me && latest.current();
+    window.addEventListener('keydown', k);
+
+    return () => {
+
+      open.splice(open.indexOf(me), 1);
+      window.removeEventListener('keydown', k);
+
+    };
+
+  }, []);
 
 }
 

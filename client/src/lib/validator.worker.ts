@@ -30,7 +30,7 @@ self.onmessage = (e: MessageEvent<ValidationRequest>) => {
 
   try {
 
-    self.postMessage({ id: r.id, result: validateAll(r.schemaText, r.dataText, r.draft, externals, r.baseUri) });
+    self.postMessage({ id: r.id, result: validateAll(r.schemaText, r.dataText, r.draft, externals, r.baseUri, r.listId) });
 
   } catch (err) {
 

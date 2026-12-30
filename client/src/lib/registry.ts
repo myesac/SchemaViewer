@@ -1,0 +1,442 @@
+// ----------------------------------------------------------------------------------
+//  Name:    registry.ts
+//  Author:  Mark Casey
+//
+//  Purpose: The ADF registry (registry/catalog.json): reading and writing it, checking
+//           it for mistakes, and adding (promoting) schema versions. Fields this app
+//           does not know are kept as they are.
+//
+//  Exported API:
+//   • Subscriber, CatalogVersion, CatalogSchema, Catalog → interfaces
+//   • CatalogFile                  → interface
+//   • CatalogIssue                 → interface
+//   • Promotion                    → interface
+//   • parseCatalog()               → Catalog | null
+//   • loadCatalog()                → Promise<CatalogFile | null>
+//   • saveCatalog()                → Promise<CatalogFile>
+//   • serializeCatalog()           → string
+//   • findMissing()                → Promise<Set<string>>
+//   • checkCatalog()               → CatalogIssue[]
+//   • compareVersions()            → number
+//   • highestVersion()             → string | undefined
+//   • nextVersion()                → string
+//   • versionDefaults()            → Pick<CatalogVersion, …>
+//   • promote()                    → Catalog
+//   • isVersion(), isEmail(), slug(), today() → helpers
+// ----------------------------------------------------------------------------------
+
+// ── Imports ─────────────────────────────────────────────
+import type { Workspace } from './workspace';
+
+// ── Types ──────────────────────────────────────────────────
+export interface Subscriber { name: string; email: string; [other: string]: unknown }
+
+export interface CatalogVersion {
+  version:      string;
+  major?:       string;
+  url?:         string;
+  source_path?: string;
+  git_tag?:     string;
+  released?:    string;
+  deprecated?:  boolean;
+  breaking?:    boolean;
+  eol_date?:    string;
+  examples?:    string[];
+  [other: string]: unknown;
+}
+
+export interface CatalogSchema {
+  id:                 string;
+  title:              string;
+  description?:       string;
+  owner?:             string;
+  latest_version?:    string;
+  latest_major?:      string;
+  status?:            string;
+  deprecated?:        boolean;
+  source_path?:       string;
+  documentation_url?: string;
+  subscribers:        Subscriber[];
+  versions:           CatalogVersion[];
+  [other: string]: unknown;
+}
+
+export interface Catalog {
+  generated?: string;
+  title?:     string;
+  repo_url?:  string;
+  schemas:    CatalogSchema[];
+  [other: string]: unknown;
+}
+
+export interface CatalogFile {
+  path:    string;                // the catalog, relative to the registry folder
+  root:    string;                // what source paths are relative to: '' or 'sub-folder/'
+  text:    string;                // as read from disk
+  catalog: Catalog;
+}
+
+export type CatalogTab = 'details' | 'versions' | 'subscribers';
+
+export interface CatalogIssue {
+  severity: 'error' | 'warning';  // errors must be fixed before saving
+  schema:   number;               // index in catalog.schemas
+  tab:      CatalogTab;
+  message:  string;
+}
+
+export interface Promotion {
+  schema:      number | null;     // index of the schema to add a version to; null = a new schema
+  details:     Pick<CatalogSchema, 'id' | 'title' | 'description' | 'owner' | 'source_path'>;   // for a new schema
+  version:     string;
+  released:    string;
+  breaking:    boolean;
+  latest:      boolean;
+  subscribers: Subscriber[];
+}
+
+type Obj = Record<string, unknown>;
+
+// ── Constants ──────────────────────────────────────────────
+const CATALOG_PATH = 'registry/catalog.json';
+const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
+const DATE = /^\d{4}-\d{2}-\d{2}/;
+
+// ── Helpers ────────────────────────────────────────────────
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+const objects = (v: unknown) => (Array.isArray(v) ? v.filter(isObj) : []);
+const text = (v: unknown) => (typeof v === 'string' ? v : v === undefined || v === null ? '' : String(v));
+
+export const isVersion = (v: string) => VERSION.test(v);
+export const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+export const slug = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+// Today's date where the user is, as yyyy-mm-dd.
+export function today(): string {
+
+  const d = new Date();
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+
+}
+
+// ── Versions ───────────────────────────────────────────────
+//
+// Orders versions; a pre-release comes before its release, and invalid ones come first.
+//
+export function compareVersions(a: string, b: string): number {
+
+  const x = VERSION.exec(a), y = VERSION.exec(b);
+
+  if (!x || !y) {
+
+    return x ? 1 : y ? -1 : 0;
+
+  }
+
+  for (let i = 1; i <= 3; i++) {
+
+    if (x[i] !== y[i]) {
+
+      return Number(x[i]) - Number(y[i]);
+
+    }
+
+  }
+
+  if (x[4] === y[4]) {
+
+    return 0;
+
+  }
+
+  return !x[4] ? 1 : !y[4] ? -1 : x[4].localeCompare(y[4], undefined, { numeric: true });
+
+}
+
+export const highestVersion = (s: CatalogSchema) => s.versions.map((v) => v.version).filter(isVersion).sort(compareVersions).pop();
+
+export function nextVersion(from: string | undefined, bump: 'major' | 'minor' | 'patch'): string {
+
+  const m = VERSION.exec(from ?? '');
+
+  if (!m) {
+
+    return '1.0.0';
+
+  }
+
+  const [a, b, c] = m.slice(1, 4).map(Number);
+  return bump === 'major' ? `${a + 1}.0.0` : bump === 'minor' ? `${a}.${b + 1}.0` : `${a}.${b}.${c + 1}`;
+
+}
+
+// "2.1.0" → "v2"; before 1.0 the minor version counts too: "0.1.0" → "v0.1".
+const majorOf = (version: string) => {
+
+  const m = VERSION.exec(version);
+  return m ? (m[1] === '0' ? `v0.${m[2]}` : `v${m[1]}`) : '';
+
+};
+
+//
+// The fields that follow from a version number, in the same pattern as the schema's other versions.
+//
+export function versionDefaults(catalog: Catalog, s: Pick<CatalogSchema, 'id' | 'source_path' | 'versions'>, version: string) {
+
+  const known = [...s.versions].sort((a, b) => compareVersions(b.version, a.version)).find((v) => /\.json$/i.test(text(v.source_path)));
+  const file = known?.source_path?.split('/').pop() ?? `${s.id}-schema.json`;
+  const folder = (s.source_path || `${s.id}-schemas`).replace(/\/+$/, '');
+  const source_path = `${folder}/${version}/${file}`;
+  const repo = text(catalog.repo_url).replace(/\/+$/, '');
+  return { major: majorOf(version), url: repo ? `${repo}/tree/main/${source_path}` : '', source_path, git_tag: `${s.id}/v${version}` };
+
+}
+
+// ── Reading and writing ────────────────────────────────────
+//
+// @returns {Catalog | null} - null if this is not a schema catalog
+//
+export function parseCatalog(value: unknown): Catalog | null {
+
+  if (!isObj(value) || !Array.isArray(value.schemas)) {
+
+    return null;
+
+  }
+
+  const schemas = objects(value.schemas).map((s) => ({
+    ...s,
+    id: text(s.id),
+    title: text(s.title),
+    subscribers: objects(s.subscribers).map((x) => ({ ...x, name: text(x.name), email: text(x.email) })),
+    versions: objects(s.versions).map((v) => ({ ...v, version: text(v.version) })),
+  }));
+
+  return { ...value, schemas };
+
+}
+
+//
+// Reads the catalog from the registry folder, or from a folder directly inside it.
+// @returns {Promise<CatalogFile | null>} - null if there is no schema catalog
+//
+export async function loadCatalog(ws: Workspace): Promise<CatalogFile | null> {
+
+  const roots = ['', ...(await ws.has(CATALOG_PATH) ? [] : (await ws.topFolders()).map((f) => `${f}/`))];
+
+  for (const root of roots) {
+
+    const path = root + CATALOG_PATH;
+
+    if (!await ws.has(path)) {
+
+      continue;
+
+    }
+
+    const content = await ws.read(path);
+    let catalog: Catalog | null;
+
+    try {
+
+      catalog = parseCatalog(JSON.parse(content));
+
+    } catch (e) {
+
+      throw new Error(`${path} is not valid JSON. ${(e as Error).message}`);
+
+    }
+
+    if (catalog) {
+
+      return { path, root, text: content, catalog };
+
+    }
+
+  }
+
+  return null;
+
+}
+
+//
+// The catalog as text, with the indentation and line endings of the original.
+//
+export function serializeCatalog(catalog: Catalog, original: string): string {
+
+  const indent = /\n([ \t]+)"/.exec(original)?.[1] ?? '\t';
+  const out = JSON.stringify(catalog, null, indent) + (/\n$/.test(original) || !original ? '\n' : '');
+  return original.includes('\r\n') ? out.replace(/\n/g, '\r\n') : out;
+
+}
+
+//
+// Writes the catalog, unless someone else changed it since it was read.
+//
+export async function saveCatalog(ws: Workspace, file: CatalogFile, catalog: Catalog): Promise<CatalogFile> {
+
+  if (await ws.read(file.path) !== file.text) {
+
+    throw new Error('catalog.json was changed by another program since it was opened. Close and reopen the registry to load the new version, then make your changes again.');
+
+  }
+
+  const content = serializeCatalog(catalog, file.text);
+  await ws.write(file.path, content);
+  return { ...file, text: content, catalog };
+
+}
+
+//
+// Source paths in the catalog that are not files in the folder.
+//
+export async function findMissing(ws: Workspace, file: CatalogFile): Promise<Set<string>> {
+
+  const paths = [...new Set(file.catalog.schemas.flatMap((s) => s.versions.map((v) => text(v.source_path))))];
+  const found = await Promise.all(paths.map((p) => (p ? ws.has(file.root + p) : false)));
+  return new Set(paths.filter((_, i) => !found[i]));
+
+}
+
+// ── Checking ───────────────────────────────────────────────
+//
+// @param missing - from findMissing()
+//
+export function checkCatalog(catalog: Catalog, missing: Set<string>): CatalogIssue[] {
+
+  const out: CatalogIssue[] = [];
+
+  catalog.schemas.forEach((s, schema) => {
+
+    const add = (severity: CatalogIssue['severity'], tab: CatalogTab, message: string) => out.push({ severity, schema, tab, message });
+    const repeated = (list: string[]) => [...new Set(list.filter((x, i) => x && list.indexOf(x) !== i))];
+
+    // Details
+    if (!s.id) {
+
+      add('error', 'details', 'The schema needs an ID');
+
+    } else if (catalog.schemas.findIndex((x) => x.id === s.id) !== schema) {
+
+      add('error', 'details', `Another schema already has the ID “${s.id}”`);
+
+    }
+
+    if (!s.title) {
+
+      add('error', 'details', 'The schema needs a title');
+
+    }
+
+    const highest = highestVersion(s);
+
+    if (s.latest_version && !s.versions.some((v) => v.version === s.latest_version)) {
+
+      add('error', 'versions', `The latest version is set to ${s.latest_version}, which is not in the list`);
+
+    } else if (highest && s.latest_version !== highest) {
+
+      add('warning', 'versions', `${highest} is newer than the version marked as latest (${s.latest_version ?? 'none'})`);
+
+    }
+
+    // Versions
+    repeated(s.versions.map((v) => v.version)).forEach((v) => add('error', 'versions', `Version ${v} is listed twice`));
+
+    for (const v of s.versions) {
+
+      if (!isVersion(v.version)) {
+
+        add('error', 'versions', `“${v.version}” is not a version number like 1.0.0`); continue;
+
+      }
+
+      const path = text(v.source_path);
+      const inPath = path.split('/').find(isVersion);
+
+      if (!path) {
+
+        add('warning', 'versions', `${v.version} has no schema file`);
+
+      } else if (missing.has(path)) {
+
+        add('warning', 'versions', `${v.version}: there is no file ${path}`);
+
+      }
+
+      if (inPath && inPath !== v.version) {
+
+        add('warning', 'versions', `${v.version} points to the ${inPath} file`);
+
+      }
+
+      const tag = text(v.git_tag);
+
+      if (tag && !tag.endsWith(`v${v.version}`)) {
+
+        add('warning', 'versions', `${v.version} has the git tag ${tag}`);
+
+      }
+
+      if (v.major && v.major !== majorOf(v.version)) {
+
+        add('warning', 'versions', `${v.version} has the major version ${v.major}, expected ${majorOf(v.version)}`);
+
+      }
+
+      if (v.released && !DATE.test(v.released)) {
+
+        add('error', 'versions', `${v.version}: the release date must be like 2026-01-31`);
+
+      }
+
+    }
+
+    // Subscribers
+    for (const x of s.subscribers) {
+
+      if (!x.name.trim() && !x.email.trim()) {
+
+        add('error', 'subscribers', 'A subscriber is empty: fill it in or remove it');
+
+      } else if (!isEmail(x.email)) {
+
+        add('error', 'subscribers', `${x.name || 'A subscriber'} needs a valid email address`);
+
+      }
+
+    }
+
+    repeated(s.subscribers.map((x) => x.email.toLowerCase())).forEach((e) => add('error', 'subscribers', `${e} is listed twice`));
+
+  });
+
+  return out;
+
+}
+
+// ── Promoting ──────────────────────────────────────────────
+//
+// The catalog with a new version added, for a schema it has or a new one. The caller writes
+// the schema to the version's source_path.
+//
+export function promote(catalog: Catalog, p: Promotion): Catalog {
+
+  const major = majorOf(p.version);
+  const base: CatalogSchema = p.schema === null
+    ? { ...p.details, latest_version: p.version, latest_major: major, status: 'stable', deprecated: false, subscribers: [], versions: [] }
+    : catalog.schemas[p.schema];
+  const d = versionDefaults(catalog, base, p.version);
+  const added: CatalogVersion = { version: p.version, major: d.major, url: d.url, source_path: d.source_path, git_tag: d.git_tag,
+    released: p.released, deprecated: false, breaking: p.breaking, examples: [] };
+
+  // Newest first, leaving the order of the others alone.
+  const at = base.versions.findIndex((v) => compareVersions(v.version, p.version) < 0);
+  const versions = [...base.versions];
+  versions.splice(at < 0 ? versions.length : at, 0, added);
+
+  const next: CatalogSchema = { ...base, ...(p.latest || p.schema === null ? { latest_version: p.version, latest_major: major } : {}), subscribers: p.subscribers, versions };
+  return { ...catalog, generated: `${today()}T00:00:00Z`,
+    schemas: p.schema === null ? [...catalog.schemas, next] : catalog.schemas.map((s, i) => (i === p.schema ? next : s)) };
+
+}

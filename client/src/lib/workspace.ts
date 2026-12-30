@@ -10,15 +10,20 @@
 //   • WORKSPACE_BASE               → string
 //   • FileKind                     → type ('schema' | 'data')
 //   • WorkspaceFile                → interface
+//   • FolderKey                    → type ('workspace' | 'registry')
 //   • isFolderAccessSupported()    → boolean
 //   • Workspace                    → class
 //   • openWorkspace()              → Promise<Workspace | null>
+//   • pickSaveFolder()             → Promise<{ workspace, folder } | null>
+//   • rememberWorkspace()          → Promise<void>
 //   • restoreWorkspace()           → Promise<{ workspace, granted } | null>
 //   • forgetWorkspace()            → Promise<void>
 // ----------------------------------------------------------------------------------
 
 // ── Types ──────────────────────────────────────────────────
 export type FileKind = 'schema' | 'data';
+// The remembered folders: the one worked in, and the one with the ADF registry.
+export type FolderKey = 'workspace' | 'registry';
 
 export interface WorkspaceFile {
   path:     string;          // relative to the folder, '/'-separated
@@ -36,7 +41,6 @@ type Writable = { write(data: string): Promise<void>; close(): Promise<void> };
 // ── Constants ──────────────────────────────────────────────
 const DB_NAME     = 'schema-explorer';
 const STORE       = 'handles';
-const ROOT_KEY    = 'workspace';
 const SKIP_DIRS   = new Set(['node_modules', '.git', 'dist', 'build']);
 const MAX_FILES   = 2_000;
 const MAX_BYTES   = 5 * 1024 * 1024;
@@ -80,9 +84,20 @@ export class Workspace {
 
   files: WorkspaceFile[] = [];
 
-  constructor(root: DirHandle) {
+  folders: string[] = [];           // sub-folders, relative to the root
+
+  private readonly listed: boolean;
+
+  // What is known of each file, so a scan re-reads only the files that changed.
+  private known = new Map<string, { stamp: string; info: WorkspaceFile }>();
+
+  //
+  // @param listed - false for a folder that is only read by path (scan() then finds nothing)
+  //
+  constructor(root: DirHandle, listed = true) {
 
     this.root = root;
+    this.listed = listed;
 
   }
 
@@ -98,7 +113,15 @@ export class Workspace {
   //
   async scan(): Promise<WorkspaceFile[]> {
 
+    if (!this.listed) {
+
+      return [];
+
+    }
+
     const found: WorkspaceFile[] = [];
+    const known: typeof this.known = new Map();
+    const folders: string[] = [];
 
     const walk = async (dir: DirHandle, prefix: string) => {
 
@@ -114,13 +137,17 @@ export class Workspace {
 
           if (!SKIP_DIRS.has(entry.name) && !entry.name.startsWith('.')) {
 
+            folders.push(`${prefix}${entry.name}`);
             await walk(entry as DirHandle, `${prefix}${entry.name}/`);
 
           }
 
         } else if (entry.name.toLowerCase().endsWith('.json')) {
 
-          found.push(await describe(entry as FileSystemFileHandle, `${prefix}${entry.name}`));
+          const path = `${prefix}${entry.name}`;
+          const item = await describe(entry as FileSystemFileHandle, path, this.known.get(path));
+          known.set(path, item);
+          found.push(item.info);
 
         }
 
@@ -131,22 +158,28 @@ export class Workspace {
     await walk(this.root, '');
     found.sort((a, b) => a.path.localeCompare(b.path));
     this.files = found;
+    this.known = known;
+    this.folders = folders.sort((a, b) => a.localeCompare(b));
     return found;
 
   }
 
+  // The text with plain \n line endings, as the editors use; write() puts the file's own back.
   async read(path: string): Promise<string> {
 
     const file = await (await this.fileHandle(path)).getFile();
-    return file.text();
+    return (await file.text()).replace(/\r\n/g, '\n');
 
   }
 
+  // Keeps Windows line endings in a file that already has them.
   async write(path: string, text: string): Promise<void> {
 
     const handle = await this.fileHandle(path, true);
+    const windows = /\r\n/.test(await (await handle.getFile()).text());
+    const plain = text.replace(/\r\n/g, '\n');
     const out = await (handle as unknown as { createWritable(): Promise<Writable> }).createWritable();
-    await out.write(text);
+    await out.write(windows ? plain.replace(/\n/g, '\r\n') : plain);
     await out.close();
 
   }
@@ -156,6 +189,32 @@ export class Workspace {
     const parts = path.split('/');
     const dir = await this.dirHandle(parts.slice(0, -1));
     await dir.removeEntry(parts[parts.length - 1]);
+
+  }
+
+  // Whether a file is on disk now (exists() answers from the last scan).
+  async has(path: string): Promise<boolean> {
+
+    return this.fileHandle(path).then(() => true, () => false);
+
+  }
+
+  // The names of the folders directly inside the root.
+  async topFolders(): Promise<string[]> {
+
+    const out: string[] = [];
+
+    for await (const e of this.root.values()) {
+
+      if (e.kind === 'directory' && !e.name.startsWith('.')) {
+
+        out.push(e.name);
+
+      }
+
+    }
+
+    return out.sort();
 
   }
 
@@ -232,13 +291,21 @@ export class Workspace {
 }
 
 // ── Helpers ────────────────────────────────────────────────
-async function describe(handle: FileSystemFileHandle, path: string): Promise<WorkspaceFile> {
+async function describe(handle: FileSystemFileHandle, path: string, before?: { stamp: string; info: WorkspaceFile }): Promise<{ stamp: string; info: WorkspaceFile }> {
 
+  let stamp = '';
   const info: WorkspaceFile = { path, name: handle.name, kind: /\.schema\.json$/i.test(handle.name) ? 'schema' : 'data', handle };
 
   try {
 
     const file = await handle.getFile();
+    stamp = `${file.lastModified}-${file.size}`;
+
+    if (before?.stamp === stamp) {
+
+      return { stamp, info: { ...before.info, handle } };
+
+    }
 
     if (file.size <= MAX_BYTES) {
 
@@ -267,7 +334,7 @@ async function describe(handle: FileSystemFileHandle, path: string): Promise<Wor
     // Unreadable or invalid JSON: list it by name only.
   }
 
-  return info;
+  return { stamp, info };
 
 }
 
@@ -301,15 +368,70 @@ export function resolvePath(fromPath: string | undefined, rel: string): string {
 // Asks the user to pick a folder and remembers it.
 // @returns {Promise<Workspace | null>} - null if the user cancels
 //
-export async function openWorkspace(): Promise<Workspace | null> {
+export async function openWorkspace(key: FolderKey = 'workspace'): Promise<Workspace | null> {
+
+  const root = await pickDirectory(undefined, key);
+
+  if (!root) {
+
+    return null;
+
+  }
+
+  const ws = new Workspace(root, key === 'workspace');
+  await rememberWorkspace(ws, key);
+  await ws.scan();
+  return ws;
+
+}
+
+//
+// Asks the user for a folder to save in.
+// @param known - workspaces to look in first; the picker starts in the first one
+// @returns the known workspace and the path inside it, or a new workspace for a folder
+//          outside them (not remembered yet); null if the user cancels
+//
+export async function pickSaveFolder(known: Workspace[]): Promise<{ workspace: Workspace; folder: string } | null> {
+
+  const picked = await pickDirectory(known[0]?.root);
+
+  if (!picked) {
+
+    return null;
+
+  }
+
+  for (const ws of known) {
+
+    const inside = await ws.root.resolve(picked);
+
+    if (inside) {
+
+      return { workspace: ws, folder: inside.join('/') };
+
+    }
+
+  }
+
+  const workspace = new Workspace(picked);
+  await workspace.scan();
+  return { workspace, folder: '' };
+
+}
+
+export async function rememberWorkspace(ws: Workspace, key: FolderKey = 'workspace'): Promise<void> {
+
+  await idb('readwrite', (s) => s.put(ws.root, key)).catch((e) => console.error('Could not remember the folder:', e));
+
+}
+
+// The browser's folder picker; null if the user cancels.
+async function pickDirectory(startIn?: DirHandle, id: FolderKey = 'workspace'): Promise<DirHandle | null> {
 
   try {
 
-    const root = await (window as unknown as { showDirectoryPicker(o: { mode: 'readwrite' }): Promise<DirHandle> }).showDirectoryPicker({ mode: 'readwrite' });
-    await idb('readwrite', (s) => s.put(root, ROOT_KEY)).catch((e) => console.error('Could not remember the folder:', e));
-    const ws = new Workspace(root);
-    await ws.scan();
-    return ws;
+    const w = window as unknown as { showDirectoryPicker(o: { mode: 'readwrite'; id: string; startIn?: DirHandle }): Promise<DirHandle> };
+    return await w.showDirectoryPicker({ mode: 'readwrite', id, ...(startIn ? { startIn } : {}) });
 
   } catch (e) {
 
@@ -329,7 +451,7 @@ export async function openWorkspace(): Promise<Workspace | null> {
 // The folder from the last visit. "granted" is false when the browser needs the user
 // to allow access again (that must happen from a click: call reconnect()).
 //
-export async function restoreWorkspace(): Promise<{ workspace: Workspace; granted: boolean } | null> {
+export async function restoreWorkspace(key: FolderKey = 'workspace'): Promise<{ workspace: Workspace; granted: boolean } | null> {
 
   if (!isFolderAccessSupported()) {
 
@@ -339,7 +461,7 @@ export async function restoreWorkspace(): Promise<{ workspace: Workspace; grante
 
   try {
 
-    const root = await idb<DirHandle | undefined>('readonly', (s) => s.get(ROOT_KEY));
+    const root = await idb<DirHandle | undefined>('readonly', (s) => s.get(key));
 
     if (!root) {
 
@@ -347,7 +469,7 @@ export async function restoreWorkspace(): Promise<{ workspace: Workspace; grante
 
     }
 
-    const ws = new Workspace(root);
+    const ws = new Workspace(root, key === 'workspace');
     const granted = (await root.queryPermission({ mode: 'readwrite' })) === 'granted';
 
     if (granted) {
@@ -386,6 +508,6 @@ export async function reconnect(ws: Workspace): Promise<boolean> {
 
 export async function forgetWorkspace(): Promise<void> {
 
-  await idb('readwrite', (s) => s.delete(ROOT_KEY)).catch(() => undefined);
+  await idb('readwrite', (s) => s.delete('workspace')).catch(() => undefined);
 
 }

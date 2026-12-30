@@ -9,10 +9,10 @@
 // ── Imports ─────────────────────────────────────────────
 import { describe, expect, it } from 'vitest';
 import * as git from 'isomorphic-git';
-import { GitRepo, type GitSettings } from '../git/git';
+import { GitRepo, isRepoRoot, repoUrl, type GitSettings } from '../git/git';
 import { fakeFolder } from './fake-folder';
 
-const me: GitSettings = { token: '', name: 'Tester', email: 'tester@example.com' };
+const me: GitSettings = { token: '', name: 'Tester', email: 'tester@example.com', root: 'https://github.com/tester/' };
 
 async function repo(files: Record<string, string>) {
 
@@ -33,6 +33,25 @@ describe('folder fs adapter', () => {
     expect((await r.fs.promises.readdir('/')).sort()).toEqual(['.git', 'a']);
     expect((await r.fs.promises.stat('/a')).isDirectory()).toBe(true);
     expect(await r.fs.promises.readFile('/a/b.json', 'utf8')).toBe('{}');
+
+  });
+
+});
+
+describe('repository root', () => {
+
+  it('joins the root and a repository name, and keeps full URLs', () => {
+
+    expect(repoUrl('https://github.com/a/', 'adf-schemas.git')).toBe('https://github.com/a/adf-schemas.git');
+    expect(repoUrl('https://github.com/a', ' /adf-schemas ')).toBe('https://github.com/a/adf-schemas');
+    expect(repoUrl('https://github.com/a/', 'https://github.com/b/c')).toBe('https://github.com/b/c');
+
+  });
+
+  it('accepts only a GitHub address with an owner', () => {
+
+    expect(isRepoRoot('https://github.com/a')).toBe(true);
+    expect(['', 'https://github.com/', 'https://example.com/a/', 'https://github.com/a/repo.git'].some(isRepoRoot)).toBe(false);
 
   });
 

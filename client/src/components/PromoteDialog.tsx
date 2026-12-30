@@ -1,0 +1,250 @@
+// ----------------------------------------------------------------------------------
+//  Name:    PromoteDialog.tsx
+//  Author:  Mark Casey
+//
+//  Purpose: Releases the schema in the Schema panel: copies it to a version folder in
+//           the registry and adds it to catalog.json, as a new version or a new schema.
+//
+//  Exported API:
+//   • PromoteDialog()              → function
+// ----------------------------------------------------------------------------------
+
+// ── Imports ─────────────────────────────────────────────
+import { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, CircleCheck, CircleX, Rocket } from 'lucide-react';
+import { CommitBox } from './CommitBox';
+import { Modal } from './Dialogs';
+import { RegistryGate } from './RegistryGate';
+import { SubscribersTable } from './SubscribersTable';
+import type { RegistryState } from '../hooks/use-registry';
+import { checkCatalog, compareVersions, highestVersion, nextVersion, promote, slug, today, versionDefaults, type CatalogFile, type Promotion } from '../lib/registry';
+import { findRefs } from '../lib/schema-edits';
+import type { Doc } from '../lib/session';
+import type { Workspace } from '../lib/workspace';
+
+// ── Types ──────────────────────────────────────────────────
+interface Props {
+  reg:         RegistryState;
+  suggest:     Workspace | null;
+  doc:         Doc;
+  schemaText:  string;
+  schemaValue: unknown;
+  valid:       boolean;                                   // the schema has no errors
+  data:        { ok: boolean; text: string } | null;      // how the open data compares with it
+  onPromoted(schemaId: string): void;
+  onOpenRegistry(): void;
+  onClose(): void;
+}
+
+type Bump = 'major' | 'minor' | 'patch';
+
+// ── Dialog ─────────────────────────────────────────────────
+export function PromoteDialog(p: Props) {
+
+  return (
+    <Modal title="Promote schema to the ADF Registry" wide onClose={p.onClose}>
+      <RegistryGate reg={p.reg} suggest={p.suggest}>{(file) => <Form {...p} file={file} />}</RegistryGate>
+    </Modal>
+  );
+
+}
+
+function Form({ reg, file, doc, schemaText, schemaValue, valid, data, onPromoted, onOpenRegistry, onClose }: Props & { file: CatalogFile }) {
+
+  const { catalog } = file;
+  const info = (schemaValue && typeof schemaValue === 'object' ? schemaValue : {}) as { title?: unknown; description?: unknown };
+  const base = (doc.path?.split('/').pop() ?? doc.name).replace(/(\.schema)?\.json$/i, '');
+
+  // The schema this most likely belongs to: the one it was opened from, or one with the same file name.
+  const [start] = useState(() => catalog.schemas.findIndex((s) => (doc.released ? s.id === doc.released.schema
+    : s.id === slug(base) || s.versions.some((v) => v.source_path?.split('/').pop()?.replace(/(\.schema)?\.json$/i, '') === base))));
+  const [target, setTarget] = useState<number | null>(start < 0 ? null : start);
+  const existing = target === null ? undefined : catalog.schemas[target];
+  const highest = existing && highestVersion(existing);
+  const [bump, setBump] = useState<Bump | null>('minor');
+  const [version, setVersion] = useState(existing ? nextVersion(highest, 'minor') : '1.0.0');
+  const [released, setReleased] = useState(today);
+  const [breaking, setBreaking] = useState(false);
+  const [latest, setLatest] = useState(true);
+  const [title, setTitle] = useState(typeof info.title === 'string' && info.title ? info.title : base === 'Untitled' ? '' : base.replace(/[-_]+/g, ' ').replace(/\b[a-z]/g, (c) => c.toUpperCase()));
+  const [id, setId] = useState(slug(base === 'Untitled' ? title : base));
+  const [folder, setFolder] = useState<string | null>(null);              // null = follow the ID
+  const [description, setDescription] = useState(typeof info.description === 'string' ? info.description : '');
+  const [owner, setOwner] = useState('');
+  const [subscribers, setSubscribers] = useState(existing?.subscribers ?? []);
+  const [replace, setReplace] = useState(false);
+  const [exists, setExists] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState<{ paths: string[]; name: string } | null>(null);
+
+  const promotion: Promotion = { schema: target, details: { id, title, description, owner, source_path: folder ?? `${id}-schemas` }, version, released, breaking, latest, subscribers };
+  const next = useMemo(() => promote(catalog, promotion), [catalog, JSON.stringify(promotion)]);
+  const at = target ?? catalog.schemas.length;
+  const path = file.root + versionDefaults(catalog, next.schemas[at], version).source_path;
+  const errors = checkCatalog(next, reg.missing).filter((i) => i.schema === at && i.severity === 'error').map((i) => i.message);
+  const relative = findRefs(schemaValue).filter((r) => !r.ref.startsWith('#') && !/^[a-z][a-z0-9+.-]*:/i.test(r.ref));
+
+  useEffect(() => {
+
+    let live = true;
+    setReplace(false);
+    reg.ws?.has(path).then((x) => live && setExists(x));
+
+    return () => {
+
+      live = false;
+
+    };
+
+  }, [path, reg.ws]);
+
+  const choose = (i: number | null) => {
+
+    const s = i === null ? undefined : catalog.schemas[i];
+    setTarget(i); setBump('minor'); setVersion(s ? nextVersion(highestVersion(s), 'minor') : '1.0.0'); setBreaking(false); setLatest(true); setSubscribers(s?.subscribers ?? []);
+
+  };
+
+  const pick = (b: Bump) => {
+
+    setBump(b); setVersion(nextVersion(highest, b)); setBreaking(b === 'major'); setLatest(true);
+
+  };
+
+  const run = async () => {
+
+    if (!reg.ws) {
+
+      return;
+
+    }
+
+    setBusy(true); setError('');
+    const before = exists ? await reg.ws.read(path).catch(() => null) : null;
+
+    try {
+
+      await reg.ws.write(path, schemaText.endsWith('\n') ? schemaText : `${schemaText}\n`);
+
+      try {
+
+        await reg.save(next);
+
+      } catch (e) {
+
+        // Leave nothing half done: put the schema file back as it was.
+        await (before === null ? reg.ws.remove(path) : reg.ws.write(path, before));
+        throw e;
+
+      }
+
+      setDone({ paths: [path, file.path], name: `${next.schemas[at].id} ${version}` });
+      onPromoted(next.schemas[at].id);
+
+    } catch (e) {
+
+      setError((e as Error).message);
+
+    }
+
+    setBusy(false);
+
+  };
+
+  if (done && reg.ws) {
+
+    return (
+      <div className="tool-body">
+        <p className="done-line"><CircleCheck size={16} /> {done.name} is in the registry.</p>
+        <ul className="promoted">{done.paths.map((x) => <li key={x}><code>{reg.ws!.name}/{x}</code></li>)}</ul>
+        <CommitBox ws={reg.ws} paths={done.paths} suggested={`Promote ${done.name}`} />
+        <div className="actions"><button onClick={onOpenRegistry}>Open the registry</button><button onClick={onClose}>Done</button></div>
+      </div>
+    );
+
+  }
+
+  const older = highest && compareVersions(version, highest) < 0;
+
+  return (
+    <form className="tool-body promote" onSubmit={(e) => {
+
+      e.preventDefault(); run();
+
+    }}>
+      <div className="promote-checks">
+        <span className={valid ? 'ok' : 'bad'}>{valid ? <CircleCheck size={14} /> : <CircleX size={14} />} {valid ? 'The schema is valid' : 'Fix the schema errors before promoting it'}</span>
+        {data && <span className={data.ok ? 'ok' : 'warn'}>{data.ok ? <CircleCheck size={14} /> : <AlertTriangle size={14} />} {data.text}</span>}
+        {relative.length > 0 && <span className="warn"><AlertTriangle size={14} /> It refers to other files ({relative[0].ref}), which are not copied</span>}
+      </div>
+
+      <div className="seg" role="radiogroup" aria-label="Promote as">
+        <button type="button" role="radio" aria-checked={target !== null} className={target !== null ? 'on' : ''} disabled={!catalog.schemas.length} onClick={() => target === null && choose(Math.max(0, start))}>New version of an existing schema</button>
+        <button type="button" role="radio" aria-checked={target === null} className={target === null ? 'on' : ''} onClick={() => target !== null && choose(null)}>New schema</button>
+      </div>
+
+      <div className="reg-fields">
+        {target !== null && (
+          <label className="full">Schema
+            <select value={target} onChange={(e) => choose(Number(e.target.value))}>
+              {catalog.schemas.map((s, i) => <option key={i} value={i}>{s.title} (now {highestVersion(s) ?? 'no version'})</option>)}
+            </select>
+          </label>
+        )}
+        {target === null && (
+          <>
+            <label>Title<input value={title} required placeholder="e.g. Airline Prospects" onChange={(e) => {
+
+              setTitle(e.target.value);
+
+              if (!id || id === slug(title)) {
+
+                setId(slug(e.target.value));
+
+              }
+
+            }} /></label>
+            <label>ID<input value={id} required placeholder="e.g. airline-prospects" onChange={(e) => setId(e.target.value)} onBlur={() => setId(slug(id))} /></label>
+            <label className="full">Description<textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+            <label>Owner<input value={owner} placeholder="e.g. solutions" onChange={(e) => setOwner(e.target.value)} /></label>
+            <label>Folder<input value={folder ?? `${id}-schemas`} onChange={(e) => setFolder(e.target.value)} /></label>
+          </>
+        )}
+        {target !== null && (
+          <div className="full">
+            <div className="seg" role="radiogroup" aria-label="Kind of change">
+              {([['patch', 'Fix'], ['minor', 'Additions'], ['major', 'Breaking change']] as const).map(([b, label]) => (
+                <button type="button" key={b} role="radio" aria-checked={bump === b} className={bump === b ? 'on' : ''} onClick={() => pick(b)}>{label} · {nextVersion(highest, b)}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        <label>Version<input value={version} required onChange={(e) => {
+
+          setVersion(e.target.value.trim()); setBump(null);
+
+        }} /></label>
+        <label>Released<input type="date" value={released} required onChange={(e) => setReleased(e.target.value)} /></label>
+        {target !== null && <label className="check"><input type="checkbox" checked={breaking} onChange={(e) => setBreaking(e.target.checked)} />Existing data may stop being valid (breaking)</label>}
+        {target !== null && <label className="check"><input type="checkbox" checked={latest} onChange={(e) => setLatest(e.target.checked)} />Make this the latest version</label>}
+      </div>
+      {older && latest && <div className="reg-issue warning"><AlertTriangle size={14} /> {version} is older than {highest}, but would become the latest version</div>}
+
+      <details open={target === null}>
+        <summary>Subscribers ({subscribers.length})</summary>
+        <SubscribersTable value={subscribers} onChange={setSubscribers} others={catalog.schemas.filter((_, i) => i !== target)} />
+      </details>
+
+      {errors.map((m) => <div key={m} className="reg-issue error"><CircleX size={14} /> {m}</div>)}
+      <p className="hint">Saves the schema to <code>{reg.ws?.name}/{path}</code> and adds it to <code>{file.path}</code>. Your working file is not changed.</p>
+      {exists && <label className="check"><input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />That file already exists: replace it</label>}
+      {error && <div className="err-text">{error}</div>}
+      <div className="actions">
+        <button type="button" onClick={onClose}>Cancel</button>
+        <button className="primary" disabled={!valid || busy || errors.length > 0 || (exists && !replace)}><Rocket size={14} /> {busy ? 'Promoting…' : 'Promote'}</button>
+      </div>
+    </form>
+  );
+
+}

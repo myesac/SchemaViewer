@@ -15,6 +15,7 @@ import { TEMPLATES } from '../templates';
 import { generateSample } from '../sample';
 import { migrate } from '../migrate';
 import { inferSchema } from '../infer';
+import { findSampleLists } from '../sample-lists';
 import { diffJson } from '../json-diff';
 import { DRAFTS } from '../drafts';
 
@@ -109,6 +110,52 @@ describe('validation', () => {
   it('reports JSON syntax errors in the schema', () => {
 
     expect(validateAll('{"type": ', '', '2020-12').schemaUsable).toBe(false);
+
+  });
+
+});
+
+describe('lists of samples', () => {
+
+  const labels = (v: unknown) => findSampleLists(v).map((l) => [l.label, l.samples]);
+
+  it('finds the top-level array and the arrays inside its items', () => {
+
+    expect(labels([{ v: [1, 2] }, { v: [3] }, { v: [] }])).toEqual([
+      ['Top-level array', [{ v: [1, 2] }, { v: [3] }, { v: [] }]],
+      ['Inner array: each item › v', [1, 2, 3]],
+    ]);
+    expect(labels([[1], [2, 3]])[1]).toEqual(['Inner array: each item', [1, 2, 3]]);
+
+  });
+
+  it('finds arrays inside a top-level object, skipping empty ones', () => {
+
+    expect(labels({ name: 'x', a: [1], none: [], data: { items: [2] } })).toEqual([['Inner array: a', [1]], ['Inner array: data › items', [2]]]);
+    expect(labels('text')).toEqual([]);
+    expect(labels({ a: { b: { c: { d: [1] } } } })).toEqual([['Inner array: a › b › c › d', [1]]]);
+
+  });
+
+});
+
+describe('keyed lists of samples', () => {
+
+  const airline = (n: number) => ({ prospect: true, risks: [n], ...(n % 2 ? { region: 'EU' } : {}) });
+  const codes = Object.fromEntries(['AAL', 'AAR', 'ACA', 'AEE', 'ANA', 'ANZ'].map((c, i) => [c, airline(i)]));
+
+  it('offers the entries of an object keyed by code, and combines the arrays inside them', () => {
+
+    const lists = findSampleLists({ lastRun: 'x', airlines: codes });
+    expect(lists.map((l) => [l.label, l.samples.length])).toEqual([['Each entry in: airlines', 6], ['Inner array: airlines › each entry › risks', 6]]);
+    const s = inferSchema(lists[0].samples, '2020-12', { required: 'present', formats: true, closed: false, enums: false });
+    expect(s).toMatchObject({ type: 'object', required: ['prospect', 'risks'] });
+
+  });
+
+  it('does not mistake an ordinary object for a list', () => {
+
+    expect(findSampleLists({ home: { title: 'a', hero: 1 }, legal: { url: 'b', terms: 2 } })).toEqual([]);
 
   });
 

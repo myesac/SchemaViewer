@@ -198,7 +198,7 @@ function inferObject(objs: Obj[], o: InferOptions): Obj {
 
 export function inferSchema(samples: unknown[], draft: Draft, o: InferOptions): Obj {
 
-  // A single top-level array is treated as a list of samples of its items only if asked; here we keep it as an array.
+  // An array in samples stays an array. To use its items as the samples, pass a list from findSampleLists().
   const body = inferValues(samples, o);
   return { $schema: draftUri(draft), ...(o.title ? { title: o.title } : {}), ...body };
 

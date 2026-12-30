@@ -43,6 +43,8 @@ export const JsonEditor = forwardRef<JsonEditorHandle, Props>(function JsonEdito
   useEffect(() => {
 
     const model = monaco.editor.getModel(monaco.Uri.parse(uri)) ?? monaco.editor.createModel(value, 'json', monaco.Uri.parse(uri));
+    // Without this an editor that starts empty uses \r\n on Windows, and the text never equals the file.
+    model.setEOL(monaco.editor.EndOfLineSequence.LF);
     const editor = monaco.editor.create(host.current!, {
       model, automaticLayout: true, minimap: { enabled: false }, fontSize: 13, tabSize: 2,
       fontFamily: "'JetBrains Mono', 'Cascadia Code', Consolas, monospace", fontLigatures: true,
@@ -129,6 +131,48 @@ export const JsonEditor = forwardRef<JsonEditorHandle, Props>(function JsonEdito
     }));
 
   }, [problems, value]);
+
+  // Colours each line with a problem and writes the message after it. The editor moves these with
+  // the text while typing, until the next result arrives.
+  useEffect(() => {
+
+    const editor = ed.current, model = editor?.getModel();
+
+    if (!editor || !model) {
+
+      return;
+
+    }
+
+    const len = model.getValueLength();
+    const lines = new Map<number, Problem[]>();
+
+    for (const p of problems) {
+
+      const line = model.getPositionAt(Math.min(p.offset, len)).lineNumber;
+      const found = lines.get(line);
+      found ? found.push(p) : lines.set(line, [p]);
+
+    }
+
+    const marks = editor.createDecorationsCollection([...lines].map(([line, list]) => {
+
+      const kind = list.some((p) => p.severity === 'error') ? 'error' : 'warning';
+      const end = model.getLineMaxColumn(line);
+      const text = list[0].message.length > 120 ? `${list[0].message.slice(0, 119)}…` : list[0].message;
+      return {
+        range: new monaco.Range(line, end, line, end),
+        options: {
+          isWholeLine: true, showIfCollapsed: true, className: `line-${kind}`, linesDecorationsClassName: `gutter-${kind}`,
+          after: { content: `   ${text}${list.length > 1 ? ` (+${list.length - 1} more)` : ''}`, inlineClassName: `line-note line-note-${kind}` },
+        },
+      };
+
+    }));
+
+    return () => marks.clear();
+
+  }, [problems]);
 
   useImperativeHandle(ref, () => ({
     reveal(offset, length, focus = true) {

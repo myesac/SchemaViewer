@@ -4,7 +4,8 @@
 //
 //  Purpose: Sidebar Git tab for the open folder: clone into an empty folder, pull,
 //           commit and push changed files, and the history of the open schema with
-//           compare and restore. Also the Git settings dialog (token and author).
+//           compare and restore. Also the Git settings dialog (repository root,
+//           token and author).
 //
 //  Exported API:
 //   • GitPanel()                   → function
@@ -15,7 +16,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowDownToLine, ArrowUpFromLine, GitBranch, GitCommitHorizontal, GitCompare, History, RefreshCw, RotateCcw, Settings } from 'lucide-react';
 import { Modal } from './Dialogs';
-import { GitRepo, loadGitSettings, saveGitSettings, type GitChange, type GitCommit, type GitSettings } from '../lib/git/git';
+import { GitRepo, isRepoRoot, loadGitSettings, repoUrl, saveGitSettings, type GitChange, type GitCommit, type GitSettings } from '../lib/git/git';
 import type { Workspace } from '../lib/workspace';
 
 // ── Types ──────────────────────────────────────────────────
@@ -44,7 +45,7 @@ export function GitPanel(p: Props) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
-  const [cloneUrl, setCloneUrl] = useState('');
+  const [cloneName, setCloneName] = useState('adf-schemas.git');
   const [history, setHistory] = useState<GitCommit[]>([]);
 
   const refresh = useCallback(async () => {
@@ -120,12 +121,6 @@ export function GitPanel(p: Props) {
 
   };
 
-  if (!p.workspace || !p.ready) {
-
-    return <div className="git-panel"><div className="empty">Open a folder (Files tab) to use git with it.</div></div>;
-
-  }
-
   const settingsDialog = editSettings && (
     <GitSettingsDialog initial={settings} onClose={() => setEditSettings(false)}
       onSave={(s) => {
@@ -135,7 +130,8 @@ export function GitPanel(p: Props) {
       }}
       onForget={() => {
 
-        saveGitSettings(null); setSettings(loadGitSettings()); setEditSettings(false);
+        const kept = { token: '', name: '', email: '', root: settings.root };
+        saveGitSettings(kept); setSettings(kept); setEditSettings(false);
 
       }} />
   );
@@ -146,9 +142,15 @@ export function GitPanel(p: Props) {
       <strong title={state?.remote}>{state?.isRepo ? state.branch ?? '(no branch)' : 'Git'}</strong>
       <div className="spacer" />
       <button className="icon" title="Refresh" aria-label="Refresh git status" onClick={refresh}><RefreshCw size={14} /></button>
-      <button className="icon" title="Git settings (token, name, email)" aria-label="Git settings" onClick={() => setEditSettings(true)}><Settings size={14} /></button>
+      <button className="icon" title="Git settings (repository root, token, name, email)" aria-label="Git settings" onClick={() => setEditSettings(true)}><Settings size={14} /></button>
     </div>
   );
+
+  if (!p.workspace || !p.ready) {
+
+    return <div className="git-panel">{head}<div className="empty">Open a folder (Files tab) to use git with it.</div>{settingsDialog}</div>;
+
+  }
 
   if (!state) {
 
@@ -171,7 +173,7 @@ export function GitPanel(p: Props) {
 
                 run('Cloning…', async () => {
 
-                  await repo!.clone(cloneUrl, settings, (t) => setBusy(`Cloning… ${t}`));
+                  await repo!.clone(repoUrl(settings.root, cloneName), settings, (t) => setBusy(`Cloning… ${t}`));
                   await p.onFolderChanged();
                   p.notify('Repository cloned');
 
@@ -181,8 +183,9 @@ export function GitPanel(p: Props) {
 
             }}>
               <p className="hint">This folder is empty. Clone a GitHub repository into it:</p>
-              <label>Repository URL<input value={cloneUrl} onChange={(e) => setCloneUrl(e.target.value)} placeholder="https://github.com/owner/repo" /></label>
-              <div className="actions"><button className="primary" disabled={!cloneUrl.trim() || !!busy}>{busy ?? 'Clone'}</button></div>
+              <label>Repository name or full URL<input value={cloneName} onChange={(e) => setCloneName(e.target.value)} placeholder="adf-schemas.git" /></label>
+              <p className="hint clone-url">{repoUrl(settings.root, cloneName)} <button type="button" className="small" onClick={() => setEditSettings(true)}>Change root…</button></p>
+              <div className="actions"><button className="primary" disabled={!cloneName.trim() || !!busy}>{busy ?? 'Clone'}</button></div>
             </form>
           )
           : <div className="empty">This folder is not a git repository. To use git here, open an empty folder and clone a repository into it, or open a folder that is already a clone.</div>}
@@ -302,15 +305,26 @@ export function GitSettingsDialog({ initial, onSave, onForget, onClose }: {
 }) {
 
   const [s, setS] = useState(initial);
+  const rootOk = isRepoRoot(s.root);
   const set = (k: keyof GitSettings) => (e: React.ChangeEvent<HTMLInputElement>) => setS({ ...s, [k]: e.target.value });
 
   return (
     <Modal title="Git settings" onClose={onClose}>
       <form className="form" onSubmit={(e) => {
 
-        e.preventDefault(); onSave({ token: s.token.trim(), name: s.name.trim(), email: s.email.trim() });
+        e.preventDefault();
+
+        if (rootOk) {
+
+          onSave({ token: s.token.trim(), name: s.name.trim(), email: s.email.trim(), root: `${s.root.trim().replace(/\/+$/, '')}/` });
+
+        }
 
       }}>
+        <label>Repository root<input value={s.root} onChange={set('root')} spellCheck={false} aria-invalid={!rootOk} placeholder="https://github.com/owner/" /></label>
+        {rootOk
+          ? <p className="hint">The part of the address before the repository name, e.g. before <code>adf-schemas.git</code>.</p>
+          : <div className="err-text">Use a GitHub address with an owner, e.g. https://github.com/owner/</div>}
         <label>GitHub access token<input type="password" autoComplete="off" value={s.token} onChange={set('token')} autoFocus placeholder="github_pat_…" /></label>
         <p className="hint">
           Create a fine-grained personal access token on GitHub (Settings → Developer settings) with <strong>Contents: read and write</strong> for
@@ -322,7 +336,7 @@ export function GitSettingsDialog({ initial, onSave, onForget, onClose }: {
           {initial.token && <button type="button" className="danger" onClick={onForget}>Forget token</button>}
           <div className="spacer" />
           <button type="button" onClick={onClose}>Cancel</button>
-          <button className="primary">Save</button>
+          <button className="primary" disabled={!rootOk}>Save</button>
         </div>
       </form>
     </Modal>

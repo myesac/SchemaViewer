@@ -87,12 +87,31 @@ describe('Workspace', () => {
 
   });
 
+  it('lists the sub-folders a file can be saved in', async () => {
+
+    const { ws } = await folder();
+    expect(ws.folders).toEqual(['common', 'people']);
+
+  });
+
   it('writes new files into sub-folders and reads them back', async () => {
 
     const { ws, text } = await folder();
     await ws.write('people/bob.json', '{"home":{}}');
     expect(text('people/bob.json')).toBe('{"home":{}}');
     expect(await ws.read('people/bob.json')).toBe('{"home":{}}');
+
+  });
+
+  it('keeps the line endings a file already has', async () => {
+
+    const f = fakeFolder({ 'win.json': '{\r\n}\r\n', 'unix.json': '{\n}\n' });
+    const ws = new Workspace(f.root);
+    expect(await ws.read('win.json')).toBe('{\n}\n');
+    await ws.write('win.json', '{\n  "a": 1\n}\n');
+    await ws.write('unix.json', '{\n  "a": 1\n}\n');
+    expect(f.text('win.json')).toBe('{\r\n  "a": 1\r\n}\r\n');
+    expect(f.text('unix.json')).toBe('{\n  "a": 1\n}\n');
 
   });
 

@@ -3,7 +3,7 @@
 //  Author:  Mark Casey
 //
 //  Purpose: The application toolbar: File and Tools menus, Save, the document name,
-//           view and draft switches, and sidebar/theme toggles. Labels collapse to
+//           data and draft switches, and sidebar/theme toggles. Labels collapse to
 //           icons on narrow screens (see styles.css, Toolbar).
 //
 //  Exported API:
@@ -13,21 +13,19 @@
 
 // ── Imports ─────────────────────────────────────────────
 import {
-  Code2, Columns2, Command as CommandIcon, Download, File, FilePlus2, Files, FlaskConical, FolderOpen, GitCompare, Moon, Network, PanelRight, Save, Sun, Wrench,
+  Command as CommandIcon, Download, File, FilePlus2, Files, FlaskConical, FolderOpen, GitCompare, Moon, Network, PanelRight, Save, Sun, Wrench,
 } from 'lucide-react';
 import { MenuButton } from './MenuButton';
 import { DRAFTS, type Draft } from '../lib/drafts';
 import type { Doc } from '../lib/session';
 
 // ── Types ──────────────────────────────────────────────────
-type Mode = 'design' | 'split' | 'code';
-
 export interface ToolbarProps {
   doc:          Doc;
   folderName?:  string;
   dirty:        boolean;
   anyDirty:     boolean;
-  mode:         Mode;
+  designOpen:   boolean;
   draft:        Draft;
   dataOpen:     boolean;
   sideOpen:     boolean;
@@ -45,15 +43,15 @@ export interface ToolbarProps {
   onInfer(): void;
   onSample(mode: 'all' | 'required'): void;
   onMigrate(): void;
-  onMode(m: Mode): void;
+  onRegistry(): void;
+  onToggleDesign(): void;
+  onPromote(): void;
   onDraft(d: Draft): void;
   onToggleData(): void;
   onToggleSide(): void;
   onToggleTheme(): void;
   onPalette(): void;
 }
-
-const MODES = [['design', 'Design', Network], ['split', 'Split', Columns2], ['code', 'Code', Code2]] as const;
 
 // ── Component ──────────────────────────────────────────────
 export function Toolbar(p: ToolbarProps) {
@@ -86,22 +84,21 @@ export function Toolbar(p: ToolbarProps) {
 
       <div className="spacer" />
 
-      <div className="seg-ctl" role="radiogroup" aria-label="View">
-        {MODES.map(([m, l, Icon], i) => (
-          <button key={m} role="radio" aria-checked={p.mode === m} aria-label={`${l} view`} className={p.mode === m ? 'on' : ''} onClick={() => p.onMode(m)}
-            title={`${l} view (Ctrl+${i + 1})`}><Icon size={14} /><span className="lbl">{l}</span></button>
-        ))}
-      </div>
       <MenuButton label="Tools" icon={<Wrench size={15} />} sections={[
+        [{ label: p.designOpen ? 'Hide Design view' : 'Show Design view', icon: <Network size={14} />, keys: 'Ctrl+1', run: p.onToggleDesign }],
         [
           { label: 'Generate schema from JSON…', run: p.onInfer },
           { label: 'Generate sample data', disabled: !p.canUseSchema, run: () => p.onSample('all') },
           { label: 'Generate sample data (required only)', disabled: !p.canUseSchema, run: () => p.onSample('required') },
         ],
         [{ label: 'Migrate to another draft…', disabled: !p.canUseSchema, run: p.onMigrate }],
+        [
+          { label: 'ADF Registry…', run: p.onRegistry },
+          { label: 'Promote schema to the registry…', disabled: !p.canUseSchema, run: p.onPromote },
+        ],
       ]} />
       <button className={`toggle-btn ${p.dataOpen ? 'on' : ''}`} onClick={p.onToggleData} aria-pressed={p.dataOpen}
-        title="Show or hide the data validation pane"><FlaskConical size={15} /><span className="lbl">Validate data</span></button>
+        title="Show or hide the Data panel (Ctrl+2)"><FlaskConical size={15} /><span className="lbl">Data</span></button>
       <div className="seg-ctl drafts" role="radiogroup" aria-label="JSON Schema draft">
         {DRAFTS.map((d) => (
           <button key={d.id} role="radio" aria-checked={p.draft === d.id} className={p.draft === d.id ? 'on' : ''} onClick={() => p.onDraft(d.id)}>{d.label}</button>

@@ -1,6 +1,10 @@
 # Schema Explorer
 
-Create, edit and validate JSON Schemas (Draft-07, 2019-09, 2020-12) with a visual design view, a synced code editor and live data validation.
+Open JSON files, generate JSON Schemas from them (Draft-07, 2019-09, 2020-12), check data against a schema, and release schemas to the ADF Registry.
+
+- The **Data** panel holds the JSON being checked, the **Schema** panel the schema. Results are listed at the bottom.
+- **Check … against …** above the data chooses what the schema describes (the whole file, or every entry of a list in it, such as each airline) and which schema to use, including released versions from the registry. The choice is remembered for each schema.
+- Lines with errors are coloured, with the message beside them. Alt+F8 and Shift+Alt+F8 go to the next and previous error.
 
 ```bash
 npm install
@@ -12,14 +16,16 @@ npm run lint       # check code style (npm run lint:fix to apply)
 The server listens on all interfaces, port 3001. Set `HOST` / `PORT` to change it. The API has no authentication.
 
 ## Files
-Schemas and data are files in a folder on your own computer. Click **Folder** (or Ctrl+Shift+O) to open one; the browser remembers it and asks once per visit to allow access again. The server stores nothing, it only serves the app.
+Schemas and data are files in a folder on your own computer. Click **Folder** (or Ctrl+Shift+O) to open one; the app remembers it for the next visit. If the browser asks for access again, click **Reconnect** and, if offered, choose **Allow on every visit**; from then on the folder opens by itself. The server stores nothing, it only serves the app.
 - The **Files** tab in the sidebar lists the folder's schemas (`*.schema.json`, or any file with a json-schema.org `$schema`) and data files. Click one to open it; "as data" / "as schema" opens it in the other pane.
-- **Save** (Ctrl+S) writes the schema, and the data file if it has changes. The first save asks for a file name; sub-folders are allowed (`common/address.schema.json`).
+- **Save** (Ctrl+S) writes the schema, and the data file if it has changes. The first save, and **Save as**, ask for a file name and a folder: pick one from the list, or **Browse…** to choose or create one. Choosing a folder outside the open one makes it the open folder.
+- A data file over about 500 KB is not kept in the browser between visits; it is read from the folder again.
 - Opening local folders needs Chrome or Edge. In other browsers, Open and Download work with single files.
 
 ## Git
 The **Git** tab in the sidebar works with GitHub from the browser:
-- **Clone**: open an empty folder, paste an `https://github.com/owner/repo` URL.
+- **Repository root**: the address before the repository name, e.g. `https://github.com/owner/`. Change it in Git settings (the cog in the Git tab); it is remembered in this browser and used for new clones.
+- **Clone**: open an empty folder and enter a repository name under the root (`adf-schemas.git`), or a full `https://github.com/owner/repo` URL.
 - **Pull** fast-forwards the folder from GitHub. If both sides have new commits, resolve it with git on your computer.
 - **Commit & push**: tick the changed files, write a message. Unsaved editor changes are not included until you save.
 - **History**: commits that changed the open schema; compare any of them with the editor, or load one back.
@@ -34,15 +40,19 @@ The **Git** tab in the sidebar works with GitHub from the browser:
 | Ctrl+Alt+N | New schema from template |
 | F1 | Keyword help |
 | Ctrl+Space | Keyword / value suggestions |
-| Ctrl+1 / 2 / 3 | Design / Split / Code view |
+| Ctrl+1 / Ctrl+2 | Show or hide the Design view / Data panel |
+| Alt+F8 / Shift+Alt+F8 | Next / previous data error |
 
 In the design tree: arrows to move around, Insert to add a property, F2 to rename, Del to delete, Alt+↑/↓ to reorder, Ctrl+D to duplicate, Ctrl+Z/Y to undo and redo, right-click for all actions. Drag properties to reorder them.
 
 ## Tools
-- **Generate schema from JSON**: infers types, required properties, formats and (optionally) enums from the Data pane or pasted JSON.
+- **Generate schema from JSON**: infers types, required properties, formats and (optionally) enums from the Data pane or pasted JSON. **List of samples** picks which array holds the samples: the top-level one, or one inside it (objects keyed by a code, such as one entry per airline, count too); the schema then describes a single item.
 - **Generate sample data**: fills the Data pane with an example that satisfies the schema (handles $ref, allOf/oneOf, if/then/else, formats and simple patterns).
 - **Form view**: the Data pane's Form tab is a live form generated from the schema; edits write back to the JSON, with errors shown inline.
 - **Migrate**: converts between Draft-07, 2019-09 and 2020-12 (definitions↔$defs, dependencies, tuples, anchors, recursive/dynamic refs, $ref siblings) and lists every change first. Switching draft offers it automatically.
+- **Design view**: a tree or diagram of the schema in the Schema panel, for editing without writing JSON.
+- **ADF Registry**: views and edits `registry/catalog.json`: schemas, versions and subscribers. The registry folder is chosen once and remembered separately from the data folder. Mistakes are pointed out, and the changes are shown before they are saved. Released versions open as copies, so Save cannot change them.
+- **Promote** (also in the Schema panel): copies the schema to `<folder>/<version>/` in the registry folder and adds it to the catalog, as a new version or a new schema. Both this and the registry editor save to disk, then offer **Commit & push**.
 - **$ref**: definitions show how many references they have. The inspector lists "Used by". External refs are resolved from the open folder: by relative path (`../common/address.schema.json`) or by a schema's `$id`. Remote URLs are not fetched. Click a reference to open that file.
 
 ## Layout

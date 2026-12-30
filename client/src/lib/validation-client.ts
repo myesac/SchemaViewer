@@ -24,6 +24,7 @@ export interface ValidationRequest {
   dataText:         string;
   draft:            Draft;
   baseUri?:         string;
+  listId?:          string;
   externalsVersion: number;
   externals?:       Record<string, External>;   // only when changed since the last request
 }
@@ -42,41 +43,58 @@ export function createValidationClient(onResult: (r: ValidationResult) => void) 
   let sentExternals: Record<string, External> | null = null;
   let version = 0;
 
-  try {
+  let started = false;
 
-    worker = new ValidatorWorker();
+  // Started on first use, and again after dispose(): React's development mode unmounts and
+  // remounts the app once, which must not leave it without a validator.
+  const start = () => {
 
-    worker.onmessage = (e: MessageEvent<Reply>) => {
+    started = true;
+    sentExternals = null;
 
-      if (e.data.id !== latest) {
+    try {
 
-        return;
+      worker = new ValidatorWorker();
 
-      }
+      worker.onmessage = (e: MessageEvent<Reply>) => {
 
-      if (e.data.result) {
+        if (e.data.id !== latest) {
 
-        onResult(e.data.result);
+          return;
 
-      } else {
+        }
 
-        console.error('Validation failed:', e.data.error);
+        if (e.data.result) {
 
-      }
+          onResult(e.data.result);
 
-    };
+        } else {
 
-  } catch (err) {
+          console.error('Validation failed:', e.data.error);
 
-    console.warn('Validation worker unavailable, validating on the main thread:', err);
+        }
 
-  }
+      };
 
-  const validate = (schemaText: string, dataText: string, draft: Draft, externals: Record<string, External>, baseUri?: string) => {
+    } catch (err) {
+
+      console.warn('Validation worker unavailable, validating on the main thread:', err);
+
+    }
+
+  };
+
+  const validate = (schemaText: string, dataText: string, draft: Draft, externals: Record<string, External>, baseUri?: string, listId?: string) => {
+
+    if (!started) {
+
+      start();
+
+    }
 
     if (!worker) {
 
-      onResult(validateAll(schemaText, dataText, draft, externals, baseUri));
+      onResult(validateAll(schemaText, dataText, draft, externals, baseUri, listId));
       return;
 
     }
@@ -90,11 +108,18 @@ export function createValidationClient(onResult: (r: ValidationResult) => void) 
     }
 
     latest = nextId++;
-    const msg: ValidationRequest = { id: latest, schemaText, dataText, draft, baseUri, externalsVersion: version, externals: changed ? externals : undefined };
+    const msg: ValidationRequest = { id: latest, schemaText, dataText, draft, baseUri, listId, externalsVersion: version, externals: changed ? externals : undefined };
     worker.postMessage(msg);
 
   };
 
-  return { validate, dispose: () => worker?.terminate() };
+  const dispose = () => {
+
+    worker?.terminate();
+    worker = null; started = false;
+
+  };
+
+  return { validate, dispose };
 
 }

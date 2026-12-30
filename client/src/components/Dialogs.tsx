@@ -12,27 +12,22 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { useFocusTrap } from '../lib/focus';
-import { FileJson, X } from 'lucide-react';
+import { useId, useRef, useState, type ReactNode } from 'react';
+import { useEscape, useFocusTrap } from '../lib/focus';
+import { FileJson, FolderOpen, X } from 'lucide-react';
 import { TEMPLATES } from '../lib/templates';
 import { draftLabel, type Draft } from '../lib/drafts';
+import { pickSaveFolder, type Workspace } from '../lib/workspace';
 
-export function Modal({ title, onClose, children, wide }: { title: string; onClose(): void; children: ReactNode; wide?: boolean }) {
+export function Modal({ title, onClose, children, wide, size }: { title: string; onClose(): void; children: ReactNode; wide?: boolean; size?: 'large' }) {
 
-  useEffect(() => {
-
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-
-  }, [onClose]);
+  useEscape(onClose);
   const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useFocusTrap(box);
   return (
     <div className="backdrop" onMouseDown={onClose}>
-      <div ref={box} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={`modal ${wide ? 'wide' : ''}`} onMouseDown={(e) => e.stopPropagation()}>
+      <div ref={box} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={`modal ${wide ? 'wide' : ''} ${size ?? ''}`} onMouseDown={(e) => e.stopPropagation()}>
         <header><h2 id={titleId}>{title}</h2><button className="icon" onClick={onClose} aria-label="Close"><X size={16} /></button></header>
         {children}
       </div>
@@ -59,18 +54,48 @@ export function NewDialog({ draft, onPick, onClose }: { draft: Draft; onPick(id:
 }
 
 //
-// Asks for the file name (a path inside the open folder) to save to.
-// @param kind - 'schema' adds .schema.json, 'data' adds .json, when no extension is given
-// @param taken - paths already in the folder (warns before overwriting)
+// Asks for the folder and file name to save to. The folder is one inside the open folder, or
+// another one on the computer, which then becomes the open folder.
+// @param kind    - 'schema' adds .schema.json, 'data' adds .json, when no extension is given
+// @param initial - the current path or a suggested name
 //
-export function SaveDialog({ kind, folder, initial, taken, onSave, onClose }: {
-  kind: 'schema' | 'data'; folder: string; initial: string; taken: string[]; onSave(path: string): void; onClose(): void;
+export function SaveDialog({ kind, workspace, initial, onSave, onClose }: {
+  kind: 'schema' | 'data'; workspace: Workspace; initial: string; onSave(path: string, ws: Workspace): void; onClose(): void;
 }) {
 
-  const [name, setName] = useState(initial);
-  const path = withExtension(name.trim().replace(/\\/g, '/').replace(/^\/+/, ''), kind);
-  const bad = !path || path.split('/').some((p) => p === '..' || p === '.' || !p);
-  const exists = !bad && taken.includes(path);
+  const cut = initial.lastIndexOf('/');
+  const [target, setTarget] = useState(workspace);
+  const [folder, setFolder] = useState(cut < 0 ? '' : initial.slice(0, cut));
+  const [name, setName] = useState(initial.slice(cut + 1));
+  const [error, setError] = useState('');
+  const file = withExtension(name.trim().replace(/\\/g, '/').replace(/^\/+/, ''), kind);
+  const path = folder ? `${folder}/${file}` : file;
+  const bad = !file || file.split('/').some((p) => p === '..' || p === '.' || !p);
+  // Windows and macOS ignore case in file names.
+  const exists = !bad && target.files.some((f) => f.path.toLowerCase() === path.toLowerCase());
+  const folders = !folder || target.folders.includes(folder) ? target.folders : [...target.folders, folder].sort((a, b) => a.localeCompare(b));
+
+  const browse = async () => {
+
+    setError('');
+
+    try {
+
+      const picked = await pickSaveFolder([...new Set([target, workspace])]);
+
+      if (picked) {
+
+        setTarget(picked.workspace); setFolder(picked.folder);
+
+      }
+
+    } catch (e) {
+
+      setError((e as Error).message);
+
+    }
+
+  };
 
   return (
     <Modal title={kind === 'schema' ? 'Save schema' : 'Save data'} onClose={onClose}>
@@ -80,14 +105,25 @@ export function SaveDialog({ kind, folder, initial, taken, onSave, onClose }: {
 
         if (!bad) {
 
-          onSave(path);
+          onSave(path, target);
 
         }
 
       }}>
-        <label>File name in “{folder}”<input autoFocus value={name} onChange={(e) => setName(e.target.value)}
+        <label>File name<input autoFocus value={name} onChange={(e) => setName(e.target.value)}
           placeholder={kind === 'schema' ? 'e.g. customer.schema.json' : 'e.g. customer.json'} /></label>
-        {!bad && <p className="hint">Saves to <code>{folder}/{path}</code>{exists && <strong> · replaces the existing file</strong>}</p>}
+        <div className="save-folder">
+          <label>Folder
+            <select value={folder} onChange={(e) => setFolder(e.target.value)}>
+              <option value="">{target.name}</option>
+              {folders.map((f) => <option key={f} value={f}>{target.name}/{f}</option>)}
+            </select>
+          </label>
+          <button type="button" onClick={browse}><FolderOpen size={14} /> Browse…</button>
+        </div>
+        {error && <div className="err-text">{error}</div>}
+        {target !== workspace && <p className="hint">This is outside “{workspace.name}”. Saving here makes “{target.name}” the open folder.</p>}
+        {!bad && <p className="hint">Saves to <code>{target.name}/{path}</code>{exists && <strong> · replaces the existing file</strong>}</p>}
         <div className="actions"><button type="button" onClick={onClose}>Cancel</button><button className="primary" disabled={bad}>{exists ? 'Replace' : 'Save'}</button></div>
       </form>
     </Modal>

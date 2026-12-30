@@ -12,7 +12,7 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { menuKeyDown } from '../lib/focus';
 
@@ -38,6 +38,8 @@ export function MenuButton({ label, icon, sections, title }: Props) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ top: 0, left: 0 });
   const menuId = useId();
 
   const close = (refocus = true) => {
@@ -52,6 +54,18 @@ export function MenuButton({ label, icon, sections, title }: Props) {
 
   };
 
+  // Placed against the window, because the toolbar scrolls sideways and would clip the menu.
+  useLayoutEffect(() => {
+
+    if (open && button.current && menu.current) {
+
+      const r = button.current.getBoundingClientRect();
+      setPos({ top: r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - menu.current.offsetWidth - 8)) });
+
+    }
+
+  }, [open]);
+
   useEffect(() => {
 
     if (!open) {
@@ -63,11 +77,15 @@ export function MenuButton({ label, icon, sections, title }: Props) {
     wrap.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus();
     const outside = (e: MouseEvent) => !wrap.current?.contains(e.target as Node) && close(false);
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    const moved = () => close(false);
+    const scrolled = (e: Event) => (e.target as Node).contains(wrap.current) && close(false);
     window.addEventListener('mousedown', outside); window.addEventListener('keydown', esc);
+    window.addEventListener('resize', moved); window.addEventListener('scroll', scrolled, true);
 
     return () => {
 
       window.removeEventListener('mousedown', outside); window.removeEventListener('keydown', esc);
+      window.removeEventListener('resize', moved); window.removeEventListener('scroll', scrolled, true);
 
     };
 
@@ -89,7 +107,8 @@ export function MenuButton({ label, icon, sections, title }: Props) {
         {icon}<span className="lbl">{label}</span><ChevronDown size={13} />
       </button>
       {open && (
-        <div id={menuId} className="menu drop-menu" role="menu" aria-label={label} onKeyDown={(e) => menuKeyDown(e, () => close())}>
+        <div ref={menu} id={menuId} className="menu drop-menu" style={{ ...pos, maxHeight: `calc(100vh - ${pos.top + 8}px)` }} role="menu" aria-label={label}
+          onKeyDown={(e) => menuKeyDown(e, () => close())}>
           {sections.filter((s) => s.length).map((items, i) => (
             <div key={i} className="menu-section">
               {items.map((it) => (

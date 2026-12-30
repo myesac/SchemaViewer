@@ -12,6 +12,8 @@
 //   • GitCommit                    → interface
 //   • loadGitSettings()            → GitSettings
 //   • saveGitSettings()            → void
+//   • isRepoRoot()                 → boolean
+//   • repoUrl()                    → string
 //   • GitRepo                      → class
 // ----------------------------------------------------------------------------------
 
@@ -23,6 +25,7 @@ export interface GitSettings {
   token: string;      // GitHub fine-grained personal access token
   name:  string;      // commit author
   email: string;
+  root:  string;      // where the schema repositories live, e.g. https://github.com/owner/
 }
 
 export interface GitChange {
@@ -42,16 +45,17 @@ type Http = typeof import('isomorphic-git/http/web').default;
 
 // ── Settings (remembered on this computer) ─────────────────
 const SETTINGS_KEY = 'schema-explorer.git';
+const DEFAULTS: GitSettings = { token: '', name: '', email: '', root: 'https://github.com/myesac/' };
 
 export function loadGitSettings(): GitSettings {
 
   try {
 
-    return { token: '', name: '', email: '', ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') };
+    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') };
 
   } catch {
 
-    return { token: '', name: '', email: '' };
+    return { ...DEFAULTS };
 
   }
 
@@ -68,6 +72,26 @@ export function saveGitSettings(s: GitSettings | null): void {
     localStorage.removeItem(SETTINGS_KEY);
 
   }
+
+}
+
+// ── Repository addresses ───────────────────────────────────
+// The relay only forwards to github.com, so the root must be there.
+export function isRepoRoot(root: string): boolean {
+
+  return /^https:\/\/github\.com\/[^/\s?#]+\/?$/.test(root.trim());
+
+}
+
+//
+// The full address of a repository.
+// @param root - the repository root from the settings
+// @param repo - a name under the root ("adf-schemas.git"), or a full URL, which is used as it is
+//
+export function repoUrl(root: string, repo: string): string {
+
+  const name = repo.trim();
+  return /^https?:\/\//i.test(name) ? name : `${root.trim().replace(/\/+$/, '')}/${name.replace(/^\/+/, '')}`;
 
 }
 
@@ -255,11 +279,12 @@ export class GitRepo {
 
   //
   // Files that differ from the last commit.
+  // @param paths - look only at these files
   //
-  async changes(): Promise<GitChange[]> {
+  async changes(paths?: string[]): Promise<GitChange[]> {
 
     const { git } = await lib();
-    const rows = await git.statusMatrix({ fs: this.fs, dir: '/' });
+    const rows = await git.statusMatrix({ fs: this.fs, dir: '/', ...(paths ? { filepaths: paths } : {}) });
     const out: GitChange[] = [];
 
     for (const [path, head, work] of rows) {

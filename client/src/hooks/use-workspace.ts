@@ -11,13 +11,14 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useEffect, useState } from 'react';
-import { openWorkspace, reconnect, restoreWorkspace, type Workspace, type WorkspaceFile } from '../lib/workspace';
+import { openWorkspace, reconnect, rememberWorkspace, restoreWorkspace, type FolderKey, type Workspace, type WorkspaceFile } from '../lib/workspace';
 
 //
 // @param notify   - shows a message to the user
 // @param onOpened - called after the user opens a folder
+// @param key      - which remembered folder this is
 //
-export function useWorkspace(notify: (text: string, kind?: 'ok' | 'err') => void, onOpened: () => void) {
+export function useWorkspace(notify: (text: string, kind?: 'ok' | 'err') => void, onOpened: () => void, key: FolderKey = 'workspace') {
 
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [wsNeedsAccess, setWsNeedsAccess] = useState(false);
@@ -32,7 +33,7 @@ export function useWorkspace(notify: (text: string, kind?: 'ok' | 'err') => void
 
   useEffect(() => {
 
-    restoreWorkspace().then((r) => r && adoptWorkspace(r.workspace, r.granted));
+    restoreWorkspace(key).then((r) => r && adoptWorkspace(r.workspace, r.granted));
 
   }, []);
 
@@ -40,12 +41,12 @@ export function useWorkspace(notify: (text: string, kind?: 'ok' | 'err') => void
 
     try {
 
-      const ws = await openWorkspace();
+      const ws = await openWorkspace(key);
 
       if (ws) {
 
         adoptWorkspace(ws, true); onOpened();
-        notify(`Opened “${ws.name}” · ${ws.files.length} JSON file${ws.files.length === 1 ? '' : 's'}`);
+        notify(key === 'registry' ? `Registry folder: “${ws.name}”` : `Opened “${ws.name}” · ${ws.files.length} JSON file${ws.files.length === 1 ? '' : 's'}`);
 
       }
 
@@ -59,11 +60,38 @@ export function useWorkspace(notify: (text: string, kind?: 'ok' | 'err') => void
 
   };
 
+  // Makes a folder picked elsewhere (the save dialog) the open one.
+  const switchFolder = async (ws: Workspace) => {
+
+    await rememberWorkspace(ws, key);
+    adoptWorkspace(ws, true);
+
+  };
+
   const reconnectFolder = async () => {
 
-    if (workspace && await reconnect(workspace).catch(() => false)) {
+    if (!workspace) {
 
-      adoptWorkspace(workspace, true);
+      return;
+
+    }
+
+    try {
+
+      if (await reconnect(workspace)) {
+
+        adoptWorkspace(workspace, true);
+
+      } else {
+
+        notify(`The browser did not allow access to “${workspace.name}”.`, 'err');
+
+      }
+
+    } catch (e) {
+
+      const gone = (e as Error).name === 'NotFoundError';
+      notify(gone ? `“${workspace.name}” was moved or deleted. Open the folder again.` : (e as Error).message, 'err');
 
     }
 
@@ -98,6 +126,6 @@ export function useWorkspace(notify: (text: string, kind?: 'ok' | 'err') => void
 
   };
 
-  return { workspace, wsNeedsAccess, wsFiles, setWsFiles, wsReady, openFolder, reconnectFolder, refreshFiles, ensureFolder };
+  return { workspace, wsNeedsAccess, wsFiles, setWsFiles, wsReady, openFolder, switchFolder, reconnectFolder, refreshFiles, ensureFolder };
 
 }
