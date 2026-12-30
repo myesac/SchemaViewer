@@ -206,9 +206,6 @@ function Form({ reg, file, doc, schemaText, schemaValue, valid, data, onPromoted
 
             }} /></label>
             <label>ID<input value={id} required placeholder="e.g. airline-prospects" onChange={(e) => setId(e.target.value)} onBlur={() => setId(slug(id))} /></label>
-            <label className="full">Description<textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
-            <label>Owner<input value={owner} placeholder="e.g. solutions" onChange={(e) => setOwner(e.target.value)} /></label>
-            <label>Folder<input value={folder ?? `${id}-schemas`} onChange={(e) => setFolder(e.target.value)} /></label>
           </>
         )}
         {target !== null && (
@@ -231,6 +228,16 @@ function Form({ reg, file, doc, schemaText, schemaValue, valid, data, onPromoted
       </div>
       {older && latest && <div className="reg-issue warning"><AlertTriangle size={14} /> {version} is older than {highest}, but would become the latest version</div>}
 
+      {target === null && (
+        <details>
+          <summary>More options: description, owner and folder</summary>
+          <div className="reg-fields more-fields">
+            <label className="full">Description<textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+            <label>Owner<input value={owner} placeholder="e.g. solutions" onChange={(e) => setOwner(e.target.value)} /></label>
+            <label>Folder<input value={folder ?? `${id}-schemas`} onChange={(e) => setFolder(e.target.value)} /></label>
+          </div>
+        </details>
+      )}
       <details open={target === null}>
         <summary>Subscribers ({subscribers.length})</summary>
         <SubscribersTable value={subscribers} onChange={setSubscribers} others={catalog.schemas.filter((_, i) => i !== target)} />

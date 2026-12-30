@@ -504,7 +504,7 @@ function Row({ domId, node, level, guides, selected, open, toggle, onMenu, renam
         {guides.slice(1).map((g, i) => <span key={i} className={`guide ${g ? 'line' : ''}`} />)}
         {level > 0 && <span className="guide elbow" />}
       </div>
-      <button className={`chev ${node.children.length ? '' : 'none'} ${open ? 'open' : ''}`} tabIndex={-1}
+      <button className={`chev ${node.children.length ? '' : 'none'} ${open ? 'open' : ''}`} tabIndex={-1} aria-label={open ? 'Collapse' : 'Expand'}
         onClick={(e) => {
 
           e.stopPropagation(); toggle();

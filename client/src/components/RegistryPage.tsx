@@ -292,15 +292,16 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
 function Overview({ catalog, issues, onSelect }: { catalog: Catalog; issues: CatalogIssue[]; onSelect(i: number): void }) {
 
   const people = new Set(catalog.schemas.flatMap((s) => s.subscribers.map((x) => x.email.toLowerCase())));
+  const wrong = new Set(issues.map((i) => i.schema)).size;
   const facts = [
     [catalog.schemas.length, 'schemas'], [catalog.schemas.reduce((n, s) => n + s.versions.length, 0), 'released versions'],
-    [people.size, 'people subscribed'], [new Set(issues.map((i) => i.schema)).size, 'schemas with problems'],
+    [people.size, 'people subscribed'], [wrong, `${wrong === 1 ? 'schema' : 'schemas'} with problems`],
   ] as const;
 
   return (
     <div className="reg-body">
       <h1>ADF Registry</h1>
-      <dl className="reg-facts">{facts.map(([n, label]) => <div key={label} className={label === 'schemas with problems' && n ? 'warn' : ''}><dd>{n}</dd><dt>{label}</dt></div>)}</dl>
+      <dl className="reg-facts">{facts.map(([n, label]) => <div key={label} className={label.endsWith('with problems') && n ? 'warn' : ''}><dd>{n}</dd><dt>{label}</dt></div>)}</dl>
       {!catalog.schemas.length && <p>The registry has no schemas yet. Add one, or promote a schema from the Schema panel.</p>}
       {catalog.schemas.length > 0 && (
         <table className="reg-table">

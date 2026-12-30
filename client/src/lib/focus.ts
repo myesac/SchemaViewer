@@ -127,7 +127,7 @@ export function useEscape(onClose: () => void): void {
 //
 export function menuKeyDown(e: KeyboardEvent<HTMLElement>, close: () => void): void {
 
-  const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])')];
+  const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([disabled])')];
   const at = items.indexOf(document.activeElement as HTMLElement);
 
   const move = (i: number) => {

@@ -14,9 +14,9 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import {
   BookOpen, GitBranch, FilePlus2, FolderOpen, Download, Files, Moon, Save, Sun, Upload, WandSparkles, AlertTriangle,
   GitCompare, ListTree, Workflow,
-  ChevronLeft, ChevronRight, Network, FlaskConical, Rocket, PanelRight, SlidersHorizontal, X, Plus, PackagePlus, Wrench,
+  ChevronLeft, ChevronRight, MoreHorizontal, Network, FlaskConical, Rocket, PanelRight, SlidersHorizontal, X, Plus, PackagePlus, Wrench,
 } from 'lucide-react';
-import { FormPreview } from './components/FormPreview';
+import { EntryForm } from './components/EntryForm';
 import { DiagramView } from './components/DiagramView';
 import { CommandPalette, type Command } from './components/CommandPalette';
 import { DiffDialog, type Side } from './components/DiffDialog';
@@ -30,9 +30,11 @@ import { isEmptySchema, loadSession, nothingOpen, rememberedList, rememberList, 
 import { findAnchorPath, typedPath } from './lib/schema-paths';
 import { useAutosave } from './hooks/use-autosave';
 import { useExternals } from './hooks/use-externals';
+import { useMedia } from './hooks/use-media';
 import { useRegistry } from './hooks/use-registry';
 import { useWorkspace } from './hooks/use-workspace';
 import { Status } from './components/Status';
+import { MenuButton, type MenuItem } from './components/MenuButton';
 import { Toolbar } from './components/Toolbar';
 import { JsonEditor, type JsonEditorHandle } from './components/JsonEditor';
 import { ProblemsPanel } from './components/ProblemsPanel';
@@ -64,6 +66,8 @@ const plain = (t: string) => t.replace(/\r\n/g, '\n');
 const pretty = (v: unknown) => JSON.stringify(v, null, 2);
 
 type Page = 'start' | 'work' | 'registry';
+// Below this width one panel is shown at a time.
+const NARROW = '(max-width: 1000px)';
 type PaneKey = 'design' | 'code' | 'data';
 
 export default function App() {
@@ -78,7 +82,7 @@ export default function App() {
   const [doc, setDoc] = useState<Doc>(initial.doc);
   const [savedText, setSavedText] = useState(initial.savedText);
   const [theme, setTheme] = useState(initial.theme);
-  const [sideOpen, setSideOpen] = useState(initial.helpOpen);
+  const [sideOpen, setSideOpen] = useState(() => initial.helpOpen && !window.matchMedia(NARROW).matches);
   const [sideTab, setSideTab] = useState<SideTab>(initial.sideTab ?? 'files');
   const [designOpen, setDesignOpen] = useState(initial.designOpen ?? false);
   const [dataOpen, setDataOpen] = useState(initial.dataOpen ?? true);
@@ -112,6 +116,20 @@ export default function App() {
   const [crumb, setCrumb] = useState<(string | number)[]>([]);
   const [weights, setWeights] = useState<Record<PaneKey, number>>({ design: 1, code: 1, data: 1 });
   const [problemsH, setProblemsH] = useState(180);
+  const narrow = useMedia(NARROW);
+  const [pane, setPane] = useState<PaneKey>('data');      // the panel in use: what Save works on
+  const active = pane === 'data' ? 'data' : 'schema';
+
+  // The sidebar would cover the only panel.
+  useEffect(() => {
+
+    if (narrow) {
+
+      setSideOpen(false);
+
+    }
+
+  }, [narrow]);
   const [dropTarget, setDropTarget] = useState<'schema' | 'data' | null>(null);
   const [selPath, setSelPath] = useState<Seg[]>([]);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -229,7 +247,6 @@ export default function App() {
   }, [schemaText, dataText, draft, externals, baseUri, listId, list?.id]);
 
   const usages = useMemo(() => usageCounts(schemaValue), [schemaValue]);
-  const formData = useMemo(() => (dataView === 'form' ? parseJson(dataText) : null), [dataText, dataView]);
 
   useAutosave({ schemaText, dataText, draft, doc, savedText, theme, helpOpen: sideOpen, sideTab, designOpen, dataOpen, designView, dataPath: dataPath ?? reloadPath,
     dataSaved, dataList: chosenList, dataReload: reloadPath !== undefined },
@@ -379,7 +396,7 @@ export default function App() {
 
     }
 
-    setSchemaText(text); setDoc(d); setSavedText(saved); setSelPath([]); setPage('work');
+    setSchemaText(text); setDoc(d); setSavedText(saved); setSelPath([]); setPage('work'); setPane('code');
     const key = d.path ?? (d.released && `registry:${d.released.schema}`);
     setChosenList(key ? rememberedList(key) : undefined);
 
@@ -453,7 +470,13 @@ export default function App() {
 
       } else {
 
-        setDataText(text); setDataPath(file.path); setDataSaved(text); setDataOpen(true); setTab('data'); setPage('work');
+        setDataText(text); setDataPath(file.path); setDataSaved(text); setDataOpen(true); setTab('data'); setPage('work'); setPane('data');
+
+      }
+
+      if (narrow) {
+
+        setSideOpen(false);
 
       }
 
@@ -643,8 +666,50 @@ export default function App() {
 
   };
 
-  // Ctrl+S: the schema (asking for a name the first time) and the data file if it has changes.
+  // Ctrl+S: the panel in use. Asks for a name the first time.
   const save = async () => {
+
+    const path = active === 'data' ? dataPath : doc.path;
+
+    if (!path || !isFolderAccessSupported()) {
+
+      return saveAs(active);
+
+    }
+
+    const ws = await ensureFolder();
+
+    if (!ws) {
+
+      return;
+
+    }
+
+    try {
+
+      if (active === 'data') {
+
+        await ws.write(path, dataText); setDataSaved(dataText);
+
+      } else {
+
+        await ws.write(path, schemaText); setSavedText(schemaText);
+
+      }
+
+      setWsFiles([...await ws.scan()]);
+      notify(`Saved ${path}`);
+
+    } catch (e) {
+
+      notify((e as Error).message, 'err');
+
+    }
+
+  };
+
+  // Both files, before a commit.
+  const saveAll = async () => {
 
     if (!isFolderAccessSupported()) {
 
@@ -871,7 +936,14 @@ export default function App() {
     setSelPath(path);
 
     const r = rangeOfPath(path);
-    schemaEd.current?.reveal(r.offset, r.length, focusCode);
+
+    if (focusCode) {
+
+      setPane('code');
+
+    }
+
+    setTimeout(() => schemaEd.current?.reveal(r.offset, r.length, focusCode), focusCode ? 30 : 0);
 
   };
 
@@ -989,7 +1061,8 @@ export default function App() {
   const onSchemaCursor = (offset: number) => {
 
     const path = pathAt(schemaText, offset);
-    setCrumb(path);
+    // A cursor between two properties has an empty last step.
+    setCrumb(path.filter((x) => x !== ''));
     const kw = keywordAt(schemaText, offset, draft);
 
     if (kw) {
@@ -1008,7 +1081,36 @@ export default function App() {
 
   };
 
+  const toggleData = () => (narrow ? setPane('data') : setDataOpen(!dataOpen));
+
+  // Shows a panel and puts the cursor in it.
+  const focusPanel = (kind: 'data' | 'schema') => {
+
+    setPane(kind === 'data' ? 'data' : 'code');
+
+    if (kind === 'data') {
+
+      setDataOpen(true);
+
+    }
+
+    setTimeout(() => (kind === 'data' ? dataEd : schemaEd).current?.focus(), 30);
+
+  };
+
+  const showSide = (t: SideTab) => {
+
+    setSideOpen(true); setSideTab(t);
+
+  };
+
   const toggleDesign = () => {
+
+    if (narrow) {
+
+      setDesignOpen(true); setPane('design'); return;
+
+    }
 
     setDesignOpen(!designOpen);
 
@@ -1055,7 +1157,7 @@ export default function App() {
 
       } else if (mod && e.key.toLowerCase() === 's') {
 
-        e.preventDefault(); e.shiftKey ? saveAs('schema') : save();
+        e.preventDefault(); e.shiftKey ? saveAs(active) : save();
 
       } else if (mod && e.key.toLowerCase() === 'o') {
 
@@ -1085,7 +1187,7 @@ export default function App() {
 
       } else if (mod && e.key === '2') {
 
-        e.preventDefault(); setDataOpen(!dataOpen);
+        e.preventDefault(); toggleData();
 
       } else if (e.altKey && e.key === 'F8') {
 
@@ -1169,8 +1271,8 @@ export default function App() {
       setSideOpen(true); setSideTab('files');
 
     } },
-    { id: 'save', group: 'File', label: 'Save', keys: 'Ctrl+S', icon: <Save size={14} />, run: save },
-    { id: 'save-as', group: 'File', label: 'Save schema as…', keys: 'Ctrl+Shift+S', icon: <Save size={14} />, run: () => saveAs('schema') },
+    { id: 'save', group: 'File', label: `Save the ${active}`, keys: 'Ctrl+S', icon: <Save size={14} />, run: save },
+    { id: 'save-as', group: 'File', label: 'Save schema as…', icon: <Save size={14} />, run: () => saveAs('schema') },
     { id: 'save-data-as', group: 'File', label: 'Save data as…', icon: <Save size={14} />, run: () => saveAs('data') },
     { id: 'download', group: 'File', label: 'Download schema', icon: <Download size={14} />, run: download },
     { id: 'compare-saved', group: 'File', label: 'Compare editor with file on disk', icon: <GitCompare size={14} />, run: compareWithSaved },
@@ -1185,7 +1287,7 @@ export default function App() {
       setDesignView('diagram'); setDesignOpen(true);
 
     } },
-    { id: 'v-data', group: 'View', label: dataOpen ? 'Hide data panel' : 'Show data panel', keys: 'Ctrl+2', icon: <FlaskConical size={14} />, run: () => setDataOpen(!dataOpen) },
+    { id: 'v-data', group: 'View', label: dataOpen ? 'Hide data panel' : 'Show data panel', keys: 'Ctrl+2', icon: <FlaskConical size={14} />, run: toggleData },
     { id: 'v-form', group: 'View', label: 'Show data as form', icon: <FlaskConical size={14} />, run: () => {
 
       setDataOpen(true); setDataView('form');
@@ -1226,11 +1328,17 @@ export default function App() {
     })),
   ];
 
-  const revealSchema = (p: Problem) => schemaEd.current?.reveal(p.offset, p.length);
+  const revealSchema = (p: Problem) => {
+
+    setPane('code');
+    // Wait a tick if the editor is being shown.
+    setTimeout(() => schemaEd.current?.reveal(p.offset, p.length), 30);
+
+  };
 
   const revealData = (p: Problem) => {
 
-    setCurrentError(p.id); setTab('data'); setDataOpen(true); setDataView('json');
+    setCurrentError(p.id); setTab('data'); setDataOpen(true); setPane('data'); setDataView('json');
     // Wait a tick if the editor is being shown.
     setTimeout(() => dataEd.current?.reveal(p.offset, p.length), 30);
 
@@ -1256,7 +1364,8 @@ export default function App() {
     const segs = decodePointer(p.schemaPath).slice(0, -1);
     setSelPath(typedPath(schemaValue, segs));
 
-    schemaEd.current?.reveal(r.offset, r.length);
+    setPane('code');
+    setTimeout(() => schemaEd.current?.reveal(r.offset, r.length), 30);
 
     if (p.keyword) {
 
@@ -1269,7 +1378,7 @@ export default function App() {
   const jumpToCrumb = (i: number) => selectPath(crumb.slice(0, i + 1), true);
 
   // ── layout ──────────────────────────────────────────────
-  const visible: PaneKey[] = [...(designOpen ? ['design' as const] : []), ...(dataOpen ? ['data' as const] : []), 'code'];
+  const visible: PaneKey[] = narrow ? [pane] : [...(designOpen ? ['design' as const] : []), ...(dataOpen ? ['data' as const] : []), 'code'];
 
   const resize = (a: PaneKey, b: PaneKey) => (x: number) => {
 
@@ -1284,7 +1393,7 @@ export default function App() {
 
   const splitterAfter = (k: PaneKey) => {
 
-    const i = visible.indexOf(k); return i >= 0 && i < visible.length - 1 ? <Splitter dir="h" onDrag={resize(k, visible[i + 1])} /> : null;
+    const i = visible.indexOf(k); return i >= 0 && i < visible.length - 1 ? <Splitter dir="h" label={`Resize the ${k} panel`} onDrag={resize(k, visible[i + 1])} /> : null;
 
   };
 
@@ -1294,24 +1403,54 @@ export default function App() {
   const { released } = doc;
   const schemaName = released ? `${released.schema} ${released.version}` : doc.path?.split('/').pop() ?? doc.name;
   const suggestRegistry = workspace && wsReady && workspace.files.some((f) => /^([^/]+\/)?registry\/catalog\.json$/.test(f.path)) ? workspace : null;
+  const canUse = syntaxOk && !noSchema;
+  // Promote stands out when there is something new and correct to release.
+  const canPromote = canUse && schemaErrors === 0 && (!released || dirty);
+  const sideItem = (t: SideTab, label: string): MenuItem => ({ label, checked: sideOpen && sideTab === t, run: () => (sideOpen && sideTab === t ? setSideOpen(false) : showSide(t)) });
+  const menus: { file: MenuItem[][]; view: MenuItem[][]; tools: MenuItem[][] } = {
+    file: [
+      [
+        { label: 'Open folder…', icon: <FolderOpen size={14} />, keys: 'Ctrl+Shift+O', run: openFolder },
+        { label: 'Open a data file…', run: () => openFile('data') },
+        { label: 'Open a schema file…', keys: 'Ctrl+O', run: () => openFile('schema') },
+        { label: 'New schema…', icon: <FilePlus2 size={14} />, keys: 'Ctrl+Alt+N', run: newSchema },
+      ],
+      [
+        { label: 'Save data as…', icon: <Save size={14} />, disabled: !hasData, run: () => saveAs('data') },
+        { label: 'Save schema as…', icon: <Save size={14} />, run: () => saveAs('schema') },
+      ],
+    ],
+    view: [
+      [
+        { label: 'Design view', checked: designOpen, keys: 'Ctrl+1', run: toggleDesign },
+        { label: 'Data panel', checked: dataOpen, keys: 'Ctrl+2', run: toggleData },
+      ],
+      [sideItem('files', 'Files'), sideItem('inspector', 'Inspector'), sideItem('help', 'Keyword help'), sideItem('git', 'Git')],
+    ],
+    tools: [
+      [{ label: designOpen ? 'Hide Design view' : 'Show Design view', icon: <Network size={14} />, run: toggleDesign }],
+      [
+        { label: 'Generate schema from JSON…', run: () => setDialog('infer') },
+        { label: 'Generate sample data', disabled: !canUse, run: () => genSample('all') },
+        { label: 'Generate sample data (required only)', disabled: !canUse, run: () => genSample('required') },
+      ],
+      [{ label: 'Migrate to another draft…', disabled: !canUse, run: () => setMigrating({ to: draft === '2020-12' ? 'draft-07' : '2020-12', switchOnly: false }) }],
+      [
+        { label: 'ADF Registry', run: () => openRegistry() },
+        { label: 'Promote schema to the registry…', disabled: !canUse, run: () => openRegistry('promote') },
+      ],
+    ],
+  };
+  const paneProps = (k: PaneKey) => ({ onPointerDownCapture: () => setPane(k), onFocusCapture: () => setPane(k) });
   const schemaStatus = noSchema ? null : <Status ok={schemaErrors === 0} warn={schemaWarnings} okText="Valid schema" badText={`${schemaErrors} error${schemaErrors === 1 ? '' : 's'}`} onClick={() => setTab('schema')} />;
 
   return (
     <div className="app">
-      <Toolbar doc={doc} folderName={workspace?.name} dirty={dirty} anyDirty={dirty || dataDirty} designOpen={designOpen} draft={draft} dataOpen={dataOpen}
-        sideOpen={sideOpen} theme={theme} canUseSchema={syntaxOk}
-        onRename={(name) => setDoc({ ...doc, name })} onNew={newSchema} onOpenFile={() => openFile('schema')} onOpenFolder={openFolder}
-        onShowFiles={() => {
-
-          setSideOpen(true); setSideTab('files');
-
-        }}
-        onSave={save} onSaveAs={() => saveAs('schema')} onDownload={download} onCompare={compareWithSaved}
-        onInfer={() => setDialog('infer')} onSample={genSample}
-        onMigrate={() => setMigrating({ to: draft === '2020-12' ? 'draft-07' : '2020-12', switchOnly: false })}
-        onRegistry={() => openRegistry()} onPromote={() => openRegistry('promote')} onToggleDesign={toggleDesign} page={page} registryDirty={registryDirty} onPage={(to) => (to === 'registry' ? openRegistry() : setPage(to))}
-        onDraft={changeDraft} onToggleData={() => setDataOpen(!dataOpen)} onToggleSide={() => setSideOpen(!sideOpen)}
-        onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} onPalette={() => setPaletteOpen(true)} />
+      <Toolbar page={page} registryDirty={registryDirty} active={active} sideOpen={sideOpen} theme={theme} menus={menus}
+        data={{ name: dataPath?.split('/').pop() ?? reloadPath?.split('/').pop() ?? (hasData ? 'Unsaved data' : 'No data'), path: dataPath, dirty: dataUnsaved }}
+        schema={{ name: noSchema ? 'No schema' : schemaName, path: doc.path ?? released?.path, dirty }}
+        onPage={(to) => (to === 'registry' ? openRegistry() : setPage(to))} onSave={save} onFocus={focusPanel}
+        onToggleSide={() => setSideOpen(!sideOpen)} onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} onPalette={() => setPaletteOpen(true)} />
 
       {workspace && wsNeedsAccess && (
         <div className="banner folder-banner">
@@ -1342,12 +1481,19 @@ export default function App() {
         confirm={async (title, message, confirmLabel) => await askUser({ title, message, confirmLabel, danger: true }) === 'confirm'} />}
       <div className="body" style={page === 'work' ? undefined : { display: 'none' }}>
         <main className="work" ref={workRef}>
+          {narrow && (
+            <div className="pane-tabs" role="tablist" aria-label="Panels">
+              {([['data', 'Data', dataUnsaved], ['code', 'Schema', dirty], ['design', 'Design', false]] as const).map(([k, label, changed]) => (
+                <button key={k} role="tab" aria-selected={pane === k} className={pane === k ? 'active' : ''} onClick={() => setPane(k)}>{label}{changed && <span className="dot" title="Unsaved changes" />}</button>
+              ))}
+            </div>
+          )}
           <div className="panes">
             <section className={`pane ${dropTarget === 'schema' ? 'drop' : ''}`} style={paneStyle('design')} ref={(el) => {
 
               paneRefs.current.design = el;
 
-            }} {...dropProps('schema')}>
+            }} {...dropProps('schema')} {...paneProps('design')}>
               <div className="pane-head">
                 <span className="pane-title">Design</span>
                 <div className="seg mini">
@@ -1374,29 +1520,32 @@ export default function App() {
 
               paneRefs.current.data = el;
 
-            }} {...dropProps('data')}>
+            }} {...dropProps('data')} {...paneProps('data')}>
               <div className="pane-head">
                 <span className="pane-title">Data</span>
                 <div className="seg mini">
                   <button className={dataView === 'json' ? 'on' : ''} onClick={() => setDataView('json')}>JSON</button>
-                  <button className={dataView === 'form' ? 'on' : ''} disabled={!!list} title={list ? 'The form shows a whole document: choose “the whole file” below to use it' : undefined} onClick={() => setDataView('form')}>Form</button>
+                  <button className={dataView === 'form' ? 'on' : ''} onClick={() => setDataView('form')}>Form</button>
                 </div>
                 {hasData && result.schemaUsable && (!noSchema || result.dataErrors > 0) && (
                   <Status ok={result.dataValid === true} okText="Valid" badText={`${result.dataErrors} error${result.dataErrors === 1 ? '' : 's'}`} onClick={() => setTab('data')} />
                 )}
                 <div className="pane-actions">
-                  {dataPath && <span className="data-path" title={dataPath}>{dataPath.split('/').pop()}{dataDirty && <span className="dot" title="Unsaved changes" />}</span>}
-                  <button className="ghost" onClick={() => openFile('data')} title="Open data file"><FolderOpen size={14} /><span className="lbl">Open</span></button>
-                  <button className="ghost" onClick={() => saveAs('data')} title="Save data as…" aria-label="Save data as"><Save size={14} /></button>
-                  <button className="ghost" onClick={() => dataEd.current?.format()} title="Format data" aria-label="Format data"><WandSparkles size={14} /></button>
-                  <button className="ghost" onClick={() => setDataOpen(false)} title="Hide" aria-label="Hide data pane"><X size={14} /></button>
+                  <button className="ghost" onClick={() => openFile('data')} title="Open data file"><FolderOpen size={14} /> Open</button>
+                  <MenuButton compact label="More for the data" icon={<MoreHorizontal size={16} />} sections={[
+                    [
+                      { label: 'Format', icon: <WandSparkles size={14} />, disabled: !hasData, run: () => dataEd.current?.format() },
+                      { label: 'Save data as…', icon: <Save size={14} />, disabled: !hasData, run: () => saveAs('data') },
+                    ],
+                    [{ label: 'Hide the Data panel', icon: <X size={14} />, keys: 'Ctrl+2', run: toggleData }],
+                  ]} />
                 </div>
               </div>
               <div className="check-bar">
                 <label>Check
                   <select value={list?.id ?? ''} onChange={(e) => {
 
-                    chooseList(e.target.value); setDataView('json');
+                    chooseList(e.target.value);
 
                   }} title="What the schema describes: the whole file, or each entry of a list in it">
                     <option value="">the whole file</option>
@@ -1442,10 +1591,7 @@ export default function App() {
                 )}
               </div>
               {reloadPath && !dataText && <div className="banner">{workspace?.name ?? 'The folder'} needs to be reconnected to load {reloadPath} again.</div>}
-              {formData && (
-                <FormPreview root={schemaValue} value={formData.value} valid={!formData.errors.length || !dataText.trim()} problems={result.dataProblems}
-                  onChange={(v) => setDataText(v === undefined ? '' : pretty(v))} />
-              )}
+              {dataView === 'form' && <EntryForm schema={schemaValue} text={dataText} listId={list?.id ?? ''} problems={result.dataProblems} onChange={setDataText} />}
               <div className={dataView === 'form' ? 'hidden-editor' : 'editor-wrap'}>
                 <JsonEditor ref={dataEd} label="Data JSON" uri={DATA_URI} value={dataText} onChange={setDataText} problems={result.dataProblems} theme={theme}
                   placeholder="Paste or drop a JSON document here to validate it…" />
@@ -1457,14 +1603,23 @@ export default function App() {
 
               paneRefs.current.code = el;
 
-            }} {...dropProps('schema')}>
+            }} {...dropProps('schema')} {...paneProps('code')}>
               <div className="pane-head">
                 <span className="pane-title">Schema</span>
                 {schemaStatus}
+                <select className="draft-select" aria-label="JSON Schema draft" title="JSON Schema draft" value={draft} onChange={(e) => changeDraft(e.target.value as Draft)}>
+                  {DRAFTS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+                </select>
                 <div className="pane-actions">
-                  {(doc.path || released) && <span className="data-path" title={doc.path ?? released?.path}>{schemaName}{dirty && <span className="dot" title="Unsaved changes" />}</span>}
-                  <button className="ghost" onClick={() => schemaEd.current?.format()} title="Format (Shift+Alt+F)"><WandSparkles size={14} /><span className="lbl">Format</span></button>
-                  <button className="small promote-btn" onClick={() => openRegistry('promote')} disabled={!syntaxOk || noSchema} title="Add this schema to the ADF Registry"><Rocket size={13} /> Promote</button>
+                  <button className={canPromote ? 'primary' : 'promote-btn'} onClick={() => openRegistry('promote')} disabled={!canUse} title="Add this schema to the ADF Registry"><Rocket size={13} /> Promote</button>
+                  <MenuButton compact label="More for the schema" icon={<MoreHorizontal size={16} />} sections={[
+                    [
+                      { label: 'Format', icon: <WandSparkles size={14} />, run: () => schemaEd.current?.format() },
+                      { label: 'Save schema as…', icon: <Save size={14} />, run: () => saveAs('schema') },
+                      { label: 'Download', icon: <Download size={14} />, run: download },
+                      { label: 'Compare with the file on disk', icon: <GitCompare size={14} />, disabled: !doc.path, run: compareWithSaved },
+                    ],
+                  ]} />
                 </div>
               </div>
               <nav className="crumbs" aria-label="Position in the schema">
@@ -1488,7 +1643,7 @@ export default function App() {
               {dropTarget === 'schema' && <div className="drop-hint"><Upload size={20} /> Drop to open schema</div>}
             </section>
           </div>
-          {!compact && <Splitter dir="v" onDrag={(y) => {
+          {!compact && <Splitter dir="v" label="Resize the results" onDrag={(y) => {
 
             const r = workRef.current!.getBoundingClientRect();
             setProblemsH(Math.min(r.height - 160, Math.max(80, r.bottom - y)));
@@ -1508,13 +1663,13 @@ export default function App() {
               <button role="tab" aria-selected={sideTab === 'files'} className={sideTab === 'files' ? 'active' : ''} onClick={() => setSideTab('files')}><Files size={14} /> Files</button>
               <button role="tab" aria-selected={sideTab === 'git'} className={sideTab === 'git' ? 'active' : ''} onClick={() => setSideTab('git')}><GitBranch size={14} /> Git</button>
               <div className="spacer" />
-              <button className="icon" onClick={() => setSideOpen(false)} title="Close sidebar"><X size={15} /></button>
+              <button className="icon" onClick={() => setSideOpen(false)} title="Close sidebar" aria-label="Close sidebar"><X size={15} /></button>
             </div>
             {sideTab === 'inspector'
               ? <Inspector usages={usagesOf(schemaValue, selected.path)} onSelectPath={(p) => selectPath(p)} key={selected.id} node={selected} value={schemaValue} draft={draft} apply={apply} readOnly={!syntaxOk}
                 onHelp={openHelp} onGoToRef={goToRef} onShowInCode={(p) => selectPath(p, true)} />
               : sideTab === 'git'
-                ? <GitPanel workspace={workspace} ready={wsReady} docPath={doc.path} unsaved={dirty || dataDirty} onSave={save} onFolderChanged={reloadFromDisk} notify={notify}
+                ? <GitPanel workspace={workspace} ready={wsReady} docPath={doc.path} unsaved={dirty || dataDirty} onSave={saveAll} onFolderChanged={reloadFromDisk} notify={notify}
                   onCompare={(c, text) => setDiff({ title: `Compare · ${doc.path}`, left: { label: `${c.oid.slice(0, 7)} · ${c.message.split('\n')[0]}`, text }, right: { label: 'Editor', text: schemaText } })}
                   onRestore={(c, text) => {
 

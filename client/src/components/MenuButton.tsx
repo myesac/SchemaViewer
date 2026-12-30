@@ -13,7 +13,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { menuKeyDown } from '../lib/focus';
 
 // ── Types ──────────────────────────────────────────────────
@@ -22,6 +22,7 @@ export interface MenuItem {
   icon?:     ReactNode;
   keys?:     string;
   disabled?: boolean;
+  checked?:  boolean;               // set for something that is on or off
   run(): void;
 }
 
@@ -30,10 +31,11 @@ interface Props {
   icon:      ReactNode;
   sections:  MenuItem[][];
   title?:    string;
+  compact?:  boolean;               // only the icon, for panel headers
 }
 
 // ── Component ──────────────────────────────────────────────
-export function MenuButton({ label, icon, sections, title }: Props) {
+export function MenuButton({ label, icon, sections, title, compact }: Props) {
 
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -74,7 +76,7 @@ export function MenuButton({ label, icon, sections, title }: Props) {
 
     }
 
-    wrap.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus();
+    wrap.current?.querySelector<HTMLElement>('[role^="menuitem"]:not([disabled])')?.focus();
     const outside = (e: MouseEvent) => !wrap.current?.contains(e.target as Node) && close(false);
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
     const moved = () => close(false);
@@ -93,7 +95,7 @@ export function MenuButton({ label, icon, sections, title }: Props) {
 
   return (
     <div className="menu-button" ref={wrap}>
-      <button ref={button} className={open ? 'on' : ''} title={title ?? label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
+      <button ref={button} className={`${open ? 'on' : ''} ${compact ? 'ghost' : ''}`} title={title ?? label} aria-label={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
         onClick={() => setOpen(!open)}
         onKeyDown={(e) => {
 
@@ -104,7 +106,7 @@ export function MenuButton({ label, icon, sections, title }: Props) {
           }
 
         }}>
-        {icon}<span className="lbl">{label}</span><ChevronDown size={13} />
+        {icon}{!compact && <><span className="lbl">{label}</span><ChevronDown size={13} /></>}
       </button>
       {open && (
         <div ref={menu} id={menuId} className="menu drop-menu" style={{ ...pos, maxHeight: `calc(100vh - ${pos.top + 8}px)` }} role="menu" aria-label={label}
@@ -112,12 +114,12 @@ export function MenuButton({ label, icon, sections, title }: Props) {
           {sections.filter((s) => s.length).map((items, i) => (
             <div key={i} className="menu-section">
               {items.map((it) => (
-                <button key={it.label} role="menuitem" tabIndex={-1} disabled={it.disabled} onClick={() => {
+                <button key={it.label} role={it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={it.checked} tabIndex={-1} disabled={it.disabled} onClick={() => {
 
                   close(); it.run();
 
                 }}>
-                  <span className="mi">{it.icon}</span>{it.label}{it.keys && <kbd>{it.keys}</kbd>}
+                  <span className="mi">{it.checked ? <Check size={14} /> : it.icon}</span>{it.label}{it.keys && <kbd>{it.keys}</kbd>}
                 </button>
               ))}
             </div>

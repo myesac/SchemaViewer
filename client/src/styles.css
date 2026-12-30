@@ -5,16 +5,16 @@
 
 :root,
 [data-theme='dark'] {
-    --bg: #0f1116;
+    --bg: #0b0d11;
     --panel: #14161c;
     --panel-2: #1a1d25;
-    --raised: #20242e;
+    --raised: #252a36;
     --panel-light: #1b1e27;
     --side-bg: #171a21;
     --border: #262a35;
     --border-strong: #353a48;
     --text: #e4e6ee;
-    --muted: #8b90a0;
+    --muted: #959baa;
     --faint: #878c9d;
     --accent: #7c83ff;
     --accent-soft: rgba(124, 131, 255, 0.14);
@@ -97,7 +97,7 @@ button {
     font: inherit;
     color: var(--text);
     background: var(--raised);
-    border: 1px solid var(--border);
+    border: 1px solid transparent;
     border-radius: 7px;
     padding: 5px 10px;
     display: inline-flex;
@@ -108,8 +108,7 @@ button {
 }
 
 button:hover:not(:disabled) {
-    border-color: var(--border-strong);
-    background: var(--panel-2);
+    background: color-mix(in srgb, var(--raised) 92%, var(--text));
 }
 
 button:disabled {
@@ -118,7 +117,8 @@ button:disabled {
 }
 
 button:focus-visible,
-input:focus-visible {
+input:focus-visible,
+select:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
 }
@@ -405,7 +405,7 @@ input {
     white-space: nowrap;
     border-radius: 99px;
     padding: 2px 9px;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 550;
     border: none;
 }
@@ -484,7 +484,7 @@ input {
 }
 
 .count {
-    font-size: 11px;
+    font-size: 12px;
     padding: 0 6px;
     border-radius: 99px;
     font-weight: 600;
@@ -534,7 +534,7 @@ input {
 
 .problem .path {
     color: var(--faint);
-    font-size: 11.5px;
+    font-size: 12px;
     max-width: 40%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -542,7 +542,7 @@ input {
 }
 
 .problem .rule {
-    font-size: 11px;
+    font-size: 12px;
     padding: 1px 7px;
     color: var(--muted);
     opacity: 0;
@@ -583,7 +583,7 @@ input {
 }
 
 .help h2 {
-    font-size: 14px;
+    font-size: 15px;
     margin: 0;
 }
 
@@ -626,7 +626,7 @@ input {
 .help-hint {
     padding: 4px 14px 8px;
     color: var(--faint);
-    font-size: 11.5px;
+    font-size: 12px;
 }
 
 .help-list {
@@ -636,7 +636,7 @@ input {
 }
 
 .help h3 {
-    font-size: 11px;
+    font-size: 12px;
     text-transform: uppercase;
     letter-spacing: .07em;
     color: var(--faint);
@@ -671,7 +671,7 @@ input {
 
 .kw-head code {
     color: var(--accent);
-    font-size: 12.5px;
+    font-size: 13px;
     flex: none;
 }
 
@@ -741,7 +741,7 @@ input {
 }
 
 .badge {
-    font-size: 10.5px;
+    font-size: 12px;
     padding: 1px 7px;
     border-radius: 99px;
 }
@@ -1199,7 +1199,7 @@ input {
 }
 
 .facet {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--muted);
     background: var(--raised);
     border-radius: 4px;
@@ -1309,12 +1309,12 @@ input {
 }
 
 [data-theme='light'] {
-    --t-object: #5157e8;
+    --t-object: #4338ca;
     --t-array: #0369a1;
-    --t-string: #15803d;
-    --t-number: #b45309;
-    --t-integer: #c2410c;
-    --t-boolean: #db2777;
+    --t-string: #166534;
+    --t-number: #92400e;
+    --t-integer: #9a3412;
+    --t-boolean: #9d174d;
     --t-null: #6b7280;
     --t-ref: #9333ea;
     --t-combo: #e11d48;
@@ -1432,7 +1432,7 @@ input {
 
 .menu kbd {
     margin-left: auto;
-    font: 11px inherit;
+    font: 12px inherit;
     color: var(--faint);
 }
 
@@ -1513,7 +1513,7 @@ input {
     display: flex;
     gap: 6px;
     align-items: center;
-    font-size: 11px;
+    font-size: 12px;
     text-transform: uppercase;
     letter-spacing: .07em;
     color: var(--muted);
@@ -1525,7 +1525,7 @@ input {
 }
 
 .insp-head input.big {
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 600;
 }
 
@@ -1535,7 +1535,7 @@ input {
     border: none;
     padding: 0;
     color: var(--faint);
-    font: 11.5px 'JetBrains Mono', Consolas, monospace;
+    font: 12px 'JetBrains Mono', Consolas, monospace;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1591,7 +1591,7 @@ input {
 }
 
 .flabel {
-    font: 11.5px 'JetBrains Mono', Consolas, monospace;
+    font: 12px 'JetBrains Mono', Consolas, monospace;
     color: var(--muted);
     cursor: help;
     justify-self: start;
@@ -1639,8 +1639,7 @@ input.bad {
 }
 
 input:focus,
-textarea:focus,
-select:focus {
+textarea:focus {
     outline: none;
     border-color: var(--accent);
 }
@@ -1672,7 +1671,7 @@ select:focus {
 
 .hint {
     color: var(--faint);
-    font-size: 11.5px;
+    font-size: 12px;
     margin: 0;
 }
 
@@ -1693,7 +1692,7 @@ select:focus {
     border: 1px solid var(--border);
     padding: 8px 10px;
     border-radius: 7px;
-    font-size: 12.5px;
+    font-size: 13px;
     display: grid;
     gap: 8px;
     justify-items: start;
@@ -1744,7 +1743,7 @@ select:focus {
 }
 
 .chip code {
-    font-size: 11.5px;
+    font-size: 12px;
 }
 
 .chip .x {
@@ -1897,7 +1896,7 @@ select:focus {
 
 .seg.mini button {
     padding: 1px 8px;
-    font-size: 11.5px;
+    font-size: 12px;
 }
 
 .hidden-editor {
@@ -1912,7 +1911,7 @@ select:focus {
 }
 
 .uses {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--t-ref);
     background: color-mix(in srgb, var(--t-ref) 12%, transparent);
     border-radius: 4px;
@@ -1954,7 +1953,7 @@ select:focus {
 }
 
 .usage code {
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--muted);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1985,7 +1984,7 @@ select:focus {
 
 .fname {
     font-weight: 600;
-    font-size: 12.5px;
+    font-size: 13px;
 }
 
 .fname.muted {
@@ -2037,7 +2036,7 @@ select:focus {
 }
 
 .findex {
-    font: 11px 'JetBrains Mono', Consolas, monospace;
+    font: 12px 'JetBrains Mono', Consolas, monospace;
     color: var(--faint);
 }
 
@@ -2063,13 +2062,13 @@ select:focus {
     display: flex;
     gap: 6px;
     align-items: center;
-    font-size: 12.5px;
+    font-size: 13px;
     cursor: pointer;
 }
 
 .fnull {
     color: var(--muted);
-    font-size: 11.5px;
+    font-size: 12px;
 }
 
 .fconst {
@@ -2157,13 +2156,13 @@ select:focus {
     align-items: center;
     gap: 8px;
     padding: 4px 6px;
-    font-size: 12.5px;
+    font-size: 13px;
 }
 
 .note-row code {
     margin-left: auto;
     color: var(--faint);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .note-row.changed svg {
@@ -2427,7 +2426,7 @@ select:focus {
 .zoomlabel {
     background: none;
     border: none;
-    font-size: 11.5px;
+    font-size: 12px;
     min-width: 46px;
     justify-content: center;
     color: var(--muted);
@@ -2444,7 +2443,7 @@ select:focus {
 /* ── Command palette ─────────────────────────────────── */
 .palette-btn {
     color: var(--muted);
-    font-size: 11.5px;
+    font-size: 12px;
     padding: 4px 8px;
 }
 
@@ -2487,7 +2486,7 @@ select:focus {
 }
 
 kbd {
-    font: 11px Inter, sans-serif;
+    font: 12px Inter, sans-serif;
     color: var(--faint);
     border: 1px solid var(--border);
     border-radius: 4px;
@@ -2502,7 +2501,7 @@ kbd {
 }
 
 .pal-group {
-    font-size: 11px;
+    font-size: 12px;
     text-transform: uppercase;
     letter-spacing: .07em;
     color: var(--faint);
@@ -2556,7 +2555,7 @@ kbd {
 
 .pal-tag {
     margin-left: auto;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--faint);
     flex: none;
 }
@@ -2654,14 +2653,14 @@ kbd {
 }
 
 .chg code {
-    font-size: 11.5px;
+    font-size: 12px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .chg-val {
-    font: 11px 'JetBrains Mono', Consolas, monospace;
+    font: 12px 'JetBrains Mono', Consolas, monospace;
     color: var(--muted);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2679,7 +2678,7 @@ kbd {
 }
 
 .diff-side {
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--muted);
 }
 
@@ -2739,7 +2738,7 @@ kbd {
 
 .files-list h4 {
     margin: 10px 4px 4px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -2779,7 +2778,8 @@ kbd {
     background: color-mix(in srgb, var(--text) 7%, transparent);
 }
 
-.file-row.sel {
+.file-row.sel,
+.file-row.sel:hover:not(:disabled) {
     background: var(--accent-soft);
     color: var(--text);
 }
@@ -2821,7 +2821,7 @@ kbd {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font: 12.5px 'JetBrains Mono', Consolas, monospace;
+    font: 13px 'JetBrains Mono', Consolas, monospace;
 }
 
 .doc-path {
@@ -2859,11 +2859,10 @@ kbd {
     scrollbar-width: none;
 }
 
-/* Below ~1400px the button labels go (icons keep their tooltips), and below ~1100px
-   the sidebar floats over the panes instead of squeezing them. */
-@media (max-width: 1400px) {
-    .toolbar .seg-ctl:not(.drafts) .lbl,
-    .toolbar .toggle-btn .lbl,
+/* Narrower windows drop the labels that icons explain, and below ~1100px the sidebar
+   floats over the panes instead of squeezing them. */
+@media (max-width: 1320px) {
+    .toolbar .brand .lbl,
     .toolbar .palette-btn span {
         display: none;
     }
@@ -2871,18 +2870,18 @@ kbd {
 
 @media (max-width: 1180px) {
     .toolbar {
-        gap: 8px;
+        gap: 6px;
     }
 
-    .toolbar .brand .lbl,
-    .toolbar .menu-button .lbl,
-    .toolbar > button .lbl {
+    .toolbar .menu-button .lbl {
         display: none;
     }
+}
 
-    .doc-name input,
-    .doc-path {
-        max-width: 160px;
+/* One panel at a time: its tabs replace the open files in the top bar. */
+@media (max-width: 1000px) {
+    .open-files {
+        display: none !important;
     }
 }
 
@@ -2930,7 +2929,7 @@ kbd {
 }
 
 .find-count {
-    font-size: 11.5px;
+    font-size: 12px;
     white-space: nowrap;
 }
 
@@ -2998,7 +2997,7 @@ kbd {
 .git-status {
     width: 16px;
     text-align: center;
-    font: 700 11px 'JetBrains Mono', Consolas, monospace;
+    font: 700 12px 'JetBrains Mono', Consolas, monospace;
 }
 
 .git-status.added {
@@ -3051,7 +3050,7 @@ kbd {
 }
 
 .git-log-meta {
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--muted);
 }
 
@@ -3068,6 +3067,8 @@ kbd {
 }
 
 .check-bar label {
+    flex: 1 1 235px;
+    max-width: 330px;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -3075,8 +3076,8 @@ kbd {
 }
 
 .check-bar select {
+    flex: 1;
     min-width: 0;
-    max-width: 230px;
     padding: 3px 6px;
     font-size: 12px;
 }
@@ -3201,7 +3202,7 @@ kbd {
 
 .reg-list > button > span {
     width: 100%;
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--muted);
 }
 
@@ -3264,7 +3265,7 @@ kbd {
     gap: 8px;
     padding: 5px 10px;
     border-radius: 7px;
-    font-size: 12.5px;
+    font-size: 13px;
 }
 
 .reg-issue svg {
@@ -3346,7 +3347,7 @@ input[aria-invalid='true'] {
 .promote-checks {
     display: grid;
     gap: 4px;
-    font-size: 12.5px;
+    font-size: 13px;
 }
 
 .promote-checks span,
@@ -3443,7 +3444,7 @@ button.small {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--muted);
 }
 
@@ -3797,4 +3798,96 @@ button.link {
 
 .reg-issue button {
     margin-left: auto;
+}
+
+/* ── Top bar and panel headers ─────────────────────────── */
+.open-files {
+    display: flex;
+    min-width: 0;
+    gap: 2px;
+}
+
+.open-file {
+    min-width: 0;
+    border-color: transparent;
+    background: none;
+    color: var(--muted);
+}
+
+.open-file > span:not(.dot) {
+    max-width: 230px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.open-file svg,
+.open-file .dot {
+    flex: none;
+}
+
+.open-file.on {
+    background: var(--accent-soft);
+    color: var(--text);
+}
+
+.draft-select {
+    padding: 2px 6px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.pane-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+}
+
+.pane-tabs button {
+    flex: 1;
+    justify-content: center;
+    min-height: 40px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: none;
+    color: var(--muted);
+}
+
+.pane-tabs button.active {
+    border-bottom-color: var(--accent);
+    color: var(--text);
+}
+
+.splitter:focus-visible {
+    outline: none;
+    background: var(--accent);
+}
+
+.entry-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+.entry-bar label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+/* ── Outlines that carry meaning, now buttons have none ── */
+.start-card {
+    border-color: var(--border);
+}
+
+.promote summary {
+    color: var(--muted);
+}
+
+.more-fields {
+    margin-top: 10px;
 }
