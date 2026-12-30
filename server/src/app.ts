@@ -2,7 +2,7 @@
 //  Name:    app.ts
 //  Author:  Mark Casey
 //
-//  Purpose: Builds the Schema Explorer Express app. Schemas and data live in the user's
+//  Purpose: Builds the ADF Schema Manager Express app. Schemas and data live in the user's
 //           own folder (opened in the browser), so the server only serves the built
 //           client and relays git requests to GitHub. Kept free of process start-up so it can be tested.
 //

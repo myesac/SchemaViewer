@@ -1,4 +1,4 @@
-# Schema Explorer
+# ADF Schema Manager
 
 Open JSON files, generate JSON Schemas from them (Draft-07, 2019-09, 2020-12), check data against a schema, and release schemas to the ADF Registry.
 

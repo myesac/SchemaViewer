@@ -2,8 +2,11 @@
   Name:    index.html
   Author:  Mark Casey
 
-  Purpose: Host page for the Schema Explorer client.
+  Purpose: Host page for the ADF Schema Manager client.
            Vite injects the bundled scripts and styles at build time.
+
+           The splash screen is in this file so that it shows before the app has been
+           downloaded. src/lib/splash.ts takes it away when the app is ready.
 ------------------------------------------------------------------------------------------------ -->
 <!DOCTYPE html>
 <html lang="en">
@@ -12,12 +15,237 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Schema Explorer</title>
+    <title>ADF Schema Manager</title>
 
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%236366f1'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='monospace'>{}</text></svg>">
 
+    <style>
+        /* ── Splash screen: a home computer loading from tape ── */
+        #splash {
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            overflow: hidden;
+            background: #000;
+            transition: opacity .3s steps(4);
+        }
+
+        #splash.leaving {
+            opacity: 0;
+        }
+
+        /* The border stripes. They move slowly on purpose: fast flashing can cause seizures. */
+        #splash .tape {
+            position: absolute;
+            inset: -128px 0 0;
+            background: repeating-linear-gradient(#0000d7 0 16px, #d7d700 16px 32px, #00d7d7 32px 48px, #d70000 48px 64px);
+            animation: tape 3.2s steps(4) infinite;
+        }
+
+        #splash .paper {
+            position: absolute;
+            inset: clamp(20px, 7vmin, 72px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: clamp(14px, 3.2vmin, 30px);
+            padding: 16px;
+            background: #05050f;
+            color: #fff;
+            font: 700 14px Consolas, 'Courier New', monospace;
+            text-align: center;
+        }
+
+        #splash h1,
+        #splash p {
+            margin: 0;
+            width: 100%;
+        }
+
+        #splash svg {
+            display: block;
+            margin: 0 auto;
+            max-width: 100%;
+            height: auto;
+            fill: currentColor;
+        }
+
+        #splash .team {
+            color: #00ffff;
+        }
+
+        #splash .motto {
+            color: #ffff00;
+        }
+
+        #splash .bar {
+            width: min(420px, 80%);
+            height: 26px;
+            margin-top: clamp(6px, 2vmin, 20px);
+            padding: 4px;
+            border: 3px solid #fff;
+        }
+
+        /* Ten blocks. The last one waits until the app is ready. */
+        #splash .blocks {
+            height: 100%;
+            background: repeating-linear-gradient(90deg, #00d700 0 calc(10% - 4px), transparent calc(10% - 4px) 10%);
+            clip-path: inset(0 10% 0 0);
+            animation: load 2s steps(9);
+        }
+
+        #splash.ready .blocks {
+            clip-path: none;
+            animation: none;
+        }
+
+        #splash .state {
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            gap: 6px;
+        }
+
+        #splash .state p {
+            width: auto;
+        }
+
+        #splash .cursor {
+            width: 12px;
+            height: 14px;
+            background: #fff;
+            animation: blink 1s steps(1) infinite;
+        }
+
+        #splash:not(.ready) .on-ready,
+        #splash.ready .on-loading,
+        #splash:not(.failed) .on-failed,
+        #splash.failed .bar,
+        #splash.failed .state {
+            display: none;
+        }
+
+        #splash .on-failed {
+            color: #ff8080;
+        }
+
+        @keyframes tape {
+            to {
+                transform: translateY(64px);
+            }
+        }
+
+        @keyframes load {
+            from {
+                clip-path: inset(0 100% 0 0);
+            }
+        }
+
+        @keyframes blink {
+            50% {
+                opacity: 0;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            #splash,
+            #splash * {
+                animation: none;
+                transition: none;
+            }
+        }
+    </style>
+
 </head>
 <body>
+
+    <div id="splash">
+        <div class="tape"></div>
+        <div class="paper">
+            <h1 data-pixel="11" data-rainbow>ADF Schema Manager</h1>
+            <p class="team" data-pixel="3">Viasat Solutions Architecture Team - 2027</p>
+            <p class="motto" data-pixel="2.5">Turning Nodal JSON into Definition Framework Schemas</p>
+            <div class="bar" aria-hidden="true"><div class="blocks"></div></div>
+            <div class="state" role="status">
+                <p class="on-loading" data-pixel="2">LOADING</p>
+                <p class="on-ready" data-pixel="2">READY.</p>
+                <span class="cursor"></span>
+            </div>
+            <p class="on-failed" role="alert">LOAD ERROR: the app could not be started. Check your connection and reload the page.</p>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+
+            const splash = document.getElementById('splash');
+
+            // Once per browser tab.
+            try {
+
+                if (sessionStorage.getItem('splash-seen')) {
+
+                    splash.remove();
+                    return;
+
+                }
+
+            } catch { /* storage is blocked: show it every time */ }
+
+            // A 5x7 pixel font: five columns for each character, the lowest bit at the top.
+            const FONT = {
+                ' ': '0000000000', '-': '0808080808', '.': '0060600000', 0: '3e5149453e', 2: '4261514946', 7: '0171090503',
+                A: '7e1111117e', D: '7f4141413e', E: '7f49494941', F: '7f09090901', G: '3e4149497a', I: '00417f4100', J: '2040413f01', L: '7f40404040',
+                M: '7f020c027f', N: '7f0408107f', O: '3e4141413e', R: '7f09192946', S: '4649494931', T: '01017f0101', V: '1f2040201f', Y: '0708700807',
+                a: '2054545478', c: '3844444420', d: '384444487f', e: '3854545418', f: '087e090102', g: '0c5252523e', h: '7f08040478', i: '00447d4000',
+                k: '7f10284400', l: '00417f4000', m: '7c04180478', n: '7c08040478', o: '3844444438', r: '7c08040408', s: '4854545420', t: '043f444020',
+                u: '3c4040207c', w: '3c4030403c',
+            };
+            const RAINBOW = ['#ff4040', '#ff4040', '#ffa000', '#ffff00', '#40ff40', '#00ffff', '#8080ff'];
+
+            // Draws the text in pixels of the given size; it shrinks to fit a smaller screen.
+            for (const el of splash.querySelectorAll('[data-pixel]')) {
+
+                const text = el.textContent, size = Number(el.dataset.pixel), rainbow = 'rainbow' in el.dataset;
+                const width = text.length * 6 - 1 + (rainbow ? 1 : 0), height = rainbow ? 8 : 7;
+                const rows = Array(7).fill('');
+
+                [...text].forEach((ch, i) => FONT[ch].match(/../g).forEach((bits, x) => {
+
+                    for (let y = 0; y < 7; y++) {
+
+                        if (parseInt(bits, 16) >> y & 1) {
+
+                            rows[y] += `M${i * 6 + x} ${y}h1v1h-1z`;
+
+                        }
+
+                    }
+
+                }));
+
+                const shadow = rainbow ? `<path d="${rows.join('')}" fill="#20204c" transform="translate(1 1)"/>` : '';
+                const paths = rainbow ? rows.map((d, y) => `<path d="${d}" fill="${RAINBOW[y]}"/>`).join('') : `<path d="${rows.join('')}"/>`;
+                el.innerHTML = `<svg role="img" aria-label="${text}" viewBox="0 0 ${width} ${height}" width="${width * size}" shape-rendering="crispEdges">${shadow}${paths}</svg>`;
+
+            }
+
+            splash.dataset.start = performance.now();
+
+            // The app's files could not be loaded, or it failed before it could show anything.
+            window.addEventListener('error', (e) => {
+
+                if (!splash.classList.contains('ready') && (e.target === window || e.target.tagName === 'SCRIPT')) {
+
+                    splash.classList.add('failed');
+
+                }
+
+            }, true);
+
+        })();
+    </script>
 
     <div id="root"></div>
 

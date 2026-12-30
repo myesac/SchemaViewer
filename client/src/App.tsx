@@ -130,7 +130,7 @@ export default function App() {
 
   useEffect(() => {
 
-    document.title = `${docs.dirty.schema ? '● ' : ''}${docs.schema.name} · Schema Explorer`;
+    document.title = `${docs.dirty.schema ? '● ' : ''}${docs.schema.name} · ADF Schema Manager`;
 
   }, [docs.schema.name, docs.dirty.schema]);
 

@@ -50,7 +50,7 @@ export function Toolbar(p: ToolbarProps) {
 
   return (
     <header className="toolbar">
-      <button className="brand" onClick={() => p.onPage('start')} title="Start page"><span className="logo">{'{ }'}</span><span className="lbl">Schema Explorer</span></button>
+      <button className="brand" onClick={() => p.onPage('start')} title="Start page"><span className="logo">{'{ }'}</span><span className="lbl">ADF Schema Manager</span></button>
       <nav className="pages" aria-label="Pages">
         <button aria-current={p.page === 'work' ? 'page' : undefined} className={p.page === 'work' ? 'on' : ''} onClick={() => p.onPage('work')}>Workspace</button>
         <button aria-current={p.page === 'registry' ? 'page' : undefined} className={p.page === 'registry' ? 'on' : ''} onClick={() => p.onPage('registry')}>Registry{p.registryDirty && <span className="dot" title="Unsaved changes" />}</button>

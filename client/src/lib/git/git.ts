@@ -267,7 +267,7 @@ export class GitRepo {
     try {
 
       await git.pull({ fs: this.fs, http, dir: '/', corsProxy: this.corsProxy, singleBranch: true, fastForwardOnly: true,
-        author: s.name && s.email ? this.author(s) : { name: 'Schema Explorer', email: 'schema-explorer@localhost' },
+        author: s.name && s.email ? this.author(s) : { name: 'ADF Schema Manager', email: 'schema-explorer@localhost' },
         onAuth: this.auth(s), onProgress: (p) => onProgress?.(p.phase) });
 
     } catch (e) {
