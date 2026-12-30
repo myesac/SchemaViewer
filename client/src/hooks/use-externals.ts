@@ -10,7 +10,7 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { baseUriFor, externalDocs, resolveExternal, type External } from '../lib/refs';
 import type { Workspace, WorkspaceFile } from '../lib/workspace';
 
@@ -26,10 +26,12 @@ interface Input {
 export function useExternals({ schemaText, value, baseUri, workspace, files, docPath }: Input): Record<string, External> {
 
   const [externals, setExternals] = useState<Record<string, External>>({});
+  const round = useRef(0);     // goes up on every reload, so slow reads of an earlier folder are ignored
 
   // Reload referenced files whenever the folder, its files or this document's location change.
   useEffect(() => {
 
+    round.current++;
     setExternals({});
 
   }, [workspace, files, docPath]);
@@ -67,9 +69,11 @@ export function useExternals({ schemaText, value, baseUri, workspace, files, doc
 
       setExternals((x) => ({ ...x, ...Object.fromEntries(uniq.map((u) => [u, { status: 'loading' } as External])) }));
 
+      const mine = round.current;
+
       for (const u of uniq) {
 
-        resolveExternal(u, workspace).then((r) => setExternals((x) => ({ ...x, [u]: r })));
+        resolveExternal(u, workspace).then((r) => mine === round.current && setExternals((x) => ({ ...x, [u]: r })));
 
       }
 

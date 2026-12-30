@@ -67,6 +67,15 @@ describe('design edits', () => {
 
   });
 
+  it('renaming a property updates the $refs to it and inside it', () => {
+
+    const value = { properties: { 'a/b': { properties: { c: { type: 'string' } } }, d: { $ref: '#/properties/a~1b' }, e: { $ref: '#/properties/a~1b/properties/c' }, f: { $ref: '#/properties/a~1bc' } } };
+    const n = nodeForPath(indexTree(buildTree(value, '2020-12')), ['properties', 'a/b'])!;
+    const next = JSON.parse((renameKey(JSON.stringify(value), value, n, 'z') as { text: string }).text);
+    expect(findRefs(next).map((r) => r.ref)).toEqual(['#/properties/z', '#/properties/z/properties/c', '#/properties/a~1bc']);
+
+  });
+
   it('deleting a property removes it from required', () => {
 
     const d = start();
@@ -104,6 +113,26 @@ describe('validation', () => {
     const b = { 'https://e.com/a': { status: 'ok' as const, schema: { type: 'number' } } };
     expect(validateAll(schema, '"x"', '2020-12', a).dataValid).toBe(true);
     expect(validateAll(schema, '"x"', '2020-12', b).dataValid).toBe(false);
+
+  });
+
+  it('says why an external schema cannot be used', () => {
+
+    const twice = { $defs: { p: { $id: 'https://e.com/dup', type: 'string' }, q: { $id: 'https://e.com/dup', type: 'number' } } };
+    const r = validateAll('{"$ref":"https://e.com/a"}', '1', '2020-12', { 'https://e.com/a': { status: 'ok', schema: twice, path: 'a.json' } });
+    expect(r.schemaProblems[0]).toMatchObject({ path: '/$ref' });
+    expect(r.schemaProblems[0].message).toContain('Cannot use the schema a.json');
+
+  });
+
+  it('accepts an external schema that another one already contains', () => {
+
+    const inner = { $id: 'https://e.com/b', type: 'string' };
+    const r = validateAll('{"$ref":"https://e.com/a"}', '1', '2020-12', {
+      'https://e.com/a': { status: 'ok', schema: { $id: 'https://e.com/a', $ref: 'https://e.com/b', $defs: { b: inner } } },
+      'https://e.com/b': { status: 'ok', schema: inner },
+    });
+    expect(r).toMatchObject({ schemaProblems: [], dataValid: false });
 
   });
 

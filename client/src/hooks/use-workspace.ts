@@ -101,7 +101,15 @@ export function useWorkspace(notify: (text: string, kind?: 'ok' | 'err') => void
 
     if (workspace && wsReady) {
 
-      setWsFiles([...await workspace.scan()]);
+      try {
+
+        setWsFiles([...await workspace.scan()]);
+
+      } catch (e) {
+
+        notify((e as Error).message, 'err');
+
+      }
 
     }
 

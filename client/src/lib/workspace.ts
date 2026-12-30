@@ -7,6 +7,7 @@
 //           visits (IndexedDB) so it can be reconnected with one click.
 //
 //  Exported API:
+//   • MAX_FILES                    → number
 //   • WORKSPACE_BASE               → string
 //   • FileKind                     → type ('schema' | 'data')
 //   • WorkspaceFile                → interface
@@ -42,7 +43,7 @@ type Writable = { write(data: string): Promise<void>; close(): Promise<void> };
 const DB_NAME     = 'schema-explorer';
 const STORE       = 'handles';
 const SKIP_DIRS   = new Set(['node_modules', '.git', 'dist', 'build']);
-const MAX_FILES   = 2_000;
+export const MAX_FILES = 2_000;
 const MAX_BYTES   = 5 * 1024 * 1024;
 
 // Base URI for files in the open folder (used to resolve relative $refs).
@@ -86,6 +87,8 @@ export class Workspace {
 
   folders: string[] = [];           // sub-folders, relative to the root
 
+  truncated = false;             // the folder has more files than MAX_FILES; the rest are not listed
+
   private readonly listed: boolean;
 
   // What is known of each file, so a scan re-reads only the files that changed.
@@ -122,16 +125,11 @@ export class Workspace {
     const found: WorkspaceFile[] = [];
     const known: typeof this.known = new Map();
     const folders: string[] = [];
+    let truncated = false;
 
     const walk = async (dir: DirHandle, prefix: string) => {
 
       for await (const entry of dir.values()) {
-
-        if (found.length >= MAX_FILES) {
-
-          return;
-
-        }
 
         if (entry.kind === 'directory') {
 
@@ -143,6 +141,12 @@ export class Workspace {
           }
 
         } else if (entry.name.toLowerCase().endsWith('.json')) {
+
+          if (found.length >= MAX_FILES) {
+
+            truncated = true; return;
+
+          }
 
           const path = `${prefix}${entry.name}`;
           const item = await describe(entry as FileSystemFileHandle, path, this.known.get(path));
@@ -158,6 +162,7 @@ export class Workspace {
     await walk(this.root, '');
     found.sort((a, b) => a.path.localeCompare(b.path));
     this.files = found;
+    this.truncated = truncated;
     this.known = known;
     this.folders = folders.sort((a, b) => a.localeCompare(b));
     return found;

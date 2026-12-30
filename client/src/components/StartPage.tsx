@@ -15,7 +15,7 @@ import { useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Braces, FileJson, FolderOpen, Library, ListChecks, Search, WandSparkles } from 'lucide-react';
 import type { RegistryState } from '../hooks/use-registry';
 import { otherVersion, type CatalogSchema, type CatalogVersion } from '../lib/registry';
-import type { Workspace, WorkspaceFile } from '../lib/workspace';
+import { MAX_FILES, type Workspace, type WorkspaceFile } from '../lib/workspace';
 
 // ── Types ──────────────────────────────────────────────────
 export type SchemaChoice = { file: WorkspaceFile } | { schema: CatalogSchema; version: CatalogVersion };
@@ -147,7 +147,7 @@ function Pick(p: Props & { task: Task; onBack(): void }) {
         </div>
       ) : (
         <>
-          <p className="hint">Files in “{p.workspace.name}” · <button className="link" onClick={p.onOpenFolder}>use another folder</button></p>
+          <p className="hint">Files in “{p.workspace.name}” · <button className="link" onClick={p.onOpenFolder}>use another folder</button>{p.workspace.truncated && ` · only the first ${MAX_FILES.toLocaleString()} JSON files are listed`}</p>
           <div className="start-lists">
             <OptionList title={p.task === 'check' ? '1. The data to check' : 'The data to start from'} icon={<FileJson size={14} />} options={p.files.filter((f) => f.kind === 'data').map(fileOption)} picked={data?.path}
               none="There are no data files in this folder." onPick={(o) => setData(o.value)} />

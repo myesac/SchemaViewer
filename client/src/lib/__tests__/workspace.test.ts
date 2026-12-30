@@ -7,7 +7,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { describe, expect, it } from 'vitest';
-import { Workspace, resolvePath, WORKSPACE_BASE } from '../workspace';
+import { MAX_FILES, Workspace, resolvePath, WORKSPACE_BASE } from '../workspace';
 import { baseUriFor, externalDocs, resolveExternal, type External } from '../refs';
 import { validateAll } from '../validator';
 import { fakeFolder } from './fake-folder';
@@ -132,7 +132,28 @@ describe('Workspace', () => {
 
 });
 
+describe('a very large folder', () => {
+
+  it('says when files were left out', async () => {
+
+    const many = (n: number) => new Workspace(fakeFolder(Object.fromEntries(Array.from({ length: n }, (_, i) => [`${i}.json`, '1']))).root as never);
+    const over = many(MAX_FILES + 1), exact = many(MAX_FILES);
+    await Promise.all([over.scan(), exact.scan()]);
+    expect([over.files.length, over.truncated]).toEqual([MAX_FILES, true]);
+    expect([exact.files.length, exact.truncated]).toEqual([MAX_FILES, false]);
+
+  });
+
+});
+
 describe('cross-file $refs', () => {
+
+  it('copes with a relative or broken $id in a schema that has no file', () => {
+
+    expect(externalDocs({ $id: 'person.json', $ref: 'https://example.com/tag' })).toEqual(['https://example.com/tag']);
+    expect(externalDocs({ $id: 'http://', $ref: 'other.json' })).toEqual(['unresolvable:other.json']);
+
+  });
 
   it('gives files without $id a workspace URI', () => {
 

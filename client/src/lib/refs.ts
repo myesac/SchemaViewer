@@ -48,17 +48,13 @@ export function usageCounts(value: unknown): Map<string, number> {
 const stripFrag = (u: string) => u.split('#')[0];
 
 //
-// External documents referenced by a schema (absolute URIs, without fragments).
-//
-//
-// External documents a schema references, as absolute URIs.
+// External documents a schema references, as absolute URIs without fragments.
 // @param base - URI to resolve relative $refs against when the schema has no $id
 //               (the file's workspace URI, see baseUriFor)
 //
 export function externalDocs(schema: unknown, base?: string): string[] {
 
   const out = new Set<string>();
-  const rootId = isObj(schema) && typeof schema.$id === 'string' ? new URL(schema.$id, base ?? undefined).href : base;
 
   const walk = (v: unknown, base: string | undefined) => {
 
@@ -132,7 +128,7 @@ export function externalDocs(schema: unknown, base?: string): string[] {
 
   };
 
-  walk(schema, rootId);
+  walk(schema, base);
   return [...out];
 
 }

@@ -12,7 +12,7 @@
 // ── Imports ─────────────────────────────────────────────
 import { useState } from 'react';
 import { Braces, FileJson, FolderOpen, RefreshCw, Search } from 'lucide-react';
-import type { Workspace, WorkspaceFile } from '../lib/workspace';
+import { MAX_FILES, type Workspace, type WorkspaceFile } from '../lib/workspace';
 
 // ── Types ──────────────────────────────────────────────────
 interface Props {
@@ -109,6 +109,7 @@ export function FilesPanel(p: Props) {
         <button className="icon" title="Open another folder" aria-label="Open another folder" onClick={p.onOpenFolder}><FolderOpen size={14} /></button>
       </div>
       <label className="files-filter"><Search size={13} /><input placeholder="Filter files" value={filter} onChange={(e) => setFilter(e.target.value)} /></label>
+      {p.workspace.truncated && <p className="hint files-note">Only the first {MAX_FILES.toLocaleString()} JSON files are listed. Open a sub-folder to see the others.</p>}
       <div className="files-list">
         <h4>Schemas <span>{schemas.length}</span></h4>
         {schemas.length ? <ul>{schemas.map(row)}</ul> : <div className="files-none">No schema files{q ? ' match' : ''}</div>}

@@ -22,6 +22,7 @@
 //   • highestVersion()             → string | undefined
 //   • nextVersion()                → string
 //   • versionDefaults()            → Pick<CatalogVersion, …>
+//   • writeRelease()               → Promise<void>
 //   • promote()                    → Catalog
 //   • isVersion(), isEmail(), slug(), today() → helpers
 // ----------------------------------------------------------------------------------
@@ -451,5 +452,38 @@ export function promote(catalog: Catalog, p: Promotion): Catalog {
   const next: CatalogSchema = { ...base, ...(p.latest || p.schema === null ? { latest_version: p.version, latest_major: major } : {}), subscribers: p.subscribers, versions };
   return { ...catalog, generated: `${today()}T00:00:00Z`,
     schemas: p.schema === null ? [...catalog.schemas, next] : catalog.schemas.map((s, i) => (i === p.schema ? next : s)) };
+
+}
+
+//
+// Writes the schema file of a new version, then the catalog. If the catalog cannot be saved, the
+// schema file is put back as it was.
+// @param replace     - the user agreed to replace a file that is already there
+// @param saveCatalog - saves the catalog with the new version in it
+//
+export async function writeRelease(ws: Workspace, path: string, content: string, replace: boolean, saveCatalog: () => Promise<void>): Promise<void> {
+
+  // Looked up now, as the file may have appeared since the dialog last checked. A file that is there
+  // but cannot be read stops everything here, before anything is changed.
+  const before = await ws.has(path) ? await ws.read(path) : null;
+
+  if (before !== null && !replace) {
+
+    throw new Error(`${path} already exists. Tick the box to replace it, or choose another version.`);
+
+  }
+
+  await ws.write(path, content);
+
+  try {
+
+    await saveCatalog();
+
+  } catch (e) {
+
+    await (before === null ? ws.remove(path) : ws.write(path, before));
+    throw e;
+
+  }
 
 }

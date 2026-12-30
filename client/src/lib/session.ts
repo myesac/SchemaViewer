@@ -10,6 +10,7 @@
 //   • Session                       → interface
 //   • loadSession()                 → Session
 //   • saveSession()                 → 'ok' | 'schema-only' | 'failed'
+//   • clearSession()               → void
 //   • emptySchema(), isEmptySchema() → the state before a schema is chosen
 //   • nothingOpen()                 → boolean
 //   • rememberedList()              → string | undefined
@@ -144,6 +145,8 @@ export function saveSession(session: Session): 'ok' | 'schema-only' | 'failed' {
   }
 
 }
+
+export const clearSession = () => localStorage.removeItem(SESSION_KEY);
 
 // ── Lists ──────────────────────────────────────────────────
 // Which list each schema describes one entry of, so opening the schema again checks the same list.

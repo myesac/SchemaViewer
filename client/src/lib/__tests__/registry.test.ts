@@ -8,7 +8,7 @@
 // ── Imports ─────────────────────────────────────────────
 import { describe, expect, it } from 'vitest';
 import {
-  checkCatalog, compareVersions, findMissing, loadCatalog, nextVersion, otherVersion, promote, saveCatalog, serializeCatalog, versionDefaults, type Catalog, type Promotion,
+  checkCatalog, compareVersions, findMissing, loadCatalog, nextVersion, otherVersion, promote, saveCatalog, serializeCatalog, versionDefaults, writeRelease, type Catalog, type Promotion,
 } from '../registry';
 import { Workspace } from '../workspace';
 import { fakeFolder } from './fake-folder';
@@ -39,6 +39,53 @@ const promotion: Promotion = { schema: 0, details: { id: '', title: '' }, versio
 const messages = (c: Catalog) => checkCatalog(c, new Set()).map((i) => `${i.severity}: ${i.message}`);
 
 // ── Tests ──────────────────────────────────────────────────
+describe('writing a release', () => {
+
+  const ok = async () => undefined;
+
+  const fail = async () => {
+
+    throw new Error('catalog');
+
+  };
+
+  it('puts the schema file back when the catalog cannot be saved', async () => {
+
+    const { ws, text } = open({ 'a.json': 'old' });
+    await expect(writeRelease(ws, 'a.json', 'new', true, fail)).rejects.toThrow('catalog');
+    await expect(writeRelease(ws, 'b.json', 'new', false, fail)).rejects.toThrow('catalog');
+    expect(text('a.json')).toBe('old');
+    expect(await ws.has('b.json')).toBe(false);
+
+  });
+
+  it('replaces a file only when that was agreed', async () => {
+
+    const { ws, text } = open({ 'a.json': 'old' });
+    await expect(writeRelease(ws, 'a.json', 'new', false, ok)).rejects.toThrow('already exists');
+    expect(text('a.json')).toBe('old');
+    await writeRelease(ws, 'a.json', 'new', true, ok);
+    expect(text('a.json')).toBe('new');
+
+  });
+
+  it('changes nothing when the existing file cannot be read', async () => {
+
+    const { ws, text } = open({ 'a.json': 'old' });
+
+    ws.read = async () => {
+
+      throw new Error('unreadable');
+
+    };
+
+    await expect(writeRelease(ws, 'a.json', 'new', true, fail)).rejects.toThrow('unreadable');
+    expect(text('a.json')).toBe('old');
+
+  });
+
+});
+
 describe('catalog file', () => {
 
   it('reads the catalog and finds missing schema files', async () => {

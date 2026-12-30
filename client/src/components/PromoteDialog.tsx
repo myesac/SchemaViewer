@@ -17,7 +17,7 @@ import { Modal } from './Dialogs';
 import { RegistryGate } from './RegistryGate';
 import { SubscribersTable } from './SubscribersTable';
 import type { RegistryState } from '../hooks/use-registry';
-import { checkCatalog, compareVersions, highestVersion, nextVersion, promote, slug, today, versionDefaults, type CatalogFile, type Promotion } from '../lib/registry';
+import { checkCatalog, compareVersions, highestVersion, nextVersion, promote, slug, today, versionDefaults, writeRelease, type CatalogFile, type Promotion } from '../lib/registry';
 import { findRefs } from '../lib/schema-edits';
 import type { Doc } from '../lib/session';
 import type { Workspace } from '../lib/workspace';
@@ -121,30 +121,17 @@ function Form({ reg, file, doc, schemaText, schemaValue, valid, data, onPromoted
     }
 
     setBusy(true); setError('');
-    const before = exists ? await reg.ws.read(path).catch(() => null) : null;
 
     try {
 
-      await reg.ws.write(path, schemaText.endsWith('\n') ? schemaText : `${schemaText}\n`);
-
-      try {
-
-        await reg.save(next);
-
-      } catch (e) {
-
-        // Leave nothing half done: put the schema file back as it was.
-        await (before === null ? reg.ws.remove(path) : reg.ws.write(path, before));
-        throw e;
-
-      }
-
+      await writeRelease(reg.ws, path, schemaText.endsWith('\n') ? schemaText : `${schemaText}\n`, replace, () => reg.save(next));
       setDone({ paths: [path, file.path], name: `${next.schemas[at].id} ${version}` });
       onPromoted(next.schemas[at].id);
 
     } catch (e) {
 
       setError((e as Error).message);
+      setExists(await reg.ws.has(path));
 
     }
 

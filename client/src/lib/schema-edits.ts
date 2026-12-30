@@ -32,6 +32,7 @@
 // ── Imports ─────────────────────────────────────────────
 import { applyEdits, modify } from 'jsonc-parser';
 import type { Draft } from './drafts';
+import { encodePointer } from './json-paths';
 import { COMBINATORS, defsKeyFor, getAt, isObj, type Obj, type Seg, type TreeNode } from './schema-model';
 
 const FMT = { formattingOptions: { tabSize: 2, insertSpaces: true, eol: '\n' } };
@@ -287,10 +288,8 @@ export function findRefs(value: unknown, path: Seg[] = [], out: { path: Seg[]; r
 
 }
 
-const escapePtr = (k: string) => k.replace(/~/g, '~0').replace(/\//g, '~1');
-
 //
-// Rename a key in a map (properties, $defs…), keeping its position. Updates `required` and $refs to renamed definitions.
+// Rename a key in a map (properties, $defs…), keeping its position. Updates `required`, and the $refs that point to it or inside it.
 //
 export function renameKey(text: string, value: unknown, n: TreeNode, newKey: string): EditResult | { error: string } {
 
@@ -352,20 +351,16 @@ export function renameKey(text: string, value: unknown, n: TreeNode, newKey: str
 
   }
 
-  if (n.role === 'def') {
+  const oldRef = `#${encodePointer([...mapPath, key])}`;
+  const newRef = `#${encodePointer([...mapPath, newKey])}`;
 
-    const oldRef = `#/${mapPath.map((s) => escapePtr(String(s))).join('/')}/${escapePtr(key)}`;
-    const newRef = `#/${mapPath.map((s) => escapePtr(String(s))).join('/')}/${escapePtr(newKey)}`;
+  for (const r of findRefs(value)) {
 
-    for (const r of findRefs(value)) {
+    if (r.ref === oldRef || r.ref.startsWith(oldRef + '/')) {
 
-      if (r.ref === oldRef || r.ref.startsWith(oldRef + '/')) {
-
-        const inside = pathStartsWith(r.path, [...mapPath, key]);
-        const p = inside ? [...mapPath, newKey, ...r.path.slice(mapPath.length + 1)] : r.path;
-        text = setAt(text, p, newRef + r.ref.slice(oldRef.length));
-
-      }
+      const inside = pathStartsWith(r.path, [...mapPath, key]);
+      const p = inside ? [...mapPath, newKey, ...r.path.slice(mapPath.length + 1)] : r.path;
+      text = setAt(text, p, newRef + r.ref.slice(oldRef.length));
 
     }
 
@@ -553,7 +548,7 @@ export function definitionTargets(value: unknown): { ref: string; name: string }
 
       for (const k of Object.keys(m)) {
 
-        out.push({ ref: `#/${key}/${escapePtr(k)}`, name: k });
+        out.push({ ref: `#${encodePointer([key, k])}`, name: k });
 
       }
 

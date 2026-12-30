@@ -362,10 +362,24 @@ export function validateAll(schemaText: string, dataText: string, draft: Draft, 
 
   result.schemaProblems.push(...lintKeywords(s.value, s.tree, draft));
 
+  // A problem with an external document, shown at the $ref that needs it.
+  const externalProblem = (uri: string, message: string) => {
+
+    const tail = uri.replace(/^unresolvable:/, '').split('/').pop() ?? uri;
+    const at = findRefs(s.value).find((r) => r.ref.split('#')[0].endsWith(tail));
+    const k = at ? walk(s.tree, at.path.map(String)).node : undefined;
+    result.schemaProblems.push({ id: `ext-${uri}`, severity: 'error', path: at ? '/' + at.path.join('/') : '',
+      message, ...(k ? { offset: k.offset, length: k.length } : nodeRange(s.tree)) });
+
+  };
+
   // External documents referenced by $ref.
   for (const [uri, ext] of Object.entries(externals)) {
 
-    if (ext.status === 'ok' && ext.schema && typeof ext.schema === 'object') {
+    // Another document may have brought it along already, under its $id.
+    const known = uri in ajv.schemas || uri in ajv.refs;
+
+    if (ext.status === 'ok' && !known && ext.schema && typeof ext.schema === 'object') {
 
       const clone = { ...(ext.schema as object) } as Record<string, unknown>;
       delete clone.$schema;
@@ -374,15 +388,15 @@ export function validateAll(schemaText: string, dataText: string, draft: Draft, 
 
         ajv.addSchema(clone as never, uri, undefined, false);
 
-      } catch { /* already registered */ }
+      } catch (e) {
+
+        externalProblem(uri, `Cannot use the schema ${ext.path ?? uri}: ${(e as Error).message}`);
+
+      }
 
     } else if (ext.status === 'error') {
 
-      const tail = uri.replace(/^unresolvable:/, '').split('/').pop() ?? uri;
-      const at = findRefs(s.value).find((r) => r.ref.split('#')[0].endsWith(tail));
-      const k = at ? walk(s.tree, at.path.map(String)).node : undefined;
-      result.schemaProblems.push({ id: `ext-${uri}`, severity: 'error', path: at ? '/' + at.path.join('/') : '',
-        message: `External $ref not loaded: ${ext.error}`, ...(k ? { offset: k.offset, length: k.length } : nodeRange(s.tree)) });
+      externalProblem(uri, `External $ref not loaded: ${ext.error}`);
 
     }
 

@@ -874,7 +874,18 @@ export default function App() {
       }
 
       e.preventDefault(); setDropTarget(null);
-      const text = plain(await f.text());
+      let text: string;
+
+      try {
+
+        text = plain(await f.text());
+
+      } catch {
+
+        // A dropped folder ends up here.
+        return notify(`${f.name} could not be read. Drop a single JSON file, or use Open folder.`, 'err');
+
+      }
 
       if (target === 'schema') {
 
