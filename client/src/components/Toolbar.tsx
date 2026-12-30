@@ -44,7 +44,9 @@ export interface ToolbarProps {
   onSample(mode: 'all' | 'required'): void;
   onMigrate(): void;
   onRegistry(): void;
-  onHome(): void;
+  page:         'start' | 'work' | 'registry';
+  registryDirty: boolean;
+  onPage(p: 'start' | 'work' | 'registry'): void;
   onToggleDesign(): void;
   onPromote(): void;
   onDraft(d: Draft): void;
@@ -59,7 +61,12 @@ export function Toolbar(p: ToolbarProps) {
 
   return (
     <header className="toolbar">
-      <button className="brand" onClick={p.onHome} title="Start page"><span className="logo">{'{ }'}</span><span className="lbl">Schema Explorer</span></button>
+      <button className="brand" onClick={() => p.onPage('start')} title="Start page"><span className="logo">{'{ }'}</span><span className="lbl">Schema Explorer</span></button>
+
+      <nav className="pages" aria-label="Pages">
+        <button aria-current={p.page === 'work' ? 'page' : undefined} className={p.page === 'work' ? 'on' : ''} onClick={() => p.onPage('work')}>Workspace</button>
+        <button aria-current={p.page === 'registry' ? 'page' : undefined} className={p.page === 'registry' ? 'on' : ''} onClick={() => p.onPage('registry')}>Registry{p.registryDirty && <span className="dot" title="Unsaved changes" />}</button>
+      </nav>
 
       <MenuButton label="File" icon={<File size={15} />} sections={[
         [
@@ -94,7 +101,7 @@ export function Toolbar(p: ToolbarProps) {
         ],
         [{ label: 'Migrate to another draft…', disabled: !p.canUseSchema, run: p.onMigrate }],
         [
-          { label: 'ADF Registry…', run: p.onRegistry },
+          { label: 'ADF Registry', run: p.onRegistry },
           { label: 'Promote schema to the registry…', disabled: !p.canUseSchema, run: p.onPromote },
         ],
       ]} />

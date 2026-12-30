@@ -42,7 +42,7 @@ import { FilesPanel } from './components/FilesPanel';
 import { GitPanel } from './components/GitPanel';
 import { StartPage, type SchemaChoice } from './components/StartPage';
 import { PromoteDialog } from './components/PromoteDialog';
-import { RegistryDialog } from './components/RegistryDialog';
+import { RegistryPage } from './components/RegistryPage';
 import { Splitter } from './components/Splitter';
 import { DesignView, type Op } from './components/DesignView';
 import { Inspector } from './components/Inspector';
@@ -63,13 +63,15 @@ import { addDefinition, addProperty, setAt } from './lib/schema-edits';
 const plain = (t: string) => t.replace(/\r\n/g, '\n');
 const pretty = (v: unknown) => JSON.stringify(v, null, 2);
 
-type Page = 'start' | 'work';
+type Page = 'start' | 'work' | 'registry';
 type PaneKey = 'design' | 'code' | 'data';
 
 export default function App() {
 
   const initial = useMemo(loadSession, []);
   const [page, setPage] = useState<Page>(() => (nothingOpen(initial) ? 'start' : 'work'));
+  const [registryDirty, setRegistryDirty] = useState(false);
+  const registrySeen = useRef(false);               // the page is made on the first visit and then kept
   const [schemaText, setSchemaText] = useState(initial.schemaText);
   const [dataText, setDataText] = useState(initial.dataText);
   const [draft, setDraft] = useState<Draft>(initial.draft);
@@ -88,7 +90,7 @@ export default function App() {
 
   useEffect(() => () => validator.dispose(), [validator]);
   const [tab, setTab] = useState<'schema' | 'data'>('data');
-  const [dialog, setDialog] = useState<'new' | 'save' | 'save-data' | 'infer' | 'registry' | 'promote' | null>(null);
+  const [dialog, setDialog] = useState<'new' | 'save' | 'save-data' | 'infer' | 'promote' | null>(null);
   const [migrating, setMigrating] = useState<{ to: Draft; switchOnly: boolean } | null>(null);
   const [dataView, setDataView] = useState<'json' | 'form'>('json');
   const [designView, setDesignView] = useState<'tree' | 'diagram'>(initial.designView ?? 'tree');
@@ -465,7 +467,7 @@ export default function App() {
 
   };
 
-  const openRegistry = (what: 'registry' | 'promote' = 'registry') => {
+  const openRegistry = async (what: 'registry' | 'promote' = 'registry') => {
 
     if (!isFolderAccessSupported()) {
 
@@ -474,8 +476,25 @@ export default function App() {
     }
 
     // Pick up changes made outside the app since it was read.
-    registry.reload();
-    setDialog(what);
+    if (!registryDirty) {
+
+      registry.reload();
+
+    }
+
+    if (what === 'registry') {
+
+      registrySeen.current = true; setDialog(null); setPage('registry');
+
+    } else if (!registryDirty) {
+
+      setDialog('promote');
+
+    } else if (await askUser({ title: 'Unsaved registry changes', message: 'Save or undo your changes to the registry before you promote a schema.', confirmLabel: 'Go to the registry' }) === 'confirm') {
+
+      setPage('registry');
+
+    }
 
   };
 
@@ -1019,6 +1038,13 @@ export default function App() {
 
       const mod = e.ctrlKey || e.metaKey;
 
+      // The other pages use only the palette and the shortcuts that open something.
+      if (page !== 'work' && !(mod && 'kpon'.includes(e.key.toLowerCase()))) {
+
+        return;
+
+      }
+
       if (mod && e.key.toLowerCase() === 'k') {
 
         e.preventDefault(); setPaletteOpen(true);
@@ -1188,7 +1214,7 @@ export default function App() {
     { id: 't-sample', group: 'Tools', label: 'Generate sample data', icon: <Wrench size={14} />, run: () => genSample('all') },
     { id: 't-sample-req', group: 'Tools', label: 'Generate sample data (required only)', icon: <Wrench size={14} />, run: () => genSample('required') },
     { id: 't-migrate', group: 'Tools', label: 'Migrate to another draft…', icon: <Wrench size={14} />, run: () => setMigrating({ to: draft === '2020-12' ? 'draft-07' : '2020-12', switchOnly: false }) },
-    { id: 't-registry', group: 'Tools', label: 'ADF Registry…', icon: <Wrench size={14} />, run: () => openRegistry() },
+    { id: 't-registry', group: 'Tools', label: 'ADF Registry', icon: <Wrench size={14} />, run: () => openRegistry() },
     { id: 't-promote', group: 'Tools', label: 'Promote schema to the registry…', icon: <Rocket size={14} />, run: () => openRegistry('promote') },
     ...DRAFTS.filter((d) => d.id !== draft).map((d) => ({ id: `draft-${d.id}`, group: 'Draft', label: `Switch to ${d.label}`, icon: <Wrench size={14} />, run: () => changeDraft(d.id) })),
     ...allNodes.filter((n) => n.role !== 'root').map((n) => ({
@@ -1283,7 +1309,7 @@ export default function App() {
         onSave={save} onSaveAs={() => saveAs('schema')} onDownload={download} onCompare={compareWithSaved}
         onInfer={() => setDialog('infer')} onSample={genSample}
         onMigrate={() => setMigrating({ to: draft === '2020-12' ? 'draft-07' : '2020-12', switchOnly: false })}
-        onRegistry={() => openRegistry()} onPromote={() => openRegistry('promote')} onToggleDesign={toggleDesign} onHome={() => setPage('start')}
+        onRegistry={() => openRegistry()} onPromote={() => openRegistry('promote')} onToggleDesign={toggleDesign} page={page} registryDirty={registryDirty} onPage={(to) => (to === 'registry' ? openRegistry() : setPage(to))}
         onDraft={changeDraft} onToggleData={() => setDataOpen(!dataOpen)} onToggleSide={() => setSideOpen(!sideOpen)}
         onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} onPalette={() => setPaletteOpen(true)} />
 
@@ -1312,6 +1338,8 @@ export default function App() {
           }}
           onRegistry={() => openRegistry()} onSample={startSample} onContinue={() => setPage('work')} />
       )}
+      {registrySeen.current && <RegistryPage reg={registry} suggest={suggestRegistry} active={page === 'registry'} theme={theme} onDirty={setRegistryDirty} onOpenVersion={openVersion}
+        confirm={async (title, message, confirmLabel) => await askUser({ title, message, confirmLabel, danger: true }) === 'confirm'} />}
       <div className="body" style={page === 'work' ? undefined : { display: 'none' }}>
         <main className="work" ref={workRef}>
           <div className="panes">
@@ -1520,8 +1548,6 @@ export default function App() {
           setChosenList(id || undefined); setSelPath([]); setDialog(null); notify('Schema created as a new document. Save it to write it to a file.');
 
         }} />}
-      {dialog === 'registry' && <RegistryDialog reg={registry} suggest={suggestRegistry} theme={theme} onOpenVersion={openVersion} onClose={() => setDialog(null)}
-        confirm={async (title, message, confirmLabel) => await askUser({ title, message, confirmLabel, danger: true }) === 'confirm'} />}
       {dialog === 'promote' && <PromoteDialog reg={registry} suggest={suggestRegistry} doc={doc} schemaText={schemaText} schemaValue={schemaValue}
         valid={syntaxOk && schemaErrors === 0 && result.schemaUsable}
         data={!hasData || result.dataValid === null ? null : { ok: result.dataValid, text: result.entries

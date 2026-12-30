@@ -40,7 +40,8 @@ export function useRegistry(notify: (text: string, kind?: 'ok' | 'err') => void)
 
       const f = await loadCatalog(ws);
       setMissing(f ? await findMissing(ws, f) : new Set());
-      setFile(f); setError('');
+      // The same object when nothing changed, so edits in progress are kept.
+      setFile((old) => (old && f && old.text === f.text && old.path === f.path ? old : f)); setError('');
 
     } catch (e) {
 

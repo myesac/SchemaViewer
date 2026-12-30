@@ -3159,12 +3159,6 @@ kbd {
 }
 
 /* ── ADF registry and Promote ──────────────────────────── */
-.modal.large {
-    width: min(1080px, 94vw);
-    height: min(760px, 88vh);
-    max-height: none;
-}
-
 .gate {
     display: grid;
     gap: 12px;
@@ -3285,43 +3279,6 @@ kbd {
 .reg-issue.warning {
     background: var(--warn-soft);
     color: var(--warn);
-}
-
-.reg-versions {
-    display: grid;
-    gap: 6px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.reg-versions li {
-    border: 1px solid var(--border);
-    border-radius: 8px;
-}
-
-.reg-versions li.open {
-    border-color: var(--border-strong);
-}
-
-.reg-version {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 3px;
-}
-
-.reg-toggle {
-    flex: 1;
-    min-width: 0;
-    background: none;
-    border-color: transparent;
-    text-align: left;
-}
-
-.reg-versions .reg-fields {
-    padding: 8px 12px 12px;
-    border-top: 1px solid var(--border);
 }
 
 .reg-fields {
@@ -3713,4 +3670,131 @@ button.link {
 
 .no-schema {
     flex-wrap: wrap;
+}
+
+/* ── Registry page ─────────────────────────────────────── */
+.registry-page {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--panel);
+}
+
+.registry-page > .gate {
+    margin: auto;
+}
+
+.registry-page h1 {
+    margin: 0;
+    font-size: 20px;
+}
+
+.pages {
+    display: flex;
+    gap: 2px;
+}
+
+.pages button {
+    border-color: transparent;
+    background: none;
+    color: var(--muted);
+}
+
+.pages button.on {
+    background: var(--raised);
+    color: var(--text);
+    font-weight: 600;
+}
+
+.reg-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 0;
+}
+
+.reg-facts > div {
+    display: grid;
+    min-width: 130px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    background: var(--panel-2);
+}
+
+.reg-facts dd {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 650;
+}
+
+.reg-facts dt {
+    order: 1;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.reg-facts .warn dd {
+    color: var(--warn);
+}
+
+.reg-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.reg-table th {
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--border-strong);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    color: var(--muted);
+}
+
+.reg-table td {
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+}
+
+.reg-table tr.open td {
+    background: var(--panel-2);
+}
+
+.reg-table td:first-child {
+    padding-left: 2px;
+}
+
+.reg-table .badge {
+    margin-right: 4px;
+}
+
+.reg-toggle {
+    border-color: transparent;
+    background: none;
+}
+
+.reg-file {
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+}
+
+.reg-wrong .warning {
+    color: var(--warn);
+}
+
+.reg-wrong .error {
+    color: var(--err);
+}
+
+.reg-wrong button {
+    margin-top: 4px;
+}
+
+.reg-issue button {
+    margin-left: auto;
 }

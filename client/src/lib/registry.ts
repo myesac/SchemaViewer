@@ -84,6 +84,8 @@ export interface CatalogIssue {
   schema:   number;               // index in catalog.schemas
   tab:      CatalogTab;
   message:  string;
+  version?: string;               // the version it is about
+  fix?:     'fill' | 'latest';    // how it can be corrected: from the version number, or by making it the latest
 }
 
 export interface Promotion {
@@ -319,7 +321,7 @@ export function checkCatalog(catalog: Catalog, missing: Set<string>): CatalogIss
 
   catalog.schemas.forEach((s, schema) => {
 
-    const add = (severity: CatalogIssue['severity'], tab: CatalogTab, message: string) => out.push({ severity, schema, tab, message });
+    const add = (severity: CatalogIssue['severity'], tab: CatalogTab, message: string, version?: string, fix?: CatalogIssue['fix']) => out.push({ severity, schema, tab, message, version, fix });
     const repeated = (list: string[]) => [...new Set(list.filter((x, i) => x && list.indexOf(x) !== i))];
 
     // Details
@@ -347,18 +349,18 @@ export function checkCatalog(catalog: Catalog, missing: Set<string>): CatalogIss
 
     } else if (highest && s.latest_version !== highest) {
 
-      add('warning', 'versions', `${highest} is newer than the version marked as latest (${s.latest_version ?? 'none'})`);
+      add('warning', 'versions', `${highest} is newer than the version marked as latest (${s.latest_version ?? 'none'})`, highest, 'latest');
 
     }
 
     // Versions
-    repeated(s.versions.map((v) => v.version)).forEach((v) => add('error', 'versions', `Version ${v} is listed twice`));
+    repeated(s.versions.map((v) => v.version)).forEach((v) => add('error', 'versions', `Version ${v} is listed twice`, v));
 
     for (const v of s.versions) {
 
       if (!isVersion(v.version)) {
 
-        add('error', 'versions', `“${v.version}” is not a version number like 1.0.0`); continue;
+        add('error', 'versions', `“${v.version}” is not a version number like 1.0.0`, v.version); continue;
 
       }
 
@@ -367,17 +369,17 @@ export function checkCatalog(catalog: Catalog, missing: Set<string>): CatalogIss
 
       if (!path) {
 
-        add('warning', 'versions', `${v.version} has no schema file`);
+        add('warning', 'versions', `${v.version} has no schema file`, v.version, 'fill');
 
       } else if (missing.has(path)) {
 
-        add('warning', 'versions', `${v.version}: there is no file ${path}`);
+        add('warning', 'versions', `${v.version}: there is no file ${path}`, v.version);
 
       }
 
       if (other) {
 
-        add('warning', 'versions', `${v.version} points to the ${other} file`);
+        add('warning', 'versions', `${v.version} points to the ${other} file`, v.version, 'fill');
 
       }
 
@@ -385,19 +387,19 @@ export function checkCatalog(catalog: Catalog, missing: Set<string>): CatalogIss
 
       if (tag && !tag.endsWith(`v${v.version}`)) {
 
-        add('warning', 'versions', `${v.version} has the git tag ${tag}`);
+        add('warning', 'versions', `${v.version} has the git tag ${tag}`, v.version, 'fill');
 
       }
 
       if (v.major && v.major !== majorOf(v.version)) {
 
-        add('warning', 'versions', `${v.version} has the major version ${v.major}, expected ${majorOf(v.version)}`);
+        add('warning', 'versions', `${v.version} has the major version ${v.major}, expected ${majorOf(v.version)}`, v.version, 'fill');
 
       }
 
       if (v.released && !DATE.test(v.released)) {
 
-        add('error', 'versions', `${v.version}: the release date must be like 2026-01-31`);
+        add('error', 'versions', `${v.version}: the release date must be like 2026-01-31`, v.version);
 
       }
 
