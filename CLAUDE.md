@@ -1,0 +1,41 @@
+# ADF Schema Manager
+
+A web app to create, edit, check and release JSON Schemas. React 19, Vite, Monaco and Ajv in `client`; a small Express server in `server`. The repository and folder keep older names (SchemaViewer, SchemaExplorer). See `README.md` for what the app does.
+
+## Commands
+Run these from the repository root.
+- `npm run dev`: client on 5173, server on 3001. These may already be running for the user; do not stop them.
+- `npm run lint` (`npm run lint:fix`), `npm run typecheck`, `npm test`, `npm run build`. The first three can run at the same time.
+
+## Rules
+- **Ask before every `git push`.** Commit each tested stage locally, then ask once.
+- **Nothing is stored on the server.** Files stay in folders on the user's computer (File System Access API). The server serves the app and relays git to github.com (`/git-proxy`). No login or token gate.
+- **Do not change the `adf-schemas` folder** next to this one: it holds real data. Test with copies.
+- **Keep the `schema-explorer…` storage names** (localStorage keys and the IndexedDB name). Renaming them loses people's folders, settings and open work.
+- Remote `$ref`s are not fetched.
+- The Design view is off by default and has to stay reachable from the Tools menu.
+- Save and Ctrl+S save only the panel in use.
+- The app has to work down to 768px wide.
+
+## Code style
+ESLint enforces most of it; run `npm run lint:fix`.
+- Every source file starts with a Name / Author / Purpose header, and a list of its exports where it has any. Keep that list up to date.
+- `// ── Section ──` headers, braces on every block, blank lines inside blocks and around control structures.
+- 2 spaces in TypeScript, 4 in CSS and HTML; single quotes.
+- Text in the app is plain and short, and says what to do next.
+
+## Where things are
+- `client/src/App.tsx` only puts the page together. What it does is in `client/src/hooks`:
+  - `use-documents`: the schema and data documents; opening, saving, and asking before changes are lost
+  - `use-commands`: every command once; the menus, palette and shortcuts are made from that list
+  - `use-airlines`: the Airline files page
+- `client/src/lib` has the logic, without React, and its tests in `__tests__`. `fake-folder.ts` there stands in for a folder on disk.
+- `lib/config.ts` has the default repository addresses.
+- The splash screen is in `client/index.html`, so it shows before the app is downloaded. Its pixel font has only the characters it uses: add a glyph before using a new one.
+
+## Easy to get wrong
+- Autosave starts again whenever a value of the session changes. Objects in the session have to stay the same between renders (`useMemo`), or saving is delayed.
+- Preparing a very large schema can take many seconds. Do it in a worker (`validator.worker.ts`, `airline-check.worker.ts`), never on the page.
+- ESLint adds blank lines around blocks, which separates an `eslint-disable-next-line` from its line. Put `eslint-disable-line` on the line itself.
+- A release writes the schema, its examples and the catalog. Use `writeRelease()`, which puts everything back if one of them fails.
+- In data files, airlines can be keys (`"AAL": {…}`, also `aal` and `ETD_FFF`) or items with an `icao` property, with other values such as `lastRun` beside them.
