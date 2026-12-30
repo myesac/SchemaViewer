@@ -1,5 +1,8 @@
 # Schema Explorer: Code and UI/UX Review
 
+> **Kept for reference.** This describes the app as it was on 29 December 2026. File names, line numbers
+> and sizes have changed since; `App.tsx` for one is now split into hooks and panels. See the README for how it works today.
+
 Reviewed 29 December 2026, at commit `5a8e67c`, before a major release.
 
 ## Status (updated 29 December 2026)

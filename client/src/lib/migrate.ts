@@ -15,6 +15,7 @@ import { draftLabel, draftUri, type Draft } from './drafts';
 import { KEYWORDS, kindFor } from './keywords';
 import { isObj, type Obj } from './schema-model';
 import { encodePointer } from './json-paths';
+import { count } from './text';
 
 export interface MigrationNote { path: string; message: string; kind: 'changed' | 'removed' | 'warning' }
 export interface MigrationResult { schema: unknown; notes: MigrationNote[] }
@@ -369,7 +370,7 @@ export function migrate(input: unknown, from: Draft, to: Draft): MigrationResult
 
   if (rewritten) {
 
-    note([], 'changed', `${rewritten} $ref value${rewritten === 1 ? '' : 's'} updated to ${b}…`);
+    note([], 'changed', `${count(rewritten, '$ref value')} updated to ${b}…`);
 
   }
 

@@ -30,6 +30,7 @@ import type { Draft } from '../lib/drafts';
 import { menuKeyDown } from '../lib/focus';
 import { editKey, useOpenNodes } from '../hooks/use-tree-nodes';
 import type { MenuItem } from './MenuButton';
+import { count } from '../lib/text';
 
 export type Op = (text: string, value: unknown) => string | EditResult | { error: string } | null;
 
@@ -444,7 +445,7 @@ function Row({ domId, node, level, guides, selected, open, toggle, onMenu, renam
       {node.role === 'group' && !groupLabel && <span className="muted-label">{node.children.length}</span>}
       {node.role === 'def' && (() => {
 
-        const n = p.usages.get('#' + encodePointer(node.path)) ?? 0; return <span className={`uses ${n ? '' : 'none'}`} title="References to this definition">{n ? `${n} use${n === 1 ? '' : 's'}` : 'unused'}</span>;
+        const n = p.usages.get('#' + encodePointer(node.path)) ?? 0; return <span className={`uses ${n ? '' : 'none'}`} title="References to this definition">{n ? count(n, 'use') : 'unused'}</span>;
 
       })()}
       {facets(s).slice(0, 4).map((f) => <span key={f} className="facet">{f}</span>)}

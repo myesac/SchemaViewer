@@ -19,6 +19,7 @@ import {
 import { FORMATS, TYPES, getKeyword } from '../lib/keywords';
 import { draftLabel, type Draft } from '../lib/drafts';
 import type { Op } from './DesignView';
+import { count } from '../lib/text';
 
 interface Props {
   node: TreeNode | undefined;
@@ -277,7 +278,7 @@ function GroupInspector({ node, apply, readOnly }: { node: TreeNode; apply(op: O
   return (
     <div className="inspector">
       <div className="insp-head"><div className="insp-role">Group</div><div className="insp-name">{node.keyword}</div></div>
-      <div className="callout">{explain[node.keyword ?? ''] ?? ''} Contains {node.children.length} item{node.children.length === 1 ? '' : 's'}.</div>
+      <div className="callout">{explain[node.keyword ?? ''] ?? ''} Contains {count(node.children.length, 'item')}.</div>
       {isComb && !readOnly && <button className="wide-btn" onClick={() => apply((t, v) => addBranch(t, v, node.path))}><Plus size={14} /> Add option</button>}
       {isComb && !readOnly && (
         <div className="btn-row pad">
@@ -431,49 +432,52 @@ function NumField({ value, onCommit, int, min, readOnly }: { value: unknown; onC
 
 }
 
+const BAD_JSON = 'This is not complete JSON. Check the quotes and brackets.';
+
+//
+// A value typed as JSON. Text needs no quotes, but something that starts like JSON has to be valid.
+// @returns {{ value } | null} - null when it is broken JSON
+//
+function parseValue(t: string): { value: unknown } | null {
+
+  try {
+
+    return { value: JSON.parse(t) };
+
+  } catch {
+
+    return /^\s*["[{]/.test(t) ? null : { value: t };
+
+  }
+
+}
+
 function JsonField({ value, present, onCommit, readOnly }: { value: unknown; present: boolean; onCommit(v: unknown): void; readOnly?: boolean }) {
 
   const initial = present ? JSON.stringify(value) : '';
   const d = useDraftValue(initial);
 
-  const parse = (t: string): { ok: boolean; v?: unknown } => {
-
-    if (!t.trim()) {
-
-      return { ok: true };
-
-    }
-
-    try {
-
-      return { ok: true, v: JSON.parse(t) };
-
-    } catch {
-
-      return { ok: false };
-
-    }
-
-  };
-
-  const r = parse(d.v);
+  const typed = d.v.trim() ? parseValue(d.v) : { value: undefined };
 
   const commit = () => {
 
     d.blur();
 
-    if (d.v === initial) {
+    if (!typed) {
 
-      return;
+      return d.setV(initial);
 
     }
 
-    // Bare words are treated as strings for convenience.
-    onCommit(r.ok ? r.v : d.v);
+    if (d.v !== initial) {
+
+      onCommit(typed.value);
+
+    }
 
   };
 
-  return <input className="mono" value={d.v} readOnly={readOnly} placeholder="JSON value, e.g. 42, &quot;text&quot;, true"
+  return <input className={`mono ${typed ? '' : 'bad'}`} title={typed ? undefined : BAD_JSON} value={d.v} readOnly={readOnly} placeholder="JSON value, e.g. 42, &quot;text&quot;, true"
     onFocus={d.focus} onBlur={commit} onChange={(e) => d.setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLElement).blur()} />;
 
 }
@@ -481,6 +485,7 @@ function JsonField({ value, present, onCommit, readOnly }: { value: unknown; pre
 function ValuesField({ values, onCommit, readOnly }: { values: unknown[] | undefined; onCommit(v: unknown[] | undefined): void; readOnly?: boolean }) {
 
   const [draftV, setDraftV] = useState('');
+  const bad = !!draftV.trim() && !parseValue(draftV);
 
   const add = () => {
 
@@ -490,15 +495,15 @@ function ValuesField({ values, onCommit, readOnly }: { values: unknown[] | undef
 
     }
 
-    let v: unknown = draftV;
+    const typed = parseValue(draftV);
 
-    try {
+    if (!typed) {
 
-      v = JSON.parse(draftV);
+      return;
 
-    } catch { /* plain string */ }
+    }
 
-    onCommit([...(values ?? []), v]); setDraftV('');
+    onCommit([...(values ?? []), typed.value]); setDraftV('');
 
   };
 
@@ -514,7 +519,7 @@ function ValuesField({ values, onCommit, readOnly }: { values: unknown[] | undef
           }}><X size={11} /></button>}
         </span>
       ))}
-      {!readOnly && <input className="mono chip-input" value={draftV} placeholder="add value…" onChange={(e) => setDraftV(e.target.value)}
+      {!readOnly && <input className={`mono chip-input ${bad ? 'bad' : ''}`} title={bad ? BAD_JSON : undefined} value={draftV} placeholder="add value…" onChange={(e) => setDraftV(e.target.value)}
         onKeyDown={(e) => {
 
           if (e.key === 'Enter') {

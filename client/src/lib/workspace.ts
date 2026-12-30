@@ -18,7 +18,6 @@
 //   • pickSaveFolder()             → Promise<{ workspace, folder } | null>
 //   • rememberWorkspace()          → Promise<void>
 //   • restoreWorkspace()           → Promise<{ workspace, granted } | null>
-//   • forgetWorkspace()            → Promise<void>
 // ----------------------------------------------------------------------------------
 
 // ── Types ──────────────────────────────────────────────────
@@ -230,45 +229,12 @@ export class Workspace {
   }
 
   //
-  // A file name that is not taken yet, e.g. "person.schema.json" → "person-2.schema.json".
-  //
-  uniquePath(wanted: string): string {
-
-    if (!this.exists(wanted)) {
-
-      return wanted;
-
-    }
-
-    const m = /^(.*?)((\.schema)?\.json)$/i.exec(wanted);
-    const [base, ext] = m ? [m[1], m[2]] : [wanted, ''];
-    let i = 2;
-
-    while (this.exists(`${base}-${i}${ext}`)) {
-
-      i++;
-
-    }
-
-    return `${base}-${i}${ext}`;
-
-  }
-
-  //
-  // The file whose $id matches a URI (fragment ignored), or the file at a path
-  // relative to another file.
+  // The file whose $id matches a URI (fragment ignored).
   //
   findById(uri: string): WorkspaceFile | undefined {
 
     const norm = (u: string) => u.replace(/#.*$/, '').replace(/\/$/, '');
     return this.files.find((f) => f.id && norm(f.id) === norm(uri));
-
-  }
-
-  findRelative(fromPath: string | undefined, ref: string): WorkspaceFile | undefined {
-
-    const target = resolvePath(fromPath, ref.replace(/#.*$/, ''));
-    return this.files.find((f) => f.path === target);
 
   }
 
@@ -340,31 +306,6 @@ async function describe(handle: FileSystemFileHandle, path: string, before?: { s
   }
 
   return { stamp, info };
-
-}
-
-//
-// Resolves a relative path ("../common/address.schema.json") against a file's folder.
-//
-export function resolvePath(fromPath: string | undefined, rel: string): string {
-
-  const base = fromPath ? fromPath.split('/').slice(0, -1) : [];
-
-  for (const part of rel.replace(/^\.\//, '').split('/')) {
-
-    if (part === '..') {
-
-      base.pop();
-
-    } else if (part && part !== '.') {
-
-      base.push(part);
-
-    }
-
-  }
-
-  return base.join('/');
 
 }
 
@@ -508,11 +449,5 @@ export async function reconnect(ws: Workspace): Promise<boolean> {
   }
 
   return ok;
-
-}
-
-export async function forgetWorkspace(): Promise<void> {
-
-  await idb('readwrite', (s) => s.delete('workspace')).catch(() => undefined);
 
 }

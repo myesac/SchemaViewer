@@ -18,6 +18,7 @@ import { diffJson, short } from '../lib/json-diff';
 import { parseJson } from '../lib/validator';
 import { useEscape, useFocusTrap } from '../lib/focus';
 import { walk } from '../lib/json-paths';
+import { count } from '../lib/text';
 
 //
 // One side of the comparison: a label and its text.
@@ -77,7 +78,7 @@ export function DiffDialog(p: Props) {
 
     const ed = diffEd.current;
 
-    if (!ed || a === undefined || b === undefined) {
+    if (!ed) {
 
       return;
 
@@ -90,12 +91,6 @@ export function DiffDialog(p: Props) {
   }, [a, b]);
 
   const changes = useMemo(() => {
-
-    if (a === undefined || b === undefined) {
-
-      return null;
-
-    }
 
     const pa = parseJson(a), pb = parseJson(b);
 
@@ -156,7 +151,7 @@ export function DiffDialog(p: Props) {
         <div className="diff-body">
           <div className="diff-changes">
             <div className="diff-changes-head">
-              {changes === null ? 'Loading…' : changes === 'invalid' ? 'One side is not valid JSON' : changes.length ? `${changes.length} change${changes.length === 1 ? '' : 's'}` : 'No differences'}
+              {changes === 'invalid' ? 'One side is not valid JSON' : changes.length ? count(changes.length, 'change') : 'No differences'}
             </div>
             {Array.isArray(changes) && changes.map((c, i) => (
               <button key={i} className={`chg ${c.kind}`} onClick={() => reveal(c.path, c.kind === 'removed' ? 'original' : 'modified')}>

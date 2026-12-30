@@ -241,3 +241,35 @@ describe('inference and diff', () => {
   });
 
 });
+
+describe('schemas of older drafts', () => {
+
+  const problems = (uri: string) => validateAll(JSON.stringify({ $schema: uri, type: 'object' }), '', 'draft-07').schemaProblems;
+
+  it.each(['draft-04', 'draft-06'])('warns that %s is checked as Draft-07', (d) => {
+
+    const [p, ...rest] = problems(`http://json-schema.org/${d}/schema#`);
+    expect(p).toMatchObject({ severity: 'warning', path: '/$schema' });
+    expect(p.message).toContain(d);
+    expect(rest).toEqual([]);
+
+  });
+
+  it('says nothing about a supported draft', () => {
+
+    expect(problems('http://json-schema.org/draft-07/schema#')).toEqual([]);
+
+  });
+
+});
+
+describe('sample of an anchor reference', () => {
+
+  it('follows $anchor', () => {
+
+    const s = { type: 'object', properties: { a: { $ref: '#code' } }, $defs: { x: { $anchor: 'code', const: 'AAL' } } };
+    expect(generateSample(s, s)).toEqual({ a: 'AAL' });
+
+  });
+
+});

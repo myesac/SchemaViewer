@@ -12,6 +12,7 @@
 // ── Imports ─────────────────────────────────────────────
 import { useEffect, useState } from 'react';
 import { openWorkspace, reconnect, rememberWorkspace, restoreWorkspace, type FolderKey, type Workspace, type WorkspaceFile } from '../lib/workspace';
+import { count } from '../lib/text';
 
 //
 // @param notify   - shows a message to the user
@@ -46,7 +47,7 @@ export function useWorkspace(notify: (text: string, kind?: 'ok' | 'err') => void
       if (ws) {
 
         adoptWorkspace(ws, true); onOpened();
-        notify(key === 'registry' ? `Registry folder: “${ws.name}”` : `Opened “${ws.name}” · ${ws.files.length} JSON file${ws.files.length === 1 ? '' : 's'}`);
+        notify(key === 'registry' ? `Registry folder: “${ws.name}”` : `Opened “${ws.name}” · ${count(ws.files.length, 'JSON file')}`);
 
       }
 

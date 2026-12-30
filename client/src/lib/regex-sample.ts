@@ -128,15 +128,8 @@ export function sampleFromPattern(pattern: string): string | undefined {
 
         if (src[i] === '-' && src[i + 1] !== ']') {
 
-          i++; let to = src[i++];
-
-          if (to === '\\') {
-
-            to = src[i++];
-
-          }
-
-          void to;
+          // A range: its start will do as the sample, so skip its end.
+          i += src[i + 1] === '\\' ? 3 : 2;
 
         }
 

@@ -12,7 +12,7 @@
 // ── Imports ─────────────────────────────────────────────
 import { fullFormats } from 'ajv-formats/dist/formats';
 import { draftUri, type Draft } from './drafts';
-import type { Obj } from './schema-model';
+import { jsonType, type Obj } from './schema-model';
 
 export interface InferOptions {
   //
@@ -51,15 +51,13 @@ function passesFormat(name: keyof typeof fullFormats, v: string): boolean {
 
 }
 
-const kindOf = (v: unknown) => (v === null ? 'null' : Array.isArray(v) ? 'array' : Number.isInteger(v) ? 'integer' : typeof v);
-
 function inferValues(values: unknown[], o: InferOptions): Obj {
 
   const byKind = new Map<string, unknown[]>();
 
   for (const v of values) {
 
-    const k = kindOf(v);
+    const k = jsonType(v);
     const found = byKind.get(k);
     found ? found.push(v) : byKind.set(k, [v]);
 
@@ -129,8 +127,7 @@ function inferValues(values: unknown[], o: InferOptions): Obj {
 
   if (nonNull.every((k) => k !== 'object' && k !== 'array')) {
 
-    const merged: Obj = { type: kinds };
-    return merged;
+    return { type: kinds };
 
   }
 

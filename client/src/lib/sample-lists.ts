@@ -15,7 +15,8 @@
 // ----------------------------------------------------------------------------------
 
 // ── Types ──────────────────────────────────────────────────
-type Obj = Record<string, unknown>;
+// ── Imports ─────────────────────────────────────────────
+import { isObj, type Obj } from './schema-model';
 
 // An array, or an object of similar entries, that can be used as the list of samples.
 export interface SampleList {
@@ -45,7 +46,6 @@ const NAME_KEYS = ['id', 'code', 'name', 'title', 'key', 'version'];
 type Step = string | typeof EACH | typeof ENTRY;
 
 // ── Helpers ────────────────────────────────────────────────
-const isObject = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 //
 // True for an object used as a list, keyed by a code or name, e.g. { "AAL": {…}, "ACA": {…} }:
@@ -55,7 +55,7 @@ function isKeyedList(ob: Obj): boolean {
 
   const entries = Object.values(ob);
 
-  if (entries.length < 2 || !entries.every(isObject)) {
+  if (entries.length < 2 || !entries.every(isObj)) {
 
     return false;
 
@@ -81,7 +81,7 @@ function isKeyedList(ob: Obj): boolean {
 
 function itemName(item: unknown, i: number): string {
 
-  if (isObject(item)) {
+  if (isObj(item)) {
 
     for (const k of NAME_KEYS) {
 
@@ -135,7 +135,7 @@ export function findSampleLists(value: unknown): SampleList[] {
 
       }
 
-      const objects = values.filter((v) => isObject(v) && Object.keys(v).length > 0) as Obj[];
+      const objects = values.filter((v) => isObj(v) && Object.keys(v).length > 0) as Obj[];
 
       if (objects.length && objects.every(isKeyedList)) {
 
@@ -186,7 +186,7 @@ export function findSampleLists(value: unknown): SampleList[] {
 //
 export function guessList(schema: unknown, value: unknown, lists: SampleList[]): string {
 
-  const wanted = isObject(schema) && isObject(schema.properties) ? Object.keys(schema.properties) : [];
+  const wanted = isObj(schema) && isObj(schema.properties) ? Object.keys(schema.properties) : [];
 
   if (!wanted.length) {
 
@@ -202,7 +202,7 @@ export function guessList(schema: unknown, value: unknown, lists: SampleList[]):
 
   };
 
-  const keysOf = (values: unknown[]) => new Set(values.slice(0, 50).flatMap((v) => (isObject(v) ? Object.keys(v) : [])));
+  const keysOf = (values: unknown[]) => new Set(values.slice(0, 50).flatMap((v) => (isObj(v) ? Object.keys(v) : [])));
   let best = { id: '', score: Math.max(0.5, score(keysOf([value]))) };
 
   for (const l of lists) {
@@ -254,7 +254,7 @@ export function listEntries(value: unknown, id: string): ListEntry[] {
 
       }
 
-      if (!isObject(n.value)) {
+      if (!isObj(n.value)) {
 
         return [];
 

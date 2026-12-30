@@ -13,7 +13,6 @@
 //   • FORMATS                      → constant
 //   • TYPES                        → constant
 //   • getKeyword                   → constant
-//   • keywordsFor                  → constant
 //   • kindFor                      → constant
 //   • exampleFor                   → constant
 //   • MAP_KINDS                    → constant
@@ -248,7 +247,6 @@ export const TYPES = ['string', 'number', 'integer', 'boolean', 'object', 'array
 
 const byName = new Map(KEYWORDS.map((k) => [k.name, k]));
 export const getKeyword = (name: string) => byName.get(name);
-export const keywordsFor = (d: Draft) => KEYWORDS.filter((k) => k.drafts.includes(d));
 export const kindFor = (k: Keyword, d: Draft): Kind => (typeof k.kind === 'string' ? k.kind : k.kind[d] ?? 'any');
 export const exampleFor = (k: Keyword, d: Draft) => k.examples?.[d] ?? k.example;
 

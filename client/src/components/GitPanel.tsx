@@ -18,6 +18,7 @@ import { ArrowDownToLine, ArrowUpFromLine, GitBranch, GitCommitHorizontal, GitCo
 import { Modal } from './Dialogs';
 import { GitRepo, isRepoRoot, loadGitSettings, repoUrl, saveGitSettings, type GitChange, type GitCommit, type GitSettings } from '../lib/git/git';
 import type { Workspace } from '../lib/workspace';
+import { DEFAULT_REPO } from '../lib/config';
 
 // ── Types ──────────────────────────────────────────────────
 interface Props {
@@ -45,7 +46,7 @@ export function GitPanel(p: Props) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
-  const [cloneName, setCloneName] = useState('adf-schemas.git');
+  const [cloneName, setCloneName] = useState(DEFAULT_REPO);
   const [history, setHistory] = useState<GitCommit[]>([]);
 
   const { ready, docPath, notify } = p;
@@ -185,7 +186,7 @@ export function GitPanel(p: Props) {
 
             }}>
               <p className="hint">This folder is empty. Clone a GitHub repository into it:</p>
-              <label>Repository name or full URL<input value={cloneName} onChange={(e) => setCloneName(e.target.value)} placeholder="adf-schemas.git" /></label>
+              <label>Repository name or full URL<input value={cloneName} onChange={(e) => setCloneName(e.target.value)} placeholder={DEFAULT_REPO} /></label>
               <p className="hint clone-url">{repoUrl(settings.root, cloneName)} <button type="button" className="small" onClick={() => setEditSettings(true)}>Change root…</button></p>
               <div className="actions"><button className="primary" disabled={!cloneName.trim() || !!busy}>{busy ?? 'Clone'}</button></div>
             </form>
@@ -325,7 +326,7 @@ export function GitSettingsDialog({ initial, onSave, onForget, onClose }: {
       }}>
         <label>Repository root<input value={s.root} onChange={set('root')} spellCheck={false} aria-invalid={!rootOk} placeholder="https://github.com/owner/" /></label>
         {rootOk
-          ? <p className="hint">The part of the address before the repository name, e.g. before <code>adf-schemas.git</code>.</p>
+          ? <p className="hint">The part of the address before the repository name, e.g. before <code>{DEFAULT_REPO}</code>.</p>
           : <div className="err-text">Use a GitHub address with an owner, e.g. https://github.com/owner/</div>}
         <label>GitHub access token<input type="password" autoComplete="off" value={s.token} onChange={set('token')} autoFocus placeholder="github_pat_…" /></label>
         <p className="hint">

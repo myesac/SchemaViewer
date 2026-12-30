@@ -28,6 +28,7 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
+import { isObj } from './schema-model';
 import type { Workspace } from './workspace';
 
 // ── Types ──────────────────────────────────────────────────
@@ -99,15 +100,12 @@ export interface Promotion {
   subscribers: Subscriber[];
 }
 
-type Obj = Record<string, unknown>;
-
 // ── Constants ──────────────────────────────────────────────
 const CATALOG_PATH = 'registry/catalog.json';
 const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}/;
 
 // ── Helpers ────────────────────────────────────────────────
-const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const objects = (v: unknown) => (Array.isArray(v) ? v.filter(isObj) : []);
 const text = (v: unknown) => (typeof v === 'string' ? v : v === undefined || v === null ? '' : String(v));
 

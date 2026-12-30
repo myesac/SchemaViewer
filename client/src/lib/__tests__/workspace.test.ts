@@ -7,7 +7,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { describe, expect, it } from 'vitest';
-import { MAX_FILES, Workspace, resolvePath, WORKSPACE_BASE } from '../workspace';
+import { MAX_FILES, Workspace, WORKSPACE_BASE } from '../workspace';
 import { baseUriFor, externalDocs, resolveExternal, type External } from '../refs';
 import { validateAll } from '../validator';
 import { fakeFolder } from './fake-folder';
@@ -112,21 +112,6 @@ describe('Workspace', () => {
     await ws.write('unix.json', '{\n  "a": 1\n}\n');
     expect(f.text('win.json')).toBe('{\r\n  "a": 1\r\n}\r\n');
     expect(f.text('unix.json')).toBe('{\n  "a": 1\n}\n');
-
-  });
-
-  it('suggests a free file name', async () => {
-
-    const { ws } = await folder();
-    expect(ws.uniquePath('people/person.schema.json')).toBe('people/person-2.schema.json');
-    expect(ws.uniquePath('people/new.json')).toBe('people/new.json');
-
-  });
-
-  it('resolves relative paths', () => {
-
-    expect(resolvePath('people/person.schema.json', '../common/address.schema.json')).toBe('common/address.schema.json');
-    expect(resolvePath('a.json', './b.json')).toBe('b.json');
 
   });
 

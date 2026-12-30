@@ -11,7 +11,7 @@
 // ── Imports ─────────────────────────────────────────────
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react';
-import { COMBINATORS, isObj, typesOf, type Obj } from '../lib/schema-model';
+import { COMBINATORS, isObj, jsonType, typesOf, type Obj } from '../lib/schema-model';
 import { flatten, generateSample } from '../lib/sample';
 import { encodePointer } from '../lib/json-paths';
 import type { Problem } from '../lib/validator';
@@ -55,7 +55,6 @@ export function FormPreview({ root, value, valid, onChange, problems }: Props) {
 interface Ctx { root: unknown; errors: Map<string, string[]> }
 interface FieldProps { ctx: Ctx; schema: unknown; value: unknown; path: (string | number)[]; onChange(v: unknown): void; label?: string; required?: boolean; depth: number; onRemove?(): void }
 
-const kindOf = (v: unknown) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v === 'number' ? (Number.isInteger(v) ? 'integer' : 'number') : typeof v);
 const INPUT_TYPES: Record<string, string> = { email: 'email', uri: 'url', date: 'date', time: 'time', 'date-time': 'text' };
 
 function Errors({ ctx, path }: { ctx: Ctx; path: (string | number)[] }) {
@@ -117,7 +116,7 @@ function FieldFor(p: FieldProps) {
 
   const types = typesOf(s);
   const nullable = types.includes('null');
-  const actual = kindOf(value);
+  const actual = jsonType(value);
   let type = types.find((t) => t === actual || (t === 'number' && actual === 'integer')) ?? types.find((t) => t !== 'null')
     ?? (isObj(s.properties) ? 'object' : 'items' in s || 'prefixItems' in s ? 'array' : value === undefined ? 'string' : actual);
 
@@ -253,7 +252,7 @@ function ArrayField(p: FieldProps & { s: Obj; desc?: string; extra?: React.React
   const { s, value, onChange, ctx, path, depth } = p;
   const arr = Array.isArray(value) ? value : [];
   const prefix = Array.isArray(s.prefixItems) ? s.prefixItems : Array.isArray(s.items) ? s.items : [];
-  const rest = Array.isArray(s.items) ? s.additionalItems : Array.isArray(s.prefixItems) ? s.items : s.items;
+  const rest = Array.isArray(s.items) ? s.additionalItems : s.items;
   const schemaAt = (i: number) => (i < prefix.length ? prefix[i] : rest ?? {});
   const canAdd = !(rest === false && arr.length >= prefix.length) && !(typeof s.maxItems === 'number' && arr.length >= s.maxItems);
 
@@ -328,7 +327,7 @@ function Choice(p: FieldProps & { s: Obj; comb: string; desc?: string }) {
   const fitsType = (i: number) => {
 
     const t = typesOf(flatten(ctx.root, branches[i]));
-    return t.length === 0 || t.includes(kindOf(value)) || (t.includes('number') && kindOf(value) === 'integer');
+    return t.length === 0 || t.includes(jsonType(value)) || (t.includes('number') && jsonType(value) === 'integer');
 
   };
 
@@ -339,7 +338,6 @@ function Choice(p: FieldProps & { s: Obj; comb: string; desc?: string }) {
   // user's pick while the value still fits it, otherwise the first branch that fits.
   const discriminated = constMatch();
   const chosen = discriminated ?? (fitsType(picked) ? picked : Math.max(0, typeMatch()));
-  const setChosen = setPicked;
 
   const label = (i: number) => {
 
@@ -352,7 +350,7 @@ function Choice(p: FieldProps & { s: Obj; comb: string; desc?: string }) {
       <div className="fchoice">
         <select value={chosen} onChange={(e) => {
 
-          const i = Number(e.target.value); setChosen(i); onChange(generateSample(ctx.root, merged(i), { mode: 'required' }));
+          const i = Number(e.target.value); setPicked(i); onChange(generateSample(ctx.root, merged(i), { mode: 'required' }));
 
         }}>
           {branches.map((_, i) => <option key={i} value={i}>{label(i)}</option>)}

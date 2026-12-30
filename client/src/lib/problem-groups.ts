@@ -10,6 +10,7 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
+import { decodePointer } from './json-paths';
 import type { Problem } from './validator';
 
 // ── Types ──────────────────────────────────────────────────
@@ -27,7 +28,7 @@ export interface ProblemGroup {
 //
 function placeOf(pointer: string): string {
 
-  return pointer.split('/').slice(1).map((s) => s.replace(/~1/g, '/').replace(/~0/g, '~'))
+  return decodePointer(pointer)
     .reduce((out, s) => (/^\d+$/.test(s) ? `${out}[]` : out ? `${out}.${s}` : s), '');
 
 }

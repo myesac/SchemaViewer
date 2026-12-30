@@ -22,12 +22,12 @@ import type AjvCore from 'ajv/dist/core';
 import type { ErrorObject } from 'ajv';
 import addFormats from 'ajv-formats';
 import { parse, parseTree, printParseErrorCode, type Node, type ParseError } from 'jsonc-parser';
-import { draftUri, draftLabel, type Draft } from './drafts';
+import { draftUri, draftLabel, olderDraft, type Draft } from './drafts';
 import { decodePointer, encodePointer, findKey, nodeRange, walk, type Range } from './json-paths';
 import { getKeyword, kindFor, MAP_KINDS, type Kind } from './keywords';
 import type { External } from './refs';
 import { findRefs } from './schema-edits';
-import { isObj } from './schema-model';
+import { isObj, jsonType } from './schema-model';
 import { listEntries } from './sample-lists';
 
 export type Severity = 'error' | 'warning';
@@ -132,8 +132,6 @@ function syntaxProblems(p: Parsed, prefix: string): Problem[] {
   }));
 
 }
-
-const jsonType = (v: unknown) => (v === null ? 'null' : Array.isArray(v) ? 'array' : Number.isInteger(v) ? 'integer' : typeof v);
 
 const show = (v: unknown) => {
 
@@ -354,9 +352,19 @@ export function validateAll(schemaText: string, dataText: string, draft: Draft, 
     for (const e of pruneMetaErrors(ajv.errors ?? [])) {
 
       result.schemaProblems.push({ id: `meta-${e.instancePath}-${e.keyword}-${result.schemaProblems.length}`, severity: 'error',
-        message: `${friendly(e)}`, path: e.instancePath, keyword: e.keyword, ...locateError(e, s.tree) });
+        message: friendly(e), path: e.instancePath, keyword: e.keyword, ...locateError(e, s.tree) });
 
     }
+
+  }
+
+  const older = olderDraft(s.value);
+
+  if (older) {
+
+    const at = nodeRange(walk(s.tree, ['$schema']).node);
+    result.schemaProblems.push({ id: 'older-draft', severity: 'warning', path: '/$schema', keyword: '$schema', ...at,
+      message: `This schema is written for ${older}, which is checked here as ${draftLabel(draft)}. Some rules can work differently` });
 
   }
 

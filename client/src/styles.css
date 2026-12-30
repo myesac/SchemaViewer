@@ -200,6 +200,9 @@ input {
     padding: 8px 14px;
     background: var(--panel);
     border-bottom: 1px solid var(--border);
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
 }
 
 .brand {
@@ -223,27 +226,6 @@ input {
     gap: 6px;
 }
 
-.doc-name {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.doc-name input {
-    background: transparent;
-    border-color: transparent;
-    font-weight: 550;
-    field-sizing: content;
-    min-width: 80px;
-    max-width: 260px;
-}
-
-.doc-name input:hover,
-.doc-name input:focus {
-    border-color: var(--border);
-    background: var(--panel-2);
-}
-
 .dot {
     width: 8px;
     height: 8px;
@@ -253,32 +235,6 @@ input {
 
 .spacer {
     flex: 1;
-}
-
-.drafts-seg {
-    display: flex;
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 2px;
-}
-
-.drafts-seg button {
-    border: none;
-    background: transparent;
-    color: var(--muted);
-    padding: 4px 12px;
-    border-radius: 6px;
-}
-
-.drafts-seg button.on {
-    background: var(--accent-fill);
-    color: #fff;
-}
-
-.drafts-seg button:hover:not(.on) {
-    color: var(--text);
-    background: transparent;
 }
 
 .body {
@@ -296,7 +252,7 @@ input {
 
 .panes {
     flex: 1;
-    display: grid;
+    display: flex;
     min-height: 0;
 }
 
@@ -767,11 +723,6 @@ input {
     color: var(--warn);
 }
 
-.registry-date {
-    font-size: 12px;
-    color: var(--muted);
-}
-
 .backdrop {
     position: fixed;
     inset: 0;
@@ -879,35 +830,6 @@ input {
     min-height: 120px;
 }
 
-.lib-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px;
-    border-radius: 8px;
-    color: var(--muted);
-}
-
-.lib-row:hover {
-    background: var(--panel-2);
-}
-
-.lib-row.current {
-    background: var(--accent-soft);
-}
-
-.lib-name {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    color: var(--text);
-}
-
-.lib-name span {
-    color: var(--muted);
-    font-size: 12px;
-}
-
 .versions {
     margin: 0 8px 6px 34px;
     border-left: 2px solid var(--border);
@@ -920,14 +842,6 @@ input {
     padding: 4px 10px;
     color: var(--muted);
     font-size: 12px;
-}
-
-.error-banner {
-    margin: 0 16px 8px;
-    background: var(--err-soft);
-    color: var(--err);
-    padding: 8px 10px;
-    border-radius: 7px;
 }
 
 .toasts {
@@ -951,7 +865,6 @@ input {
     padding: 8px 16px;
     border-radius: 9px;
     box-shadow: var(--shadow);
-    animation: pop .15s ease-out;
 }
 
 .toast.err {
@@ -972,59 +885,7 @@ input {
     }
 }
 
-.toast {
-    animation: none;
-}
-
 /* ── Stage 2: design view ────────────────────────────── */
-.seg-ctl {
-    display: flex;
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 2px;
-}
-
-.seg-ctl button {
-    border: none;
-    background: transparent;
-    color: var(--muted);
-    padding: 4px 10px;
-    border-radius: 6px;
-}
-
-.seg-ctl button.on {
-    background: var(--accent-fill);
-    color: #fff;
-}
-
-.seg-ctl button:hover:not(.on) {
-    color: var(--text);
-    background: transparent;
-}
-
-.toggle-btn {
-    color: var(--muted);
-}
-
-.toggle-btn.on {
-    color: var(--accent);
-    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
-    background: var(--accent-soft);
-}
-
-.drafts-seg {
-    display: none;
-}
-
-.panes {
-    display: flex;
-}
-
-.pane {
-    min-width: 0;
-}
-
 .banner {
     display: flex;
     gap: 8px;
@@ -1149,6 +1010,8 @@ input {
     border-radius: 5px;
     font: 600 10px 'JetBrains Mono', Consolas, monospace;
     flex: none;
+    color: var(--c);
+    background: color-mix(in srgb, var(--c) 16%, transparent);
 }
 
 .insp-role .tpill {
@@ -1191,6 +1054,7 @@ input {
 
 .tlabel {
     font: 12px 'JetBrains Mono', Consolas, monospace;
+    color: var(--c);
 }
 
 .muted-label {
@@ -1370,15 +1234,6 @@ input {
 
 .t-const {
     --c: var(--t-const);
-}
-
-.tpill {
-    color: var(--c);
-    background: color-mix(in srgb, var(--c) 16%, transparent);
-}
-
-.tlabel {
-    color: var(--c);
 }
 
 /* context menu */
@@ -2677,11 +2532,6 @@ kbd {
     min-width: 0;
 }
 
-.ver-actions {
-    display: flex;
-    gap: 4px;
-}
-
 .diff-side {
     font-size: 13px;
     color: var(--muted);
@@ -2764,6 +2614,7 @@ kbd {
 .files-list li {
     display: flex;
     align-items: center;
+    position: relative;
 }
 
 .file-row {
@@ -2773,7 +2624,7 @@ kbd {
     gap: 6px;
     align-items: center;
     min-height: 28px;
-    padding: 2px 6px;
+    padding: 4px 8px;
     border-color: transparent;
     background: transparent;
     text-align: left;
@@ -2821,27 +2672,6 @@ kbd {
     color: var(--faint);
 }
 
-.doc-path,
-.data-path {
-    max-width: 260px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font: 13px 'JetBrains Mono', Consolas, monospace;
-}
-
-.doc-path {
-    border-color: transparent;
-    background: transparent;
-}
-
-.data-path {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--muted);
-}
-
 /* ── Toolbar: menus and narrow screens ─────────────────── */
 .menu-button {
     position: relative;
@@ -2857,12 +2687,6 @@ kbd {
 
 .toolbar .lbl {
     white-space: nowrap;
-}
-
-.toolbar {
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
 }
 
 /* Narrower windows drop the labels that icons explain, and below ~1100px the sidebar
@@ -3384,6 +3208,7 @@ input[aria-invalid='true'] {
 .promote summary {
     cursor: pointer;
     margin-bottom: 8px;
+    color: var(--muted);
 }
 
 .promoted {
@@ -3431,14 +3256,6 @@ button.small {
     border-color: var(--err);
     background: var(--err-soft);
     color: var(--err);
-}
-
-.files-list li {
-    position: relative;
-}
-
-.file-row {
-    padding: 4px 8px;
 }
 
 .file-text {
@@ -3602,6 +3419,7 @@ button.brand {
     background: var(--panel);
     text-align: left;
     align-content: start;
+    border-color: var(--border);
 }
 
 .start-card svg {
@@ -3886,14 +3704,6 @@ button.link {
 }
 
 /* ── Outlines that carry meaning, now buttons have none ── */
-.start-card {
-    border-color: var(--border);
-}
-
-.promote summary {
-    color: var(--muted);
-}
-
 .more-fields {
     margin-top: 10px;
 }

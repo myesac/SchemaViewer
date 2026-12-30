@@ -10,15 +10,14 @@
 //   • TreeNode                     → interface
 //   • Obj                          → type
 //   • isObj                        → constant
+//   • jsonType                     → constant
 //   • idOf                         → constant
 //   • getAt()                      → function
 //   • COMBINATORS                  → constant
 //   • defsKeyFor                   → constant
 //   • buildTree()                  → function
-//   • flatten()                    → function
 //   • indexTree()                  → function
 //   • nodeForPath()                → function
-//   • pointerOf                    → constant
 //   • canHaveProps                 → constant
 //   • TypeKind                     → type
 //   • typesOf()                    → function
@@ -29,7 +28,6 @@
 
 // ── Imports ─────────────────────────────────────────────
 import type { Draft } from './drafts';
-import { encodePointer } from './json-paths';
 
 export type Seg = string | number;
 export type Role = 'root' | 'property' | 'pattern' | 'additional' | 'items' | 'tuple' | 'def' | 'branch' | 'group' | 'keyword' | 'dependent';
@@ -64,6 +62,8 @@ export interface TreeNode {
 
 export type Obj = Record<string, unknown>;
 export const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
+// The JSON Schema type of a value; whole numbers are integers.
+export const jsonType = (v: unknown) => (v === null ? 'null' : Array.isArray(v) ? 'array' : Number.isInteger(v) ? 'integer' : typeof v);
 export const idOf = (path: Seg[]) => JSON.stringify(path);
 
 export function getAt(value: unknown, path: Seg[]): unknown {
@@ -222,7 +222,7 @@ export function buildTree(root: unknown, draft: Draft): TreeNode {
 
     for (const kw of ['$defs', 'definitions']) {
 
-      group(kw, kw === '$defs' ? '$defs' : 'definitions', () => map(kw, 'def', (k) => k));
+      group(kw, kw, () => map(kw, 'def', (k) => k));
 
     }
 
@@ -232,23 +232,6 @@ export function buildTree(root: unknown, draft: Draft): TreeNode {
 
   const title = isObj(root) && typeof root.title === 'string' ? root.title : 'root';
   return node([], title, 'root', root, 0);
-
-}
-
-//
-// Flatten visible nodes in display order.
-//
-export function flatten(n: TreeNode, isOpen: (n: TreeNode) => boolean, out: TreeNode[] = []): TreeNode[] {
-
-  out.push(n);
-
-  if (n.children.length && isOpen(n)) {
-
-    n.children.forEach((c) => flatten(c, isOpen, out));
-
-  }
-
-  return out;
 
 }
 
@@ -278,8 +261,6 @@ export function nodeForPath(index: Map<string, TreeNode>, path: Seg[]): TreeNode
   return undefined;
 
 }
-
-export const pointerOf = (path: Seg[]) => encodePointer(path);
 
 // ── Summaries ───────────────────────────────────────────
 export type TypeKind = 'object' | 'array' | 'string' | 'number' | 'integer' | 'boolean' | 'null' | 'ref' | 'combo' | 'any' | 'never' | 'multi' | 'const';

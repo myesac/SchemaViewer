@@ -19,6 +19,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { folderFs, type FolderFs } from './folder-fs';
+import { DEFAULT_GIT_ROOT } from '../config';
 
 // ── Types ──────────────────────────────────────────────────
 export interface GitSettings {
@@ -45,7 +46,7 @@ type Http = typeof import('isomorphic-git/http/web').default;
 
 // ── Settings (remembered on this computer) ─────────────────
 const SETTINGS_KEY = 'schema-explorer.git';
-const DEFAULTS: GitSettings = { token: '', name: '', email: '', root: 'https://github.com/myesac/' };
+const DEFAULTS: GitSettings = { token: '', name: '', email: '', root: DEFAULT_GIT_ROOT };
 
 export function loadGitSettings(): GitSettings {
 

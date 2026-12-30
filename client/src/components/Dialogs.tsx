@@ -2,13 +2,15 @@
 //  Name:    Dialogs.tsx
 //  Author:  Mark Casey
 //
-//  Purpose: Modal dialogs: new from template, save to library, and the schema library
-//           with version history.
+//  Purpose: Modal dialogs: the frame they share, new from template, save to a folder, and
+//           asking a question.
 //
 //  Exported API:
 //   • Modal()                      → function
 //   • NewDialog()                  → function
 //   • SaveDialog()                 → function
+//   • Ask                          → interface
+//   • ConfirmDialog()              → function
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────

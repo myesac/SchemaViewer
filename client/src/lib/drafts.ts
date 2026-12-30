@@ -10,6 +10,7 @@
 //   • draftUri                     → constant
 //   • draftLabel                   → constant
 //   • detectDraft()                → function
+//   • olderDraft()                 → string | undefined
 // ----------------------------------------------------------------------------------
 
 export type Draft = 'draft-07' | '2019-09' | '2020-12';
@@ -42,7 +43,7 @@ export function detectDraft(schema: unknown): Draft | null {
 
   }
 
-  if (s.includes('draft-07') || s.includes('draft-06') || s.includes('draft-04')) {
+  if (s.includes('draft-07') || olderDraft(schema)) {
 
     return 'draft-07';
 
@@ -61,5 +62,15 @@ export function detectDraft(schema: unknown): Draft | null {
   }
 
   return null;
+
+}
+
+//
+// The draft of a schema that is older than the ones supported ("draft-04"); undefined for others.
+//
+export function olderDraft(schema: unknown): string | undefined {
+
+  const s = (schema as { $schema?: unknown } | null)?.$schema;
+  return typeof s === 'string' ? /draft-0[346]/.exec(s)?.[0] : undefined;
 
 }

@@ -23,6 +23,7 @@ import {
   type Catalog, type CatalogFile, type CatalogIssue, type CatalogSchema, type CatalogTab, type CatalogVersion,
 } from '../lib/registry';
 import type { Workspace } from '../lib/workspace';
+import { count } from '../lib/text';
 
 // ── Types ──────────────────────────────────────────────────
 interface Props {
@@ -34,8 +35,6 @@ interface Props {
   onDirty(dirty: boolean): void;
   onOpenVersion(schema: CatalogSchema, version: CatalogVersion): void;
 }
-
-const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 // ── Page ───────────────────────────────────────────────────
 export function RegistryPage(p: Props) {

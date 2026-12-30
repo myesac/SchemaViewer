@@ -14,6 +14,7 @@ import { AlertTriangle, BookOpen, ChevronDown, ChevronRight, CircleCheck, Circle
 import { getKeyword } from '../lib/keywords';
 import { groupProblems } from '../lib/problem-groups';
 import type { Problem, ValidationResult } from '../lib/validator';
+import { count } from '../lib/text';
 
 interface Props {
   result: ValidationResult;
@@ -124,7 +125,7 @@ export function ProblemsPanel({ result, tab, onTab, onSchemaProblem, onDataProbl
         {tab === 'data' && entries && entries.invalid > 0 && (
           <div className="pass-bar">
             <div className="bar" aria-hidden="true"><i style={{ width: `${((entries.total - entries.invalid) / entries.total) * 100}%` }} /></div>
-            <span><strong>{entries.invalid} of {entries.total}</strong> entries{listName ? ` in “${listName}”` : ''} do not match the schema{groups.length > 0 && result.dataErrors <= list.length ? ` · ${groups.length} cause${groups.length === 1 ? '' : 's'}` : ''}</span>
+            <span><strong>{entries.invalid} of {entries.total}</strong> entries{listName ? ` in “${listName}”` : ''} do not match the schema{groups.length > 0 && result.dataErrors <= list.length ? ` · ${count(groups.length, 'cause')}` : ''}</span>
           </div>
         )}
         {list.length === 0 && <Empty tab={tab} result={result} hasData={hasData} noSchema={noSchema} />}

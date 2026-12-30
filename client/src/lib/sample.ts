@@ -15,6 +15,7 @@
 import Ajv2020 from 'ajv/dist/2020';
 import { decodePointer } from './json-paths';
 import { sampleFromPattern } from './regex-sample';
+import { findAnchorPath } from './schema-paths';
 import { COMBINATORS, getAt, isObj, typesOf, type Obj } from './schema-model';
 
 export interface SampleOptions { mode: 'required' | 'all' }
@@ -43,55 +44,8 @@ export function resolveLocalRef(root: unknown, ref: string): unknown {
 
   if (ref.startsWith('#')) {
 
-    return findAnchor(root, ref.slice(1));
-
-  }
-
-  return undefined;
-
-}
-
-function findAnchor(v: unknown, name: string): unknown {
-
-  if (Array.isArray(v)) {
-
-    for (const x of v) {
-
-      const r = findAnchor(x, name);
-
-      if (r !== undefined) {
-
-        return r;
-
-      }
-
-    }
-
-    return undefined;
-
-  }
-
-  if (!isObj(v)) {
-
-    return undefined;
-
-  }
-
-  if (v.$anchor === name || v.$dynamicAnchor === name || v.$id === `#${name}`) {
-
-    return v;
-
-  }
-
-  for (const x of Object.values(v)) {
-
-    const r = findAnchor(x, name);
-
-    if (r !== undefined) {
-
-      return r;
-
-    }
+    const path = findAnchorPath(root, ref.slice(1));
+    return path && getAt(root, path);
 
   }
 
