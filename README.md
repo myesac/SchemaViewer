@@ -71,7 +71,7 @@ The **View** menu shows and hides the panels and sidebar tabs. In windows up to 
 - `server/src/app.ts`: serves the built app, the git relay (`/git-proxy`) and a health check (`/api/health`).
 
 ## Tests
-`npm test` runs the Vitest suite (client/src/lib/__tests__).
+`npm test` runs the Vitest suites of the client (client/src/lib/__tests__) and the server (server/src/__tests__).
 
 ## Code style
-Follows the MKC coding style guide. `eslint.config.js` enforces the TypeScript rules: braces on every block, blank lines inside blocks and around control structures, single quotes, trailing commas and 2-space indentation. Every source file starts with a Name / Author / Purpose header.
+Follows the MKC coding style guide. `eslint.config.js` enforces React's rules for hooks and the TypeScript rules: braces on every block, blank lines inside blocks and around control structures, single quotes, trailing commas and 2-space indentation. Every source file starts with a Name / Author / Purpose header.
