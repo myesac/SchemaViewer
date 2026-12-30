@@ -17,6 +17,7 @@
 // ── Imports ─────────────────────────────────────────────
 import type { Request, RequestHandler, Response } from 'express';
 import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 
 // ── Constants ──────────────────────────────────────────────
 const ALLOWED_HOSTS = new Set(['github.com']);
@@ -71,9 +72,14 @@ export function gitProxy(): RequestHandler {
 
     }
 
+    // Stops the request to GitHub when the browser goes away.
+    const gone = new AbortController();
+    res.on('close', () => gone.abort());
+
     try {
 
       const upstream = await fetch(target, {
+        signal:   gone.signal,
         method:   req.method,
         headers,
         body:     isRefs ? undefined : (Readable.toWeb(req) as ReadableStream),
@@ -99,7 +105,7 @@ export function gitProxy(): RequestHandler {
 
       if (upstream.body) {
 
-        Readable.fromWeb(upstream.body as never).pipe(res);
+        await pipeline(Readable.fromWeb(upstream.body as never), res);
 
       } else {
 
@@ -109,7 +115,16 @@ export function gitProxy(): RequestHandler {
 
     } catch {
 
-      res.status(502).json({ error: 'Could not reach GitHub' });
+      // Part of the answer may be sent already: cut the connection, so git sees a failure.
+      if (res.headersSent || res.destroyed) {
+
+        res.destroy();
+
+      } else {
+
+        res.status(502).json({ error: 'Could not reach GitHub' });
+
+      }
 
     }
 

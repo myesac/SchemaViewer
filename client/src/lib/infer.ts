@@ -10,6 +10,7 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
+import { fullFormats } from 'ajv-formats/dist/formats';
 import { draftUri, type Draft } from './drafts';
 import type { Obj } from './schema-model';
 
@@ -30,7 +31,9 @@ export interface InferOptions {
   title?: string;
 }
 
-const FORMAT_TESTS: [string, RegExp][] = [
+// What a value of each format looks like. The validator's own check decides in the end, so a schema
+// never gets a format that its samples do not pass, e.g. a date-time without a time zone.
+const FORMAT_TESTS: [keyof typeof fullFormats, RegExp][] = [
   ['date-time', /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/i],
   ['date', /^\d{4}-\d{2}-\d{2}$/],
   ['time', /^\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/i],
@@ -40,6 +43,14 @@ const FORMAT_TESTS: [string, RegExp][] = [
   ['ipv4', /^(\d{1,3}\.){3}\d{1,3}$/],
 ];
 
+function passesFormat(name: keyof typeof fullFormats, v: string): boolean {
+
+  const f = fullFormats[name] as RegExp | ((v: string) => boolean) | { validate: RegExp | ((v: string) => boolean) };
+  const test = typeof f === 'object' && 'validate' in f ? f.validate : f;
+  return typeof test === 'function' ? test(v) : test.test(v);
+
+}
+
 const kindOf = (v: unknown) => (v === null ? 'null' : Array.isArray(v) ? 'array' : Number.isInteger(v) ? 'integer' : typeof v);
 
 function inferValues(values: unknown[], o: InferOptions): Obj {
@@ -48,7 +59,9 @@ function inferValues(values: unknown[], o: InferOptions): Obj {
 
   for (const v of values) {
 
-    const k = kindOf(v); byKind.set(k, [...(byKind.get(k) ?? []), v]);
+    const k = kindOf(v);
+    const found = byKind.get(k);
+    found ? found.push(v) : byKind.set(k, [v]);
 
   }
 
@@ -102,6 +115,12 @@ function inferValues(values: unknown[], o: InferOptions): Obj {
 
       s.type = [s.type as string, 'null'];
 
+      if (Array.isArray(s.enum)) {
+
+        s.enum.push(null);
+
+      }
+
     }
 
     return s;
@@ -125,7 +144,7 @@ function inferString(vs: string[], o: InferOptions): Obj {
 
   if (o.formats) {
 
-    const f = FORMAT_TESTS.find(([, re]) => vs.every((v) => re.test(v)));
+    const f = FORMAT_TESTS.find(([name, re]) => vs.every((v) => re.test(v) && passesFormat(name, v)));
 
     if (f) {
 
@@ -153,21 +172,7 @@ function inferString(vs: string[], o: InferOptions): Obj {
 
 function inferObject(objs: Obj[], o: InferOptions): Obj {
 
-  const keys: string[] = [];
-
-  for (const ob of objs) {
-
-    for (const k of Object.keys(ob)) {
-
-      if (!keys.includes(k)) {
-
-        keys.push(k);
-
-      }
-
-    }
-
-  }
+  const keys = [...new Set(objs.flatMap(Object.keys))];
 
   const properties: Obj = {};
 

@@ -3,8 +3,8 @@
 //  Author:  Mark Casey
 //
 //  Purpose: Main-thread side of the validation worker. Sends the latest texts, keeps
-//           only the newest answer, and falls back to validating in place if workers
-//           are unavailable.
+//           only the newest answer, and falls back to validating in place if the worker
+//           cannot start or stops. A check that fails is reported as a problem.
 //
 //  Exported API:
 //   • ValidationRequest            → interface
@@ -34,8 +34,9 @@ interface Reply { id: number; result?: ValidationResult; error?: string }
 // ── Client ─────────────────────────────────────────────────
 //
 // Creates a validator. onResult receives the result of the newest request only.
+// @param makeWorker - starts the worker; replaced in tests
 //
-export function createValidationClient(onResult: (r: ValidationResult) => void) {
+export function createValidationClient(onResult: (r: ValidationResult) => void, makeWorker: () => Worker = () => new ValidatorWorker()) {
 
   let worker: Worker | null = null;
   let nextId = 0;
@@ -44,6 +45,31 @@ export function createValidationClient(onResult: (r: ValidationResult) => void) 
   let version = 0;
 
   let started = false;
+  let last: Parameters<typeof validateAll> | null = null;      // the newest request
+
+  // Never leaves the result of an earlier text on screen when a check fails.
+  const failed = (message: string) => onResult({
+    schemaProblems: [{ id: 'failed', severity: 'error', message: `Could not validate: ${message}`, path: '', offset: 0, length: 1 }],
+    dataProblems: [], schemaUsable: false, dataValid: null, dataErrors: 0, entries: null, loadingRefs: false,
+  });
+
+  const validateHere = (args: Parameters<typeof validateAll>) => {
+
+    let result: ValidationResult;
+
+    try {
+
+      result = validateAll(...args);
+
+    } catch (e) {
+
+      failed((e as Error).message); return;
+
+    }
+
+    onResult(result);
+
+  };
 
   // Started on first use, and again after dispose(): React's development mode unmounts and
   // remounts the app once, which must not leave it without a validator.
@@ -54,7 +80,7 @@ export function createValidationClient(onResult: (r: ValidationResult) => void) 
 
     try {
 
-      worker = new ValidatorWorker();
+      worker = makeWorker();
 
       worker.onmessage = (e: MessageEvent<Reply>) => {
 
@@ -70,7 +96,22 @@ export function createValidationClient(onResult: (r: ValidationResult) => void) 
 
         } else {
 
-          console.error('Validation failed:', e.data.error);
+          failed(e.data.error ?? 'unknown error');
+
+        }
+
+      };
+
+      // The worker's file could not be loaded, or it stopped: carry on without it.
+      worker.onerror = (e) => {
+
+        console.warn('Validation worker stopped, validating on the main thread:', e.message);
+        worker?.terminate();
+        worker = null;
+
+        if (last) {
+
+          validateHere(last);
 
         }
 
@@ -92,9 +133,11 @@ export function createValidationClient(onResult: (r: ValidationResult) => void) 
 
     }
 
+    last = [schemaText, dataText, draft, externals, baseUri, listId];
+
     if (!worker) {
 
-      onResult(validateAll(schemaText, dataText, draft, externals, baseUri, listId));
+      validateHere(last);
       return;
 
     }
@@ -116,7 +159,7 @@ export function createValidationClient(onResult: (r: ValidationResult) => void) 
   const dispose = () => {
 
     worker?.terminate();
-    worker = null; started = false;
+    worker = null; started = false; last = null;
 
   };
 

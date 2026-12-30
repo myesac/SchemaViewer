@@ -170,6 +170,41 @@ describe('inference and diff', () => {
 
   });
 
+  it.each([
+    ['a date-time without a time zone', ['2024-05-01T12:30:00']],
+    ['a date-time without seconds', ['2024-05-01T12:30Z']],
+    ['a time without a time zone', ['12:30']],
+    ['a date that does not exist', ['2024-13-45']],
+    ['an IP address out of range', ['999.1.1.1']],
+    ['an email with accents', ['jos\u00e9@example.com']],
+    ['repeated values with nulls', ['a', 'a', 'b', 'b', null]],
+    ['numbers with nulls', [1, 2.5, null]],
+    ['mixed kinds', [1, 'a', { b: [1, 'x'] }, [null]]],
+    ['real formats', ['2024-05-01T12:30:00Z', '2024-05-01 12:30:00+02:00']],
+  ])('infers a schema that accepts its own samples: %s', (_name, samples) => {
+
+    for (const enums of [true, false]) {
+
+      const s = JSON.stringify(inferSchema(samples, '2020-12', { required: 'present', formats: true, closed: true, enums }));
+
+      for (const sample of samples) {
+
+        expect(validateAll(s, JSON.stringify(sample), '2020-12')).toMatchObject({ schemaProblems: [], dataValid: true });
+
+      }
+
+    }
+
+  });
+
+  it('infers from a long list quickly', () => {
+
+    const start = performance.now();
+    inferSchema([Array.from({ length: 100_000 }, (_, i) => i)], '2020-12', { required: 'present', formats: true, closed: false, enums: false });
+    expect(performance.now() - start).toBeLessThan(2000);
+
+  });
+
   it('lists changes between two documents', () => {
 
     expect(diffJson({ a: 1 }, { a: 2, b: 1 })).toHaveLength(2);
