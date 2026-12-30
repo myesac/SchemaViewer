@@ -12,7 +12,8 @@
 // ── Imports ─────────────────────────────────────────────
 import { fullFormats } from 'ajv-formats/dist/formats';
 import { draftUri, type Draft } from './drafts';
-import { jsonType, type Obj } from './schema-model';
+import { areAlike } from './sample-lists';
+import { isObj, jsonType, type Obj } from './schema-model';
 
 export interface InferOptions {
   //
@@ -28,8 +29,17 @@ export interface InferOptions {
   // Turn small sets of repeated strings into enums.
   //
   enums: boolean;
+  //
+  // Objects keyed by a name that differs from sample to sample, e.g. { "ACA-Main": {…} }, get one
+  // schema for any name, instead of a property for each name seen.
+  //
+  names?: boolean;
   title?: string;
 }
+
+// When the keys of an object count as names: at least so many, each in this share of the samples on average.
+const MIN_NAMES = 4;
+const MAX_SHARE = 0.35;
 
 // What a value of each format looks like. The validator's own check decides in the end, so a schema
 // never gets a format that its samples do not pass, e.g. a date-time without a time zone.
@@ -167,10 +177,26 @@ function inferString(vs: string[], o: InferOptions): Obj {
 
 }
 
+// The keys that are names, not properties: there are many, each is in few of the samples, and their values
+// are objects that look the same. Other properties can be beside them.
+function nameKeys(objs: Obj[], keys: string[]): string[] {
+
+  const names = keys.filter((k) => {
+
+    const values = objs.filter((ob) => k in ob).map((ob) => ob[k]);
+    return values.length <= objs.length / 2 && values.every(isObj);
+
+  });
+  const values = objs.flatMap((ob) => names.filter((k) => k in ob).map((k) => ob[k]));
+  return names.length >= MIN_NAMES && values.length <= objs.length * names.length * MAX_SHARE && areAlike(values) ? names : [];
+
+}
+
 function inferObject(objs: Obj[], o: InferOptions): Obj {
 
-  const keys = [...new Set(objs.flatMap(Object.keys))];
-
+  const all = [...new Set(objs.flatMap(Object.keys))];
+  const names = new Set(o.names ? nameKeys(objs, all) : []);
+  const keys = all.filter((k) => !names.has(k));
   const properties: Obj = {};
 
   for (const k of keys) {
@@ -179,7 +205,7 @@ function inferObject(objs: Obj[], o: InferOptions): Obj {
 
   }
 
-  const s: Obj = { type: 'object', properties };
+  const s: Obj = keys.length || !names.size ? { type: 'object', properties } : { type: 'object' };
   const req = o.required === 'none' ? [] : o.required === 'all' ? keys : keys.filter((k) => objs.every((ob) => k in ob));
 
   if (req.length) {
@@ -188,7 +214,11 @@ function inferObject(objs: Obj[], o: InferOptions): Obj {
 
   }
 
-  if (o.closed) {
+  if (names.size) {
+
+    s.additionalProperties = inferValues(objs.flatMap((ob) => Object.keys(ob).filter((k) => names.has(k)).map((k) => ob[k])), o);
+
+  } else if (o.closed) {
 
     s.additionalProperties = false;
 

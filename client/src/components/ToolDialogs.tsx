@@ -6,6 +6,7 @@
 //
 //  Exported API:
 //   • InferDialog()                → function
+//   • InferFields()                → function
 //   • MigrateDialog()              → function
 // ----------------------------------------------------------------------------------
 
@@ -26,7 +27,7 @@ export function InferDialog({ dataText, draft, onApply, onClose }: {
   const [source, setSource] = useState(dataText.trim() ? 'data' : 'paste');
   const [pasted, setPasted] = useState('');
   const [listId, setListId] = useState('');      // '' = the whole document is one sample
-  const [o, setO] = useState<InferOptions>({ required: 'present', formats: true, closed: false, enums: false, title: '' });
+  const [o, setO] = useState<InferOptions>({ required: 'present', formats: true, closed: false, enums: false, names: true, title: '' });
   const text = source === 'data' ? dataText : pasted;
   const parsed = useMemo(() => parseJson(text), [text]);
   const ok = text.trim() && !parsed.errors.length;
@@ -65,15 +66,7 @@ export function InferDialog({ dataText, draft, onApply, onClose }: {
               </select>
             </label>
             {!lists.length && <p className="hint">{noLists}</p>}
-            <label>Title<input value={o.title} onChange={(e) => setO({ ...o, title: e.target.value })} placeholder="optional" /></label>
-            <label>Required properties
-              <select value={o.required} onChange={(e) => setO({ ...o, required: e.target.value as InferOptions['required'] })}>
-                <option value="present">Present in every sample</option><option value="all">All properties</option><option value="none">None</option>
-              </select>
-            </label>
-            <Check label="Detect formats (date, email, uuid…)" v={o.formats} set={(v) => setO({ ...o, formats: v })} />
-            <Check label="Detect enums from repeated values" v={o.enums} set={(v) => setO({ ...o, enums: v })} />
-            <Check label="Disallow extra properties" v={o.closed} set={(v) => setO({ ...o, closed: v })} />
+            <InferFields value={o} onChange={setO} />
           </div>
           <pre className="tool-preview">{preview ? JSON.stringify(preview, null, 2) : 'The preview appears here.'}</pre>
         </div>
@@ -83,6 +76,26 @@ export function InferDialog({ dataText, draft, onApply, onClose }: {
         </div>
       </div>
     </Modal>
+  );
+
+}
+
+// How the schema is made. samples: what one sample is called.
+export function InferFields({ value: o, onChange, samples = 'sample' }: { value: InferOptions; onChange(o: InferOptions): void; samples?: string }) {
+
+  return (
+    <>
+      <label>Title<input value={o.title} onChange={(e) => onChange({ ...o, title: e.target.value })} placeholder="optional" /></label>
+      <label>Required properties
+        <select value={o.required} onChange={(e) => onChange({ ...o, required: e.target.value as InferOptions['required'] })}>
+          <option value="present">Present in every {samples}</option><option value="all">All properties</option><option value="none">None</option>
+        </select>
+      </label>
+      <Check label="Detect formats (date, email, uuid…)" v={o.formats} set={(v) => onChange({ ...o, formats: v })} />
+      <Check label="Treat names that vary as keys, e.g. “ACA-Main”" v={!!o.names} set={(v) => onChange({ ...o, names: v })} />
+      <Check label="Detect enums from repeated values" v={o.enums} set={(v) => onChange({ ...o, enums: v })} />
+      <Check label="Disallow extra properties" v={o.closed} set={(v) => onChange({ ...o, closed: v })} />
+    </>
   );
 
 }

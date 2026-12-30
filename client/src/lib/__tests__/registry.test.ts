@@ -69,6 +69,27 @@ describe('writing a release', () => {
 
   });
 
+  const examples = [{ path: 'v/1.0.0/examples/AAL.json', content: 'a' }, { path: 'v/1.0.0/examples/ACA.json', content: 'b' }];
+
+  it('releases the examples with the schema, and takes them all back when that fails', async () => {
+
+    const { ws, text } = open({ 'v/1.0.0/examples/ACA.json': 'old' });
+    await expect(writeRelease(ws, 'v/1.0.0/a.json', 'new', false, ok, examples)).rejects.toThrow('ACA.json already exists');
+    await expect(writeRelease(ws, 'v/1.0.0/a.json', 'new', true, fail, examples)).rejects.toThrow('catalog');
+    expect([await ws.list('v/1.0.0'), await ws.list('v/1.0.0/examples'), text('v/1.0.0/examples/ACA.json')]).toEqual([[], ['ACA.json'], 'old']);
+    await writeRelease(ws, 'v/1.0.0/a.json', 'new', true, ok, examples);
+    expect([text('v/1.0.0/a.json'), text('v/1.0.0/examples/AAL.json'), text('v/1.0.0/examples/ACA.json')]).toEqual(['new', 'a', 'b']);
+
+  });
+
+  it('does not mix the examples with files of something else', async () => {
+
+    const { ws } = open({ 'v/1.0.0/examples/BAW.json': '{}' });
+    await expect(writeRelease(ws, 'v/1.0.0/a.json', 'new', true, ok, examples)).rejects.toThrow('BAW.json');
+    expect(await ws.has('v/1.0.0/a.json')).toBe(false);
+
+  });
+
   it('changes nothing when the existing file cannot be read', async () => {
 
     const { ws, text } = open({ 'a.json': 'old' });

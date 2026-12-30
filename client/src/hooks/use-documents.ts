@@ -181,6 +181,34 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
 
   };
 
+  //
+  // One of the files of the Airline files page. Its data is a single airline, so the whole file is
+  // checked. Opening the schema keeps that page on screen.
+  //
+  const openToCheck = async (file: WorkspaceFile, kind: Kind) => {
+
+    if (!(await confirmDiscard(kind)) || !workspace) {
+
+      return;
+
+    }
+
+    if (kind === 'data') {
+
+      await loadFile(file, 'data'); setChosenList(''); return;
+
+    }
+
+    await attempt(async () => {
+
+      const text = await workspace.read(file.path);
+      setDraft(detectDraft(parseJson(text).value) ?? draft); setChosenList('');
+      replace('schema', { text, saved: text, path: file.path, name: file.name });
+
+    }, file.path);
+
+  };
+
   const openWsFile = async (file: WorkspaceFile, kind: Kind) => await confirmDiscard(kind) && await loadFile(file, kind);
 
   // Opens a released schema to check data against, or to start a new version from.
@@ -289,6 +317,23 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
     replace('schema', { text: pretty(value), saved: '', name: (value as { title?: string }).title || 'Untitled' });
     setChosenList(listId || undefined); setDialog(null); onOpened('schema', false);
     notify('Schema created as a new document. Save it to write it to a file.');
+
+  };
+
+  //
+  // A schema made from the airline files of a main file, with the first of them as the data.
+  //
+  const newFromFiles = async (value: object, from: string, first: WorkspaceFile | undefined) => {
+
+    if (!workspace || !(await confirmDiscardBoth())) {
+
+      return;
+
+    }
+
+    const text = first ? await workspace.read(first.path) : '';
+    setDocs({ schema: { text: pretty(value), saved: '', name: (value as { title?: string }).title || 'Untitled', from }, data: { text, saved: text, name: first?.name ?? '', path: first?.path } });
+    setChosenList('');
 
   };
 
@@ -489,7 +534,7 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
 
   return {
     schema, data, dirty, setText, draft, setDraft, switchDraft, chosenList, chooseList, reloadPath,
-    openWsFile, openVersion, openFile, dropFile, newSchema, newFromTemplate, newData, newInferred, startCheck, startCreate, startSample,
+    openWsFile, openVersion, openFile, dropFile, newSchema, newFromTemplate, newData, newInferred, newFromFiles, openToCheck, setFrom: (from: string) => patch('schema', { from }), startCheck, startCreate, startSample,
     download, askWhere, save, saveAll, saveAs, reloadFromDisk,
   };
 

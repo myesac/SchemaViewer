@@ -42,6 +42,7 @@ type Writable = { write(data: string): Promise<void>; close(): Promise<void> };
 const DB_NAME     = 'schema-explorer';
 const STORE       = 'handles';
 const SKIP_DIRS   = new Set(['node_modules', '.git', 'dist', 'build']);
+const WRITE_TOGETHER = 8;
 export const MAX_FILES = 2_000;
 const MAX_BYTES   = 5 * 1024 * 1024;
 
@@ -188,6 +189,28 @@ export class Workspace {
 
   }
 
+  //
+  // Writes many files, a few at a time.
+  // @throws the first error, once nothing is being written any more
+  //
+  async writeAll(files: { path: string; content: string }[], onProgress?: (done: number) => void): Promise<void> {
+
+    for (let i = 0; i < files.length; i += WRITE_TOGETHER) {
+
+      onProgress?.(i);
+      const results = await Promise.allSettled(files.slice(i, i + WRITE_TOGETHER).map((f) => this.write(f.path, f.content)));
+      const failed = results.find((r) => r.status === 'rejected');
+
+      if (failed) {
+
+        throw failed.reason;
+
+      }
+
+    }
+
+  }
+
   async remove(path: string): Promise<void> {
 
     const parts = path.split('/');
@@ -213,6 +236,30 @@ export class Workspace {
       if (e.kind === 'directory' && !e.name.startsWith('.')) {
 
         out.push(e.name);
+
+      }
+
+    }
+
+    return out.sort();
+
+  }
+
+  // The names of the files directly inside a folder, now on disk; none if there is no such folder.
+  async list(folder: string): Promise<string[]> {
+
+    const dir = await this.dirHandle(folder.split('/').filter(Boolean)).catch(() => null) as DirHandle | null;
+    const out: string[] = [];
+
+    if (dir) {
+
+      for await (const e of dir.values()) {
+
+        if (e.kind === 'file') {
+
+          out.push(e.name);
+
+        }
 
       }
 

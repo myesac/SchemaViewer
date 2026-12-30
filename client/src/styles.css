@@ -3406,7 +3406,7 @@ button.brand {
 
 .start-cards {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
     gap: 14px;
     width: 100%;
 }
@@ -3706,4 +3706,147 @@ button.link {
 /* ── Outlines that carry meaning, now buttons have none ── */
 .more-fields {
     margin-top: 10px;
+}
+
+/* ── Airline files page ──────────────────────────────── */
+.main-file {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.steps {
+    display: grid;
+    width: 100%;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.step {
+    display: flex;
+    gap: 14px;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--panel);
+}
+
+.step.now {
+    border-color: var(--accent);
+}
+
+.step.failed {
+    border-color: var(--err);
+}
+
+.step-no {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--raised);
+    font-weight: 650;
+}
+
+.step.now .step-no {
+    background: var(--accent-fill);
+    color: #fff;
+}
+
+.step.done .step-no {
+    background: var(--ok-soft);
+    color: var(--ok);
+}
+
+.step-body {
+    display: grid;
+    flex: 1;
+    gap: 10px;
+    min-width: 0;
+}
+
+.step-body h2 {
+    margin: 3px 0 0;
+    font-size: 14px;
+}
+
+.step-body p {
+    margin: 0;
+}
+
+.step-text {
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+.step-body summary {
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.step-field,
+.step-options > label:not(.check) {
+    display: grid;
+    gap: 4px;
+    max-width: 380px;
+    color: var(--muted);
+}
+
+.step-options {
+    display: grid;
+    gap: 8px;
+}
+
+.icaos,
+.gone {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 4px 12px;
+}
+
+.icaos {
+    max-height: 220px;
+    margin-top: 8px;
+    overflow: auto;
+}
+
+.gone {
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.gone legend {
+    padding: 0 4px;
+    color: var(--muted);
+}
+
+.causes {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.causes li {
+    display: flex;
+    gap: 8px;
+}
+
+.causes svg {
+    flex: none;
+    margin-top: 2px;
+    color: var(--err);
+}
+
+.causes code {
+    margin-left: 8px;
+    color: var(--muted);
 }

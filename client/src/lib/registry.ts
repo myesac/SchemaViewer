@@ -10,7 +10,7 @@
 //   • Subscriber, CatalogVersion, CatalogSchema, Catalog → interfaces
 //   • CatalogFile                  → interface
 //   • CatalogIssue                 → interface
-//   • Promotion                    → interface
+//   • Promotion, Example           → interfaces
 //   • parseCatalog()               → Catalog | null
 //   • loadCatalog()                → Promise<CatalogFile | null>
 //   • saveCatalog()                → Promise<CatalogFile>
@@ -98,7 +98,11 @@ export interface Promotion {
   breaking:    boolean;
   latest:      boolean;
   subscribers: Subscriber[];
+  examples?:   string[];          // paths of the example files, as in the catalog
 }
+
+// A file that is released with a schema.
+export interface Example { path: string; content: string }
 
 // ── Constants ──────────────────────────────────────────────
 const CATALOG_PATH = 'registry/catalog.json';
@@ -440,7 +444,7 @@ export function promote(catalog: Catalog, p: Promotion): Catalog {
     : catalog.schemas[p.schema];
   const d = versionDefaults(catalog, base, p.version);
   const added: CatalogVersion = { version: p.version, major: d.major, url: d.url, source_path: d.source_path, git_tag: d.git_tag,
-    released: p.released, deprecated: false, breaking: p.breaking, examples: [] };
+    released: p.released, deprecated: false, breaking: p.breaking, examples: p.examples ?? [] };
 
   // Newest first, leaving the order of the others alone.
   const at = base.versions.findIndex((v) => compareVersions(v.version, p.version) < 0);
@@ -454,32 +458,51 @@ export function promote(catalog: Catalog, p: Promotion): Catalog {
 }
 
 //
-// Writes the schema file of a new version, then the catalog. If the catalog cannot be saved, the
-// schema file is put back as it was.
+// Writes the schema file of a new version and its examples, then the catalog. If any of them cannot
+// be saved, all files are put back as they were.
 // @param replace     - the user agreed to replace a file that is already there
 // @param saveCatalog - saves the catalog with the new version in it
+// @param examples    - files that go with it, all in one folder
 //
-export async function writeRelease(ws: Workspace, path: string, content: string, replace: boolean, saveCatalog: () => Promise<void>): Promise<void> {
+export async function writeRelease(ws: Workspace, path: string, content: string, replace: boolean, saveCatalog: () => Promise<void>, examples: Example[] = []): Promise<void> {
 
-  // Looked up now, as the file may have appeared since the dialog last checked. A file that is there
-  // but cannot be read stops everything here, before anything is changed.
-  const before = await ws.has(path) ? await ws.read(path) : null;
+  const files = [{ path, content }, ...examples];
+  const folder = examples[0]?.path.slice(0, examples[0].path.lastIndexOf('/'));
+  const others = folder ? (await ws.list(folder)).filter((n) => !examples.some((x) => x.path.toLowerCase() === `${folder}/${n}`.toLowerCase())) : [];
 
-  if (before !== null && !replace) {
+  if (others.length) {
 
-    throw new Error(`${path} already exists. Tick the box to replace it, or choose another version.`);
+    throw new Error(`${folder} already has files that are not part of this release, such as ${others[0]}. Remove them, or choose another version.`);
 
   }
 
-  await ws.write(path, content);
+  // Looked up now, as a file may have appeared since the dialog last checked. A file that is there
+  // but cannot be read stops everything here, before anything is changed.
+  const before: (string | null)[] = [];
+
+  for (const f of files) {
+
+    before.push(await ws.has(f.path) ? await ws.read(f.path) : null);
+
+  }
+
+  const taken = before.findIndex((x) => x !== null);
+
+  if (taken >= 0 && !replace) {
+
+    throw new Error(`${files[taken].path} already exists. Tick the box to replace it, or choose another version.`);
+
+  }
 
   try {
 
+    await ws.writeAll(files);
     await saveCatalog();
 
   } catch (e) {
 
-    await (before === null ? ws.remove(path) : ws.write(path, before));
+    // Every file goes back to how it was, even if one of them cannot.
+    await Promise.allSettled(files.map((f, i) => (before[i] === null ? ws.remove(f.path) : ws.write(f.path, before[i]))));
     throw e;
 
   }

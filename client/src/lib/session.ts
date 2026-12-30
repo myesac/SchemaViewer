@@ -26,7 +26,8 @@ const SESSION_KEY = 'schema-explorer.session.v1';
 // path: the file in the open folder (relative), when the document has been saved there.
 // released: a schema version opened from the ADF registry. It has no path, so Save asks for a new file
 // instead of changing the released one.
-export interface Doc { path?: string; name: string; released?: { schema: string; version: string; path: string } }
+// from: the main file whose airline files the schema was made from; see airline-files.ts.
+export interface Doc { path?: string; name: string; released?: { schema: string; version: string; path: string }; from?: string }
 export type SideTab = 'inspector' | 'help' | 'files' | 'git';
 export interface Session {
   schemaText: string; dataText: string; draft: Draft; doc: Doc; savedText: string; theme: 'dark' | 'light'; helpOpen: boolean;
@@ -85,7 +86,7 @@ export function loadSession(): Session {
     const sample = example();
     const s: Session = { ...defaultSession(), ...JSON.parse(localStorage.getItem(SESSION_KEY) ?? '{}') };
     // Sessions from the server-library era identified documents by id.
-    s.doc = { name: s.doc?.name ?? 'Untitled', path: s.doc?.path, released: s.doc?.released };
+    s.doc = { name: s.doc?.name ?? 'Untitled', path: s.doc?.path, released: s.doc?.released, from: s.doc?.from };
 
     // Earlier versions stored the untouched sample as unsaved.
     if (!s.doc.path && s.schemaText === sample.schemaText) {

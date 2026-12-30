@@ -51,9 +51,12 @@ type Step = string | typeof EACH | typeof ENTRY;
 // True for an object used as a list, keyed by a code or name, e.g. { "AAL": {…}, "ACA": {…} }:
 // every value is an object, and most of their properties are shared.
 //
-function isKeyedList(ob: Obj): boolean {
+const isKeyedList = (ob: Obj) => areAlike(Object.values(ob));
 
-  const entries = Object.values(ob);
+//
+// True for two or more objects that mostly have the same properties.
+//
+export function areAlike(entries: unknown[]): boolean {
 
   if (entries.length < 2 || !entries.every(isObj)) {
 

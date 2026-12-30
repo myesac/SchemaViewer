@@ -7,12 +7,14 @@
 //
 //  Exported API:
 //   • StartPage()                  → function
+//   • FolderGate(), OptionList(), fileOption() → shared with the Airline files page
+//   • GateProps                    → interface
 //   • SchemaChoice                 → type
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
 import { useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, Braces, FileJson, FolderOpen, Library, ListChecks, Search, WandSparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Braces, FileJson, FolderOpen, Library, ListChecks, Plane, Search, WandSparkles } from 'lucide-react';
 import type { RegistryState } from '../hooks/use-registry';
 import { otherVersion, type CatalogSchema, type CatalogVersion } from '../lib/registry';
 import { MAX_FILES, type Workspace, type WorkspaceFile } from '../lib/workspace';
@@ -20,15 +22,19 @@ import { MAX_FILES, type Workspace, type WorkspaceFile } from '../lib/workspace'
 // ── Types ──────────────────────────────────────────────────
 export type SchemaChoice = { file: WorkspaceFile } | { schema: CatalogSchema; version: CatalogVersion };
 
-interface Props {
+export interface GateProps {
   workspace:   Workspace | null;
   needsAccess: boolean;            // a remembered folder is waiting for the user to allow access
   supported:   boolean;            // the browser can open folders
   files:       WorkspaceFile[];
-  registry:    RegistryState;
-  current:     string;             // what is open now, to go back to; '' = nothing
   onOpenFolder(): void;
   onReconnect(): void;
+}
+
+interface Props extends GateProps {
+  registry:    RegistryState;
+  current:     string;             // what is open now, to go back to; '' = nothing
+  onAirlines(): void;
   onCheck(data: WorkspaceFile, schema: SchemaChoice): void;
   onCreate(data: WorkspaceFile): void;
   onSingleFile(create: boolean): void;
@@ -82,6 +88,7 @@ export function StartPage(p: Props) {
         <div className="start-cards">
           <Card icon={<ListChecks size={22} />} title="Check a data file" text="See which entries do not match a schema, and why." onClick={() => begin('check')} />
           <Card icon={<WandSparkles size={22} />} title="Create a schema from data" text="Let the app write the first version from a JSON file." onClick={() => begin('create')} />
+          <Card icon={<Plane size={22} />} title="Schema from an airline file" text="Split a file by ICAO, make one schema for all airlines, and release them together." onClick={p.onAirlines} />
           <Card icon={<Library size={22} />} title="Open the ADF Registry" text="Released schemas, their versions and subscribers." onClick={p.onRegistry} />
         </div>
         <div className="start-more">
@@ -100,18 +107,33 @@ function Card({ icon, title, text, onClick }: { icon: ReactNode; title: string; 
 
 }
 
+// Asks for the folder to work in, or for access to the remembered one.
+export function FolderGate(p: GateProps) {
+
+  return (
+    <div className="gate">
+      <p>{p.workspace ? `The browser needs your OK to use “${p.workspace.name}” again.` : 'Choose the folder with your JSON files. It is remembered for next time, and the files stay on your computer.'}</p>
+      <div className="btn-row">
+        {p.workspace && <button className="primary" onClick={p.onReconnect}><FolderOpen size={14} /> Reconnect “{p.workspace.name}”</button>}
+        <button className={p.workspace ? '' : 'primary'} onClick={p.onOpenFolder}><FolderOpen size={14} /> Choose folder…</button>
+      </div>
+    </div>
+  );
+
+}
+
 // ── Choosing files ─────────────────────────────────────────
+export const fileOption = (f: WorkspaceFile): Option<WorkspaceFile> => {
+
+  const cut = f.path.lastIndexOf('/');
+  return { id: f.path, name: f.path.slice(cut + 1), detail: cut > 0 ? f.path.slice(0, cut) : '', value: f };
+
+};
+
 function Pick(p: Props & { task: Task; onBack(): void }) {
 
   const [data, setData] = useState<WorkspaceFile>();
   const [schema, setSchema] = useState<{ id: string; value: SchemaChoice }>();
-
-  const fileOption = (f: WorkspaceFile): Option<WorkspaceFile> => {
-
-    const cut = f.path.lastIndexOf('/');
-    return { id: f.path, name: f.path.slice(cut + 1), detail: cut > 0 ? f.path.slice(0, cut) : '', value: f };
-
-  };
 
   const released = (p.registry.file?.catalog.schemas ?? []).flatMap((s) => s.versions
     .filter((v) => v.source_path && !p.registry.missing.has(v.source_path) && !otherVersion(v))
@@ -138,13 +160,7 @@ function Pick(p: Props & { task: Task; onBack(): void }) {
       <button className="ghost" onClick={p.onBack}><ArrowLeft size={14} /> Back</button>
       <h1>{p.task === 'check' ? 'Check a data file' : 'Create a schema from data'}</h1>
       {!p.workspace || p.needsAccess ? (
-        <div className="gate">
-          <p>{p.workspace ? `The browser needs your OK to use “${p.workspace.name}” again.` : 'Choose the folder with your JSON files. It is remembered for next time, and the files stay on your computer.'}</p>
-          <div className="btn-row">
-            {p.workspace && <button className="primary" onClick={p.onReconnect}><FolderOpen size={14} /> Reconnect “{p.workspace.name}”</button>}
-            <button className={p.workspace ? '' : 'primary'} onClick={p.onOpenFolder}><FolderOpen size={14} /> Choose folder…</button>
-          </div>
-        </div>
+        <FolderGate {...p} />
       ) : (
         <>
           <p className="hint">Files in “{p.workspace.name}” · <button className="link" onClick={p.onOpenFolder}>use another folder</button>{p.workspace.truncated && ` · only the first ${MAX_FILES.toLocaleString()} JSON files are listed`}</p>
@@ -162,7 +178,7 @@ function Pick(p: Props & { task: Task; onBack(): void }) {
 
 }
 
-function OptionList<T>({ title, icon, options, picked, none, onPick }: { title: string; icon: ReactNode; options: Option<T>[]; picked?: string; none: string; onPick(o: Option<T>): void }) {
+export function OptionList<T>({ title, icon, options, picked, none, onPick }: { title: string; icon: ReactNode; options: Option<T>[]; picked?: string; none: string; onPick(o: Option<T>): void }) {
 
   const [filter, setFilter] = useState('');
   const q = filter.trim().toLowerCase();

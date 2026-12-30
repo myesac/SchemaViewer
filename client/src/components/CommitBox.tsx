@@ -104,7 +104,7 @@ export function CommitBox({ ws, paths, suggested }: { ws: Workspace; paths: stri
     <div className="commit-box">
       <label>Commit message<input value={message} onChange={(e) => setMessage(e.target.value)} disabled={!!busy} /></label>
       <button type="button" className="primary" disabled={!!busy || !message.trim()} onClick={() => send()}><ArrowUpFromLine size={14} /> {busy || 'Commit & push'}</button>
-      <p className="hint">Sends {paths.join(' and ')} to {target}. Until then the change is only on your computer.</p>
+      <p className="hint">Sends {paths.length > 3 ? `${paths.length} files` : paths.join(' and ')} to {target}. Until then the change is only on your computer.</p>
       {error && <div className="err-text">{error}</div>}
       {editSettings && <GitSettingsDialog initial={settings} onClose={() => setEditSettings(false)}
         onSave={(s) => {

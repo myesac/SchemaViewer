@@ -10,6 +10,7 @@
 //             use-navigation   selection and jumping between the views
 //             use-commands     commands, menus and shortcuts
 //             use-layout       what is on screen
+//             use-airlines     splitting a file by ICAO and keeping the schema in step
 //
 //  Exported API:
 //   • App()                        → function
@@ -18,6 +19,7 @@
 // ── Imports ─────────────────────────────────────────────
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FolderOpen, X } from 'lucide-react';
+import { AirlinePage } from './components/AirlinePage';
 import { CommandPalette } from './components/CommandPalette';
 import { DataPane } from './components/DataPane';
 import { DesignPane } from './components/DesignPane';
@@ -36,6 +38,7 @@ import { Splitter } from './components/Splitter';
 import { StartPage } from './components/StartPage';
 import { InferDialog, MigrateDialog } from './components/ToolDialogs';
 import { Toolbar } from './components/Toolbar';
+import { useAirlines } from './hooks/use-airlines';
 import { useAutosave } from './hooks/use-autosave';
 import { useCommands } from './hooks/use-commands';
 import { useDocuments } from './hooks/use-documents';
@@ -104,6 +107,8 @@ export default function App() {
   const check = useValidation(initial, docs, schema, folder);
   const nav = useNavigation({ docs, schema, check, layout, files: wsFiles, notify });
   const { result, list, listId } = check;
+  const air = useAirlines({ active: page === 'airlines', docs, schema, check, folder, messages });
+  const [airlinesOpen, setAirlinesOpen] = useState(!!air.main);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [migrating, setMigrating] = useState<{ to: Draft; switchOnly: boolean } | null>(null);
   const [diff, setDiff] = useState<{ title: string; left: Side; right: Side } | null>(null);
@@ -119,8 +124,8 @@ export default function App() {
   const suggestRegistry = workspace && wsReady && workspace.files.some((f) => /^([^/]+\/)?registry\/catalog\.json$/.test(f.path)) ? workspace : null;
 
   // Autosave starts again when a value of the session changes, so this one is kept between renders.
-  const { path: docPath, name: docName } = docs.schema;
-  const sessionDoc = useMemo(() => ({ path: docPath, name: docName, released }), [docPath, docName, released]);
+  const { path: docPath, name: docName, from: docFrom } = docs.schema;
+  const sessionDoc = useMemo(() => ({ path: docPath, name: docName, released, from: docFrom }), [docPath, docName, released, docFrom]);
   const session: Session = {
     schemaText: docs.schema.text, savedText: docs.schema.saved, doc: sessionDoc, draft: docs.draft,
     dataText: docs.data.text, dataSaved: docs.data.saved, dataPath, dataList: docs.chosenList, dataReload: docs.reloadPath !== undefined,
@@ -163,6 +168,18 @@ export default function App() {
       setPage('registry');
 
     }
+
+  };
+
+  const openAirlines = () => {
+
+    if (!isFolderAccessSupported()) {
+
+      notify('The airline files are kept in a local folder, which needs Chrome or Edge.', 'err'); return;
+
+    }
+
+    setAirlinesOpen(true); setPage('airlines');
 
   };
 
@@ -216,7 +233,7 @@ export default function App() {
   });
 
   const commands = useCommands({ docs, schema, layout, nav, hasErrors: result.dataProblems.length > 0, openFolder: folder.openFolder, openPalette: () => setPaletteOpen(true),
-    openRegistry, compareWithSaved, makeSample, changeDraft, askMigrate: () => setMigrating({ to: docs.draft === '2020-12' ? 'draft-07' : '2020-12', switchOnly: false }) });
+    openRegistry, openAirlines, compareWithSaved, makeSample, changeDraft, askMigrate: () => setMigrating({ to: docs.draft === '2020-12' ? 'draft-07' : '2020-12', switchOnly: false }) });
 
   // ── page ────────────────────────────────────────────────
   const folderProps = { workspace, needsAccess: wsNeedsAccess, supported: isFolderAccessSupported(), files: wsFiles, onOpenFolder: folder.openFolder, onReconnect: folder.reconnectFolder };
@@ -239,7 +256,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <Toolbar page={page} registryDirty={registryDirty} active={layout.active} sideOpen={layout.sideOpen} theme={theme} menus={commands.menus}
+      <Toolbar page={page} airlines={airlinesOpen} registryDirty={registryDirty} active={layout.active} sideOpen={layout.sideOpen} theme={theme} menus={commands.menus}
         data={{ name: dataPath ? fileName(dataPath) : hasData ? 'Unsaved data' : 'No data', path: docs.data.path, dirty: docs.dirty.data }}
         schema={{ name: schema.none ? 'No schema' : schemaName, path: docs.schema.path ?? released?.path, dirty: docs.dirty.schema }}
         onPage={(to) => (to === 'registry' ? openRegistry() : setPage(to))} onSave={() => commands.run('save')} onFocus={nav.focusPanel}
@@ -265,8 +282,13 @@ export default function App() {
 
             }
 
-          }} onRegistry={() => openRegistry()} onSample={docs.startSample} onContinue={() => setPage('work')} />
+          }} onRegistry={() => openRegistry()} onAirlines={openAirlines} onSample={docs.startSample} onContinue={() => setPage('work')} />
       )}
+      {page === 'airlines' && <AirlinePage {...folderProps} air={air} schemaName={schema.none ? '' : schemaName} schemaPath={docs.schema.path} onEdit={() => {
+
+        setPage('work'); nav.focusPanel('schema');
+
+      }} onSave={() => docs.save('schema')} onPromote={() => openRegistry('promote')} />}
       {registrySeen.current && <RegistryPage reg={registry} suggest={suggestRegistry} active={page === 'registry'} theme={theme} onDirty={setRegistryDirty} onOpenVersion={docs.openVersion}
         confirm={async (title, message, confirmLabel) => await askUser({ title, message, confirmLabel, danger: true }) === 'confirm'} />}
       <div className="body" style={page === 'work' ? undefined : { display: 'none' }}>
@@ -309,7 +331,7 @@ export default function App() {
 
       {dialog === 'new' && <NewDialog draft={docs.draft} onPick={docs.newFromTemplate} onClose={() => setDialog(null)} />}
       {dialog === 'save' && workspace && <SaveDialog kind="schema" workspace={workspace} onClose={() => setDialog(null)}
-        initial={docs.schema.path ?? (docs.schema.name === 'Untitled' ? '' : docs.schema.name.replace(/\s+/g, '-').toLowerCase())}
+        initial={docs.schema.path ?? (docs.schema.from && docs.schema.from === air.main ? air.suggestedPath() : docs.schema.name === 'Untitled' ? '' : docs.schema.name.replace(/\s+/g, '-').toLowerCase())}
         onSave={async (path, ws) => {
 
           if (await docs.saveAs('schema', path, ws)) {
@@ -326,7 +348,11 @@ export default function App() {
         data={!hasData || result.dataValid === null ? null : { ok: result.dataValid, text: result.entries
           ? `${result.entries.total - result.entries.invalid} of ${result.entries.total} entries in the open data are valid`
           : result.dataValid ? 'The open data is valid' : `The open data has ${count(result.dataErrors, 'error')}` }}
-        onPromoted={(id) => rememberList(`registry:${id}`, listId)} onOpenRegistry={() => openRegistry()} onClose={() => setDialog(null)} />}
+        release={air.release} onPromoted={(id, name) => {
+
+          rememberList(`registry:${id}`, listId); air.onReleased(name);
+
+        }} onOpenRegistry={() => openRegistry()} onClose={() => setDialog(null)} />}
       {migrating && <MigrateDialog value={schema.parsed} from={docs.draft} initialTo={migrating.to} onClose={() => setMigrating(null)}
         onSwitchOnly={migrating.switchOnly ? (to) => {
 

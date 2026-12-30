@@ -12,6 +12,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { Braces, Eye, File, FileJson, Moon, PanelRight, Save, Search, Sun, Wrench, type LucideIcon } from 'lucide-react';
+import type { Page } from '../hooks/use-layout';
 import { MenuButton, type MenuItem } from './MenuButton';
 
 // ── Types ──────────────────────────────────────────────────
@@ -22,7 +23,8 @@ export interface OpenFile {
 }
 
 export interface ToolbarProps {
-  page:          'start' | 'work' | 'registry';
+  page:          Page;
+  airlines:      boolean;                         // the Airline files page is in use
   registryDirty: boolean;
   active:        'data' | 'schema';               // the panel Save works on
   data:          OpenFile;
@@ -30,7 +32,7 @@ export interface ToolbarProps {
   menus:         { file: MenuItem[][]; view: MenuItem[][]; tools: MenuItem[][] };
   sideOpen:      boolean;
   theme:         'dark' | 'light';
-  onPage(p: 'start' | 'work' | 'registry'): void;
+  onPage(p: Page): void;
   onSave(): void;
   onFocus(panel: 'data' | 'schema'): void;
   onToggleSide(): void;
@@ -54,6 +56,7 @@ export function Toolbar(p: ToolbarProps) {
       <nav className="pages" aria-label="Pages">
         <button aria-current={p.page === 'work' ? 'page' : undefined} className={p.page === 'work' ? 'on' : ''} onClick={() => p.onPage('work')}>Workspace</button>
         <button aria-current={p.page === 'registry' ? 'page' : undefined} className={p.page === 'registry' ? 'on' : ''} onClick={() => p.onPage('registry')}>Registry{p.registryDirty && <span className="dot" title="Unsaved changes" />}</button>
+        {p.airlines && <button aria-current={p.page === 'airlines' ? 'page' : undefined} className={p.page === 'airlines' ? 'on' : ''} onClick={() => p.onPage('airlines')}>Airline files</button>}
       </nav>
 
       {p.page === 'work' && (

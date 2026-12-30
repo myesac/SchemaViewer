@@ -50,7 +50,13 @@ The **Git** tab in the sidebar works with GitHub from the browser:
 In the design tree: arrows to move around, Insert to add a property, F2 to rename, Del to delete, Alt+↑/↓ to reorder, Ctrl+D to duplicate, Ctrl+Z/Y to undo and redo, right-click for all actions. Drag properties to reorder them.
 
 ## Tools
-- **Generate schema from JSON**: infers types, required properties, formats and (optionally) enums from the Data pane or pasted JSON. **List of samples** picks which array holds the samples: the top-level one, or one inside it (objects keyed by a code, such as one entry per airline, count too); the schema then describes a single item.
+- **Schema from an airline file** (start page or Tools menu): takes a JSON file with several airlines to a released schema, in five steps on one page.
+  1. **Split by ICAO**: `all-prospects.json` gives `all-prospects/AAL.json`, `all-prospects/ACA.json` and so on, each with exactly what the main file has for that airline. Airlines are found as keys (`"AAL": {…}`) or as items with an `icao` property; untick any you do not want. Splitting again shows what is new and changed first, and asks before it deletes the file of an airline that is gone.
+  2. **Create the schema** from those files, or use one you have.
+  3. **Check every file** against it. Errors are grouped by cause; click an airline to see them in its file.
+  4. **Save the schema**.
+  5. **Promote**: the main file, the airline files and the schema are read from disk and compared once more. If anything does not agree, nothing is released. Otherwise the airline files go with the schema, in `<folder>/<version>/examples/`, and are listed in the catalog.
+- **Generate schema from JSON**: infers types, required properties, formats and (optionally) enums from the Data pane or pasted JSON. **List of samples** picks which array holds the samples: the top-level one, or one inside it (objects keyed by a code, such as one entry per airline, count too); the schema then describes a single item. With **Treat names that vary as keys**, objects such as `{ "ACA-Main": {…} }` get one schema for any name instead of one for each name.
 - **Generate sample data**: fills the Data pane with an example that satisfies the schema (handles $ref, allOf/oneOf, if/then/else, formats and simple patterns).
 - **Form view**: the Data pane's Form tab is a live form generated from the schema; edits write back to the JSON, with errors shown inline. For a list, choose the entry to edit; only that entry changes in the file.
 - **Migrate**: converts between Draft-07, 2019-09 and 2020-12 (definitions↔$defs, dependencies, tuples, anchors, recursive/dynamic refs, $ref siblings) and lists every change first. Switching draft offers it automatically.
@@ -68,6 +74,7 @@ The **View** menu shows and hides the panels and sidebar tabs. In windows up to 
 - `client/src/lib/keywords.ts`: the keyword reference per draft. It drives the help panel, editor hovers, autocomplete and unknown-keyword warnings.
 - `client/src/lib/validator.ts`: Ajv validation, plain-English errors, and mapping errors to text positions.
 - `client/src/lib/schema-model.ts`, `schema-edits.ts`: the design-view tree, and text-preserving edits.
+- `client/src/lib/airline-files.ts`: splitting a file by ICAO, and checking that the files, the main file and the schema agree.
 - `server/src/app.ts`: serves the built app, the git relay (`/git-proxy`) and a health check (`/api/health`).
 
 ## Tests

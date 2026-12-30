@@ -7,11 +7,12 @@
 //
 //  Exported API:
 //   • PromoteDialog()              → function
+//   • Release                      → interface
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
 import { useEffect, useState } from 'react';
-import { AlertTriangle, CircleCheck, CircleX, Rocket } from 'lucide-react';
+import { AlertTriangle, CircleCheck, CircleX, Plane, Rocket } from 'lucide-react';
 import { CommitBox } from './CommitBox';
 import { Modal } from './Dialogs';
 import { RegistryGate } from './RegistryGate';
@@ -20,6 +21,8 @@ import type { RegistryState } from '../hooks/use-registry';
 import { checkCatalog, compareVersions, highestVersion, nextVersion, promote, slug, today, versionDefaults, writeRelease, type CatalogFile, type Promotion } from '../lib/registry';
 import { findRefs } from '../lib/schema-edits';
 import type { Doc } from '../lib/session';
+import type { SplitItem } from '../lib/airline-files';
+import { count, fileName } from '../lib/text';
 import type { Workspace } from '../lib/workspace';
 
 // ── Types ──────────────────────────────────────────────────
@@ -31,9 +34,15 @@ interface Props {
   schemaValue: unknown;
   valid:       boolean;                                   // the schema has no errors
   data:        { ok: boolean; text: string } | null;      // how the open data compares with it
-  onPromoted(schemaId: string): void;
+  release?:    Release;                                   // the airline files that go with the schema
+  onPromoted(schemaId: string, name: string): void;
   onOpenRegistry(): void;
   onClose(): void;
+}
+
+export interface Release {
+  main: string;                                           // the file they were split from
+  verify(): Promise<SplitItem[]>;                         // the files, if everything agrees; else it throws
 }
 
 type Bump = 'major' | 'minor' | 'patch';
@@ -49,7 +58,7 @@ export function PromoteDialog(p: Props) {
 
 }
 
-function Form({ reg, file, doc, schemaText, schemaValue, valid, data, onPromoted, onOpenRegistry, onClose }: Props & { file: CatalogFile }) {
+function Form({ reg, file, doc, schemaText, schemaValue, valid, data, release, onPromoted, onOpenRegistry, onClose }: Props & { file: CatalogFile }) {
 
   const { catalog } = file;
   const info = (schemaValue && typeof schemaValue === 'object' ? schemaValue : {}) as { title?: unknown; description?: unknown };
@@ -124,9 +133,15 @@ function Form({ reg, file, doc, schemaText, schemaValue, valid, data, onPromoted
 
     try {
 
-      await writeRelease(reg.ws, path, schemaText.endsWith('\n') ? schemaText : `${schemaText}\n`, replace, () => reg.save(next));
-      setDone({ paths: [path, file.path], name: `${next.schemas[at].id} ${version}` });
-      onPromoted(next.schemas[at].id);
+      // Read from disk and checked now, so what is released is what was checked.
+      const items = await release?.verify() ?? [];
+      const folder = `${path.slice(0, path.lastIndexOf('/'))}/examples`;
+      const examples = items.map((x) => ({ path: `${folder}/${x.file}`, content: x.text }));
+      const released = items.length ? promote(catalog, { ...promotion, examples: examples.map((x) => x.path.slice(file.root.length)) }) : next;
+
+      await writeRelease(reg.ws, path, schemaText.endsWith('\n') ? schemaText : `${schemaText}\n`, replace, () => reg.save(released), examples);
+      setDone({ paths: [path, file.path, ...examples.map((x) => x.path)], name: `${next.schemas[at].id} ${version}` });
+      onPromoted(next.schemas[at].id, `${next.schemas[at].id} ${version}`);
 
     } catch (e) {
 
@@ -144,7 +159,7 @@ function Form({ reg, file, doc, schemaText, schemaValue, valid, data, onPromoted
     return (
       <div className="tool-body">
         <p className="done-line"><CircleCheck size={16} /> {done.name} is in the registry.</p>
-        <ul className="promoted">{done.paths.map((x) => <li key={x}><code>{reg.ws!.name}/{x}</code></li>)}</ul>
+        <ul className="promoted">{done.paths.slice(0, 2).map((x) => <li key={x}><code>{reg.ws!.name}/{x}</code></li>)}{done.paths.length > 2 && <li>{count(done.paths.length - 2, 'airline file')} in <code>{reg.ws.name}/{done.paths[2].slice(0, done.paths[2].lastIndexOf('/'))}</code></li>}</ul>
         <CommitBox ws={reg.ws} paths={done.paths} suggested={`Promote ${done.name}`} />
         <div className="actions"><button onClick={onOpenRegistry}>Open the registry</button><button onClick={onClose}>Done</button></div>
       </div>
@@ -162,7 +177,8 @@ function Form({ reg, file, doc, schemaText, schemaValue, valid, data, onPromoted
     }}>
       <div className="promote-checks">
         <span className={valid ? 'ok' : 'bad'}>{valid ? <CircleCheck size={14} /> : <CircleX size={14} />} {valid ? 'The schema is valid' : 'Fix the schema errors before promoting it'}</span>
-        {data && <span className={data.ok ? 'ok' : 'warn'}>{data.ok ? <CircleCheck size={14} /> : <AlertTriangle size={14} />} {data.text}</span>}
+        {release && <span className="ok"><Plane size={14} /> Released together with the airline files of {fileName(release.main)}, after they are checked once more</span>}
+        {!release && data && <span className={data.ok ? 'ok' : 'warn'}>{data.ok ? <CircleCheck size={14} /> : <AlertTriangle size={14} />} {data.text}</span>}
         {relative.length > 0 && <span className="warn"><AlertTriangle size={14} /> It refers to other files ({relative[0].ref}), which are not copied</span>}
       </div>
 
@@ -231,7 +247,7 @@ function Form({ reg, file, doc, schemaText, schemaValue, valid, data, onPromoted
       </details>
 
       {errors.map((m) => <div key={m} className="reg-issue error"><CircleX size={14} /> {m}</div>)}
-      <p className="hint">Saves the schema to <code>{reg.ws?.name}/{path}</code> and adds it to <code>{file.path}</code>. Your working file is not changed.</p>
+      <p className="hint">Saves the schema to <code>{reg.ws?.name}/{path}</code> and adds it to <code>{file.path}</code>.{release && <> The airline files go in <code>examples</code> beside it.</>} Your working file is not changed.</p>
       {exists && <label className="check"><input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />That file already exists: replace it</label>}
       {error && <div className="err-text">{error}</div>}
       <div className="actions">

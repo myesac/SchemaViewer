@@ -273,3 +273,34 @@ describe('sample of an anchor reference', () => {
   });
 
 });
+
+describe('names used as keys', () => {
+
+  const samples = ['ACA', 'AHY', 'ALK', 'AMX'].map((x) => ({ Definitions: { [`${x}-Main`]: { id: x, version: '1.0' } } }));
+  const o = { required: 'present', formats: true, closed: false, enums: false } as const;
+
+  it('get one schema that fits any name', () => {
+
+    const s = inferSchema(samples, '2020-12', { ...o, names: true });
+    expect(s).toMatchObject({ properties: { Definitions: { additionalProperties: { required: ['id', 'version'] } } } });
+    const valid = (v: unknown) => validateAll(JSON.stringify(s), JSON.stringify(v), '2020-12').dataValid;
+    expect(samples.every(valid)).toBe(true);
+    expect([valid({ Definitions: { 'BAW-Main': { id: 'BAW', version: '2' } } }), valid({ Definitions: { 'BAW-Main': {} } })]).toEqual([true, false]);
+
+  });
+
+  it('can have properties beside them', () => {
+
+    const s = inferSchema(samples.map((x, i) => (i ? x.Definitions : { ...x.Definitions, tails: ['N1'] })), '2020-12', { ...o, names: true });
+    expect(s).toMatchObject({ properties: { tails: { type: 'array' } }, additionalProperties: { type: 'object' } });
+
+  });
+
+  it('leaves ordinary optional properties alone', () => {
+
+    const people = [{ name: 'a', home: { city: 'x' } }, { name: 'b', work: { city: 'y' } }, { name: 'c' }];
+    expect(inferSchema(people, '2020-12', { ...o, names: true })).toEqual(inferSchema(people, '2020-12', o));
+
+  });
+
+});
