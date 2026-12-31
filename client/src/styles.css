@@ -3544,6 +3544,15 @@ button.small {
     flex: none;
 }
 
+/* Not display: none, as nothing would be printed then. */
+.print-frame {
+    position: fixed;
+    width: 0;
+    height: 0;
+    border: 0;
+    visibility: hidden;
+}
+
 /* ── Check several files ─────────────────────────────── */
 .start-in.check-files {
     justify-items: stretch;

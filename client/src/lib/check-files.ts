@@ -38,6 +38,7 @@ export interface FileResult {
 }
 
 export interface FileCause extends Omit<ProblemGroup, 'problems'> {      // the names are the paths of the files
+  errors: number;                      // how many errors it gives
   fix: Fix | null;                     // null = cannot be corrected in one go
 }
 
@@ -135,6 +136,6 @@ export async function checkDataFiles({ files, schema: s, listId }: FilesToCheck,
 
   }
 
-  return { files: results, errors, causes: groupProblems(problems).map(({ problems: _, ...c }) => ({ ...c, fix: fixes.get(c.key) ?? null })), csv: toCsv([['File', 'Entry', 'Place', 'Problem', 'Value found', 'Line'], ...rows]) };
+  return { files: results, errors, causes: groupProblems(problems).map(({ problems: found, ...c }) => ({ ...c, errors: found.length, fix: fixes.get(c.key) ?? null })), csv: toCsv([['File', 'Entry', 'Place', 'Problem', 'Value found', 'Line'], ...rows]) };
 
 }

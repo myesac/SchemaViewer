@@ -10,11 +10,12 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, Braces, CircleCheck, CircleX, Download, RefreshCw, Search, Undo2, WandSparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Braces, CircleCheck, CircleX, Download, FileText, RefreshCw, Search, Undo2, WandSparkles } from 'lucide-react';
 import type { CheckFiles, PickedSchema } from '../hooks/use-check-files';
 import { folderOf } from '../lib/last-files';
 import type { ResultRow } from '../lib/compare-results';
 import type { Since } from '../lib/last-results';
+import { printPage, summaryHtml, summaryName } from '../lib/summary-page';
 import { count, fileName } from '../lib/text';
 import type { FileCause, FileResult } from '../lib/check-files';
 import { MAX_FILES, type WorkspaceFile } from '../lib/workspace';
@@ -175,6 +176,14 @@ function Results({ several: s, workspace, done, onOpen }: Props & { done: NonNul
   const { files, causes, schema } = done;
   const [fixing, setFixing] = useState<FileCause | null>(null);
   const wrong = files.filter((f) => !f.ok);
+
+  const summary = () => {
+
+    const about = { folder: workspace!.name, schema: schema.name, at: done.at, files, causes, since: done.since };
+    printPage(summaryHtml(about), summaryName(about));
+
+  };
+
   // Only the name, unless two of the files have the same one.
   const twice = new Set(files.map((f) => fileName(f.path)).filter((n, i, all) => all.indexOf(n) !== i));
   const label = (path: string) => (twice.has(fileName(path)) ? path : fileName(path));
@@ -191,6 +200,7 @@ function Results({ several: s, workspace, done, onOpen }: Props & { done: NonNul
         <button disabled={!!s.busy} onClick={() => s.run(files.map((f) => f.path), schema)}><RefreshCw size={14} /> {s.busy || 'Check again'}</button>
         {s.cancel && <button onClick={s.cancel}>Cancel</button>}
         {wrong.length > 0 && <button disabled={!!s.busy} onClick={s.exportCsv}><Download size={14} /> Export CSV</button>}
+        <button disabled={!!s.busy} title="One page to share. In the print window, choose “Save as PDF”." onClick={summary}><FileText size={14} /> Summary (PDF)…</button>
       </div>
       <NewerWork ws={workspace!} asked={done.at} changed={s.toCommit.paths.length > 0} disabled={!!s.busy} onPulled={s.pulled} />
       {s.saved && <p className="files-saved" role="status">Changed {count(s.saved.places, 'place')} in {count(s.saved.changes.length, 'file')} and saved {s.saved.changes.length === 1 ? 'it' : 'them'}. <button disabled={!!s.busy} onClick={s.putBack}><Undo2 size={14} /> Put {s.saved.changes.length === 1 ? 'the file' : 'the files'} back</button></p>}
