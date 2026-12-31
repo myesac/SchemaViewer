@@ -20,6 +20,9 @@
 //   • restoreWorkspace()           → Promise<{ workspace, granted } | null>
 // ----------------------------------------------------------------------------------
 
+// ── Imports ─────────────────────────────────────────────
+import { idb } from './browser-db';
+
 // ── Types ──────────────────────────────────────────────────
 export type FileKind = 'schema' | 'data';
 // The remembered folders: the one worked in, and the one with the ADF registry.
@@ -39,8 +42,6 @@ type DirHandle = FileSystemDirectoryHandle & PermissionHandle & { values(): Asyn
 type Writable = { write(data: string): Promise<void>; close(): Promise<void> };
 
 // ── Constants ──────────────────────────────────────────────
-const DB_NAME     = 'schema-explorer';
-const STORE       = 'handles';
 const SKIP_DIRS   = new Set(['node_modules', '.git', 'dist', 'build']);
 const WRITE_TOGETHER = 8;
 export const MAX_FILES = 2_000;
@@ -53,29 +54,6 @@ export const WORKSPACE_BASE = 'file:///workspace/';
 export function isFolderAccessSupported(): boolean {
 
   return typeof window !== 'undefined' && 'showDirectoryPicker' in window;
-
-}
-
-// ── IndexedDB (remember the folder) ────────────────────────
-function idb<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest): Promise<T> {
-
-  return new Promise((resolve, reject) => {
-
-    const open = indexedDB.open(DB_NAME, 1);
-    open.onupgradeneeded = () => open.result.createObjectStore(STORE);
-    open.onerror = () => reject(open.error);
-
-    open.onsuccess = () => {
-
-      const tx = open.result.transaction(STORE, mode);
-      const req = run(tx.objectStore(STORE));
-      req.onsuccess = () => resolve(req.result as T);
-      req.onerror = () => reject(req.error);
-      tx.oncomplete = () => open.result.close();
-
-    };
-
-  });
 
 }
 

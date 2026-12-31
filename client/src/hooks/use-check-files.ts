@@ -19,6 +19,7 @@ import { detectDraft } from '../lib/drafts';
 import { saveLocalFile } from '../lib/files';
 import { applyFixes, type Change } from '../lib/fix-all';
 import { loadLast, saveLast, tickedAgain } from '../lib/last-files';
+import { changesSince, forgetResults, loadResults, saveResults, withResults, type LastResults, type Since } from '../lib/last-results';
 import { baseUriFor, loadExternals } from '../lib/refs';
 import { csvName } from '../lib/results-csv';
 import { rememberedList } from '../lib/session';
@@ -48,7 +49,7 @@ export function useCheckFiles({ workspace, files: inFolder, registry, docs, mess
   const [busy, setBusy] = useState('');
   const running = useRef<AbortController | null>(null);     // the check that can be cancelled
   const [canCancel, setCanCancel] = useState(false);
-  const [done, setDone] = useState<(FilesCheck & { schema: PickedSchema; texts: Map<string, string>; at: number }) | null>(null);
+  const [done, setDone] = useState<(FilesCheck & { schema: PickedSchema; texts: Map<string, string>; at: number; before: LastResults | null; since: Since | null }) | null>(null);
   const [saved, setSaved] = useState<{ changes: TextChange[]; places: number } | null>(null);      // the last correction, to put back
 
   if (of !== workspace) {
@@ -93,7 +94,13 @@ export function useCheckFiles({ workspace, files: inFolder, registry, docs, mess
     const r = await runWorker<FilesCheck>(new Worker(new URL('../lib/check-files.worker.ts', import.meta.url), { type: 'module' }),
       { files, schema: toCheck, listId: key ? rememberedList(key) : undefined } satisfies FilesToCheck, (n) => setBusy(`Checking ${n + 1} of ${paths.length}…`), signal);
     signal.throwIfAborted();
-    setDone({ ...r, schema: use, texts: new Map(files.map((f) => [f.path, f.text])), at: Date.now() });
+
+    // Checking again on this page still compares with the check from before it, so that all that was
+    // corrected in the meantime is seen.
+    const kept = await loadResults(ws.name, use.id), before = done?.before ?? kept, at = Date.now();
+    signal.throwIfAborted();
+    setDone({ ...r, schema: use, texts: new Map(files.map((f) => [f.path, f.text])), at, before, since: changesSince(before, r.errors, toCheck.text) });
+    void saveResults(ws.name, use.id, withResults(kept, r.errors, toCheck.text, at, (path) => dataPaths.includes(path)));
 
   };
 
@@ -199,6 +206,17 @@ export function useCheckFiles({ workspace, files: inFolder, registry, docs, mess
 
   };
 
+  const forget = () => attempt(async () => {
+
+    if (workspace && done) {
+
+      await forgetResults(workspace.name, done.schema.id);
+      setDone({ ...done, before: null, since: null }); notify('The earlier results are forgotten');
+
+    }
+
+  });
+
   const exportCsv = () => attempt(async () => {
 
     if (done && await saveLocalFile(csvName(count(done.files.length, 'file'), done.schema.name), done.csv)) {
@@ -209,6 +227,6 @@ export function useCheckFiles({ workspace, files: inFolder, registry, docs, mess
 
   });
 
-  return { picked, setPicked, asLast: !ticked && picked.length > 0, schemas, schema, setSchema, busy, cancel: canCancel ? () => running.current?.abort() : undefined, done, run, again: chooseOthers, exportCsv, saved, fix, putBack };
+  return { picked, setPicked, asLast: !ticked && picked.length > 0, schemas, schema, setSchema, busy, cancel: canCancel ? () => running.current?.abort() : undefined, done, run, again: chooseOthers, exportCsv, forget, saved, fix, putBack };
 
 }

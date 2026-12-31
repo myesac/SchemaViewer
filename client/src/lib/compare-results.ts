@@ -6,7 +6,7 @@
 //           earlier result comes from another data file or from an exported CSV file.
 //
 //  Exported API:
-//   • ResultRow, RowGroup          → interfaces
+//   • ResultRow, RowGroup, Changes → interfaces
 //   • rowsOf()                     → ResultRow[]
 //   • readExport()                 → ResultRow[]
 //   • compareResults()             → { fixed, fresh, same }
@@ -21,11 +21,14 @@ import type { Problem } from './validator';
 
 // ── Types ──────────────────────────────────────────────────
 export interface ResultRow {
+  file?:    string;                    // when several files were checked
   entry:    string;                    // '' when the whole file was checked
   place:    string;                    // as in the export, e.g. risks[0].category
   message:  string;
   problem?: Problem;                   // to go to it; only for the data that is open
 }
+
+export interface Changes { fixed: ResultRow[]; fresh: ResultRow[]; same: ResultRow[] }
 
 export interface RowGroup { key: string; message: string; where: string; rows: ResultRow[] }
 
@@ -68,14 +71,14 @@ const anyItem = (place: string) => place.replace(/\[\d+\]/g, '[]');
 //
 // @returns fixed: only in the earlier result; fresh: only in the result now; same: in both
 //
-export function compareResults(before: ResultRow[], now: ResultRow[]): { fixed: ResultRow[]; fresh: ResultRow[]; same: ResultRow[] } {
+export function compareResults(before: ResultRow[], now: ResultRow[]): Changes {
 
   let left = before, fresh = now;
 
   // First the same place, then the same place in any item: an item that was added or removed moves the others.
   for (const placeOf of [(p: string) => p, anyItem]) {
 
-    const key = (r: ResultRow) => JSON.stringify([r.entry, placeOf(r.place), r.message]);
+    const key = (r: ResultRow) => JSON.stringify([r.file, r.entry, placeOf(r.place), r.message]);
     const open = new Map<string, number>();
     left.forEach((r) => open.set(key(r), (open.get(key(r)) ?? 0) + 1));
 

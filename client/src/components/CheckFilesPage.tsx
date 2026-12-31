@@ -13,9 +13,12 @@ import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Braces, CircleCheck, CircleX, Download, RefreshCw, Search, Undo2, WandSparkles } from 'lucide-react';
 import type { CheckFiles, PickedSchema } from '../hooks/use-check-files';
 import { folderOf } from '../lib/last-files';
+import type { ResultRow } from '../lib/compare-results';
+import type { Since } from '../lib/last-results';
 import { count, fileName } from '../lib/text';
 import type { FileCause, FileResult } from '../lib/check-files';
 import { MAX_FILES, type WorkspaceFile } from '../lib/workspace';
+import { ChangeParts } from './ChangeParts';
 import { FixAllDialog } from './FixAllDialog';
 import { Names } from './Names';
 import { FolderGate, OptionList, type GateProps } from './StartPage';
@@ -127,6 +130,44 @@ function TickList({ files, picked, onPick }: { files: WorkspaceFile[]; picked: s
 // ── Result ─────────────────────────────────────────────────
 const resultText = (f: FileResult) => f.note ?? (f.entries ? `${f.entries.total - f.entries.invalid} of ${f.entries.total} entries match` : f.ok ? 'Matches' : 'Does not match');
 
+function SinceLast({ since, label, onOpen, onForget }: { since: Since; label(path: string): string; onOpen(path: string): void; onForget(): void }) {
+
+  const { parts, files, without } = since;
+
+  // Each file once, with how many; for a single file the entries say more.
+  const namesOf = (rows: ResultRow[]) => {
+
+    if (files === 1) {
+
+      return rows.map((row) => ({ row, name: row.entry || row.place || 'the whole file' }));
+
+    }
+
+    const perFile = new Map<string, { row: ResultRow; n: number }>();
+
+    for (const row of rows) {
+
+      const f = perFile.get(row.file!);
+      f ? f.n++ : perFile.set(row.file!, { row, n: 1 });
+
+    }
+
+    return [...perFile.values()].map(({ row, n }) => ({ row, name: n > 1 ? `${label(row.file!)} (${n})` : label(row.file!) }));
+
+  };
+
+  return (
+    <section className="files-part compare" aria-labelledby="files-since">
+      <h2 id="files-since">Since {since.together ? 'the check of' : 'the last check of each file, from'} {new Date(since.from).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</h2>
+      <ChangeParts parts={parts} namesOf={namesOf} onPick={(r) => onOpen(r.file!)} closed />
+      {since.schemaChanged && <p className="hint">The schema has changed as well, which can be why errors are new or gone.</p>}
+      {without.length > 0 && <p className="hint">Not checked before, so not compared: <Names names={without.map(label)} /></p>}
+      <p className="hint">The errors of the last check are kept in this browser only, without the values. <button className="link" onClick={onForget}>Forget them</button></p>
+    </section>
+  );
+
+}
+
 function Results({ several: s, done, onOpen }: Props & { done: NonNullable<CheckFiles['done']> }) {
 
   const { files, causes, schema } = done;
@@ -150,6 +191,7 @@ function Results({ several: s, done, onOpen }: Props & { done: NonNullable<Check
         {wrong.length > 0 && <button disabled={!!s.busy} onClick={s.exportCsv}><Download size={14} /> Export CSV</button>}
       </div>
       {s.saved && <p className="files-saved" role="status">Changed {count(s.saved.places, 'place')} in {count(s.saved.changes.length, 'file')} and saved {s.saved.changes.length === 1 ? 'it' : 'them'}. <button disabled={!!s.busy} onClick={s.putBack}><Undo2 size={14} /> Put {s.saved.changes.length === 1 ? 'the file' : 'the files'} back</button></p>}
+      {done.since && <SinceLast since={done.since} label={label} onOpen={(path) => onOpen(path, schema)} onForget={s.forget} />}
       {causes.length > 0 && (
         <section className="files-part" aria-labelledby="files-causes">
           <h2 id="files-causes">Causes</h2>
