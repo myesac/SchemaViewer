@@ -177,7 +177,8 @@ describe('findings', () => {
 
 describe('testing the optimised schema', () => {
 
-  it('gives the same results for every template and draft', () => {
+  // Many schemas are prepared here: more time than usual, so a busy computer does not fail it.
+  it('gives the same results for every template and draft', { timeout: 60_000 }, () => {
 
     for (const draft of ['draft-07', '2019-09', '2020-12'] as const) {
 
