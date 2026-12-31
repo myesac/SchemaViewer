@@ -19,7 +19,7 @@ import { useMedia } from './use-media';
 // ── Types ──────────────────────────────────────────────────
 export type Page = 'start' | 'work' | 'registry' | 'airlines';
 export type PaneKey = 'design' | 'code' | 'data';
-export type Dialog = 'new' | 'save' | 'save-data' | 'infer' | 'promote' | null;
+export type Dialog = 'new' | 'save' | 'save-data' | 'infer' | 'optimise' | 'promote' | null;
 export type Layout = ReturnType<typeof useLayout>;
 
 // ── Constants ──────────────────────────────────────────────

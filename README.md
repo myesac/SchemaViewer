@@ -59,6 +59,7 @@ In the design tree: arrows to move around, Insert to add a property, F2 to renam
 - **Generate schema from JSON**: infers types, required properties, formats and (optionally) enums from the Data pane or pasted JSON. **List of samples** picks which array holds the samples: the top-level one, or one inside it (objects keyed by a code, such as one entry per airline, count too); the schema then describes a single item. With **Treat names that vary as keys**, objects such as `{ "ACA-Main": {…} }` get one schema for any name instead of one for each name.
 - **Generate sample data**: fills the Data pane with an example that satisfies the schema (handles $ref, allOf/oneOf, if/then/else, formats and simple patterns).
 - **Form view**: the Data pane's Form tab is a live form generated from the schema; edits write back to the JSON, with errors shown inline. For a list, choose the entry to edit; only that entry changes in the file.
+- **Schema Optimiser**: reviews the open schema with fixed rules, in the browser; no AI, and nothing is sent anywhere. The report has a score, findings with their places, recommendations, a comparison and open questions, and can be saved as Markdown. It also makes an optimised version: repeated parts become definitions, and rules that do nothing are removed. That version can be used only after tests, with your open data and with examples and mistakes made from the schema, give the same results as the original.
 - **Migrate**: converts between Draft-07, 2019-09 and 2020-12 (definitions↔$defs, dependencies, tuples, anchors, recursive/dynamic refs, $ref siblings) and lists every change first. Switching draft offers it automatically.
 - **Design view** (Tools or View menu): a tree or diagram of the schema in the Schema panel, for editing without writing JSON.
 - **ADF Registry** (its own page): an overview, and an editor for `registry/catalog.json`: schemas, versions and subscribers. The registry folder is chosen once and remembered separately from the data folder. Mistakes are pointed out, some with a one-click **Fix**, and the changes are shown before they are saved. Released versions open as copies, so Save cannot change them.
@@ -74,6 +75,7 @@ The **View** menu shows and hides the panels and sidebar tabs. In windows up to 
 - `client/src/lib/keywords.ts`: the keyword reference per draft. It drives the help panel, editor hovers, autocomplete and unknown-keyword warnings.
 - `client/src/lib/validator.ts`: Ajv validation, plain-English errors, and mapping errors to text positions.
 - `client/src/lib/schema-model.ts`, `schema-edits.ts`: the design-view tree, and text-preserving edits.
+- `client/src/lib/optimiser.ts`, `optimiser-steps.ts`, `optimiser-check.ts`: the Schema Optimiser's rules, its changes, and the test that both versions agree.
 - `client/src/lib/airline-files.ts`: splitting a file by ICAO, and checking that the files, the main file and the schema agree.
 - `server/src/app.ts`: serves the built app, the git relay (`/git-proxy`) and a health check (`/api/health`).
 

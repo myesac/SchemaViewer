@@ -12,6 +12,7 @@
 type Picker = { showOpenFilePicker?: (o: unknown) => Promise<FileSystemFileHandle[]>; showSaveFilePicker?: (o: unknown) => Promise<FileSystemFileHandle> };
 const w = window as unknown as Picker;
 const types = [{ description: 'JSON', accept: { 'application/json': ['.json'] } }];
+const markdown = [{ description: 'Markdown', accept: { 'text/markdown': ['.md'] } }];
 
 export async function openLocalFile(): Promise<{ name: string; text: string } | null> {
 
@@ -59,7 +60,7 @@ export async function saveLocalFile(name: string, text: string): Promise<boolean
 
     try {
 
-      const h = await w.showSaveFilePicker({ suggestedName: name, types });
+      const h = await w.showSaveFilePicker({ suggestedName: name, types: name.endsWith('.md') ? markdown : types });
       const s = await (h as unknown as { createWritable(): Promise<{ write(t: string): Promise<void>; close(): Promise<void> }> }).createWritable();
       await s.write(text); await s.close();
       return true;
@@ -78,7 +79,7 @@ export async function saveLocalFile(name: string, text: string): Promise<boolean
 
   }
 
-  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: name });
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type: name.endsWith('.md') ? 'text/markdown' : 'application/json' })), download: name });
   a.click(); URL.revokeObjectURL(a.href);
   return true;
 

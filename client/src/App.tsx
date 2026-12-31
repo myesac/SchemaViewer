@@ -32,6 +32,7 @@ import { Inspector } from './components/Inspector';
 import { ProblemsPanel } from './components/ProblemsPanel';
 import { PromoteDialog } from './components/PromoteDialog';
 import { RegistryPage } from './components/RegistryPage';
+import { SchemaOptimiser } from './components/SchemaOptimiser';
 import { SchemaPane } from './components/SchemaPane';
 import { Sidebar } from './components/Sidebar';
 import { Splitter } from './components/Splitter';
@@ -343,6 +344,19 @@ export default function App() {
         }} />}
       {dialog === 'save-data' && workspace && <SaveDialog kind="data" workspace={workspace} initial={docs.data.path ?? ''} onSave={(path, ws) => docs.saveAs('data', path, ws)} onClose={() => setDialog(null)} />}
       {dialog === 'infer' && <InferDialog dataText={docs.data.text} draft={docs.draft} onApply={docs.newInferred} onClose={() => setDialog(null)} />}
+      {dialog === 'optimise' && <SchemaOptimiser name={schemaName} notify={notify} onClose={() => setDialog(null)}
+        request={{ schemaText: docs.schema.text, dataText: docs.data.text, listId, draft: docs.draft, externals: check.externals, baseUri: schema.baseUri }}
+        onCompare={(text) => setDiff({ title: `Compare · ${schemaName}`, left: { label: 'Original', text: pretty(schema.parsed) }, right: { label: 'Optimised', text } })}
+        onShow={(path) => {
+
+          setDialog(null); nav.selectPath(path, true);
+
+        }}
+        onApply={(text) => {
+
+          docs.setText('schema', text); setDialog(null); nav.clearSelection(); notify('The optimised schema is in the editor. Save to keep it, or press Ctrl+Z in the editor to go back.');
+
+        }} />}
       {dialog === 'promote' && <PromoteDialog reg={registry} suggest={suggestRegistry} doc={docs.schema} schemaText={docs.schema.text} schemaValue={schema.value}
         valid={schema.syntaxOk && check.schemaErrors === 0 && result.schemaUsable}
         data={!hasData || result.dataValid === null ? null : { ok: result.dataValid, text: result.entries

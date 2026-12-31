@@ -13,7 +13,7 @@
 // ── Imports ─────────────────────────────────────────────
 import { useEffect } from 'react';
 import {
-  ArrowRightLeft, BookOpen, ChevronLeft, ChevronRight, Download, FilePlus2, Files, FlaskConical, FolderOpen, GitBranch, GitCompare, Library, ListTree, Moon, Network,
+  ArrowRightLeft, BookOpen, ChevronLeft, ChevronRight, Download, FilePlus2, Files, FlaskConical, FolderOpen, Gauge, GitBranch, GitCompare, Library, ListTree, Moon, Network,
   PackagePlus, PanelRight, Plane, Plus, Rocket, Save, SlidersHorizontal, Sun, WandSparkles, Workflow,
 } from 'lucide-react';
 import type { Command } from '../components/CommandPalette';
@@ -90,6 +90,7 @@ export function useCommands({ docs, schema, layout, nav, hasErrors, ...on }: Inp
     { id: 'airlines', group: 'Tools', label: 'Schema from an airline file…', icon: icon(Plane), run: on.openAirlines },
     { id: 'sample', group: 'Tools', label: 'Generate sample data', icon: icon(FlaskConical), disabled: !schema.usable, run: () => on.makeSample('all') },
     { id: 'sample-required', group: 'Tools', label: 'Generate sample data (required only)', icon: icon(FlaskConical), disabled: !schema.usable, run: () => on.makeSample('required') },
+    { id: 'optimise', group: 'Tools', label: 'Schema Optimiser', icon: icon(Gauge), disabled: !schema.usable, run: () => layout.setDialog('optimise') },
     { id: 'migrate', group: 'Tools', label: 'Migrate to another draft…', icon: icon(ArrowRightLeft), disabled: !schema.usable, run: on.askMigrate },
     { id: 'registry', group: 'Tools', label: 'ADF Registry', icon: icon(Library), run: () => on.openRegistry() },
     { id: 'promote', group: 'Tools', label: 'Promote schema to the registry…', icon: icon(Rocket), disabled: !schema.usable, run: () => on.openRegistry('promote') },
@@ -125,7 +126,7 @@ export function useCommands({ docs, schema, layout, nav, hasErrors, ...on }: Inp
   const menus = {
     file:  [[item('open-folder'), item('open-data'), item('open'), item('new', { label: 'New schema…' })], [item('save-data-as'), item('save-as')]],
     view:  [[toggle('design', 'Design view', designOpen), toggle('data', 'Data panel', dataOpen)], [side('files', 'Files'), side('inspector', 'Inspector'), side('help', 'Keyword help'), side('git', 'Git')]],
-    tools: [[item('design')], [item('airlines'), item('infer'), item('sample'), item('sample-required')], [item('migrate')], [item('registry'), item('promote')]],
+    tools: [[item('design')], [item('airlines'), item('infer'), item('sample'), item('sample-required')], [item('optimise'), item('migrate')], [item('registry'), item('promote')]],
     // The "…" menus in the panel headers.
     data:   [[item('format-data', { label: 'Format' }), item('save-data-as')], [item('data', { label: 'Hide the Data panel' })]],
     schema: [[item('format', { label: 'Format' }), item('save-as'), item('download', { label: 'Download' }), item('compare')]],

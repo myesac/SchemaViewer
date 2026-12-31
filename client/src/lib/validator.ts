@@ -12,6 +12,8 @@
 //   • parseJson()                  → function
 //   • friendly()                   → function
 //   • validateAll()                → function
+//   • Validate                     → type
+//   • compileSchema()              → { validate, errors, loading }
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
@@ -298,7 +300,7 @@ function lintKeywords(value: unknown, tree: Node | undefined, draft: Draft): Pro
 const looksLikeKeyword = (k: string) => k.startsWith('$');
 
 const NO_EXTERNALS: Record<string, External> = Object.freeze({}) as Record<string, External>;
-type Validate = ((d: unknown) => boolean) & { errors?: ErrorObject[] | null };
+export type Validate = ((d: unknown) => boolean) & { errors?: ErrorObject[] | null };
 
 // The last schema checked and compiled. Compiling is the slow part (about a second for a
 // 200 KB schema), so edits to the data alone reuse it.
@@ -433,6 +435,19 @@ export function validateAll(schemaText: string, dataText: string, draft: Draft, 
 
   schemaCache = { key, externals, problems: [...result.schemaProblems], usable: result.schemaUsable, loadingRefs: loading, validate: validate ?? null };
   return withData(result, dataText, validate ?? null, listId);
+
+}
+
+//
+// The function that checks data against a schema, or the errors that prevent it. Takes many seconds
+// for a very large schema.
+//
+export function compileSchema(schemaText: string, draft: Draft, externals: Record<string, External> = NO_EXTERNALS, baseUri?: string) {
+
+  // Forget the schema of an earlier call with an error, as one with syntax errors is not remembered.
+  schemaCache = null;
+  const r = validateAll(schemaText, '', draft, externals, baseUri);
+  return { validate: (schemaCache as { validate: Validate | null } | null)?.validate ?? null, errors: r.schemaProblems.filter((p) => p.severity === 'error').map((p) => p.message), loading: r.loadingRefs };
 
 }
 
