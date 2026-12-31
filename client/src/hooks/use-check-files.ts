@@ -2,7 +2,7 @@
 //  Name:    use-check-files.ts
 //  Author:  Mark Casey
 //
-//  Purpose: The Check several files page: what is chosen, and the last result. Kept here so that the
+//  Purpose: The Check data files page: what is chosen, and the last result. Kept here so that the
 //           result is still there after one of the files was opened.
 //
 //  Exported API:

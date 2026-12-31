@@ -2,7 +2,7 @@
 //  Name:    StartPage.tsx
 //  Author:  Mark Casey
 //
-//  Purpose: The first screen: check a data file, create a schema from data, or open the
+//  Purpose: The first screen: check data files, create a schema from data, or open the
 //           registry. Shown when nothing is open, and from the app name.
 //
 //  Exported API:
@@ -14,7 +14,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useState, type ReactNode } from 'react';
-import { AlertTriangle, ArrowLeft, ArrowRight, Braces, CircleCheck, CircleX, FileJson, Files, FolderOpen, Library, ListChecks, Plane, Search, WandSparkles } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, CircleCheck, CircleX, FileJson, FolderOpen, Library, ListChecks, Plane, Search, WandSparkles } from 'lucide-react';
 import type { RegistryState } from '../hooks/use-registry';
 import { otherVersion, type CatalogSchema, type CatalogVersion } from '../lib/registry';
 import type { Recent } from '../lib/recent';
@@ -41,35 +41,32 @@ interface Props extends GateProps {
   onClearRecent(): void;
   current:     string;             // what is open now, to go back to; '' = nothing
   onAirlines(): void;
-  severalNote: string;             // the last result of checking several files; '' = none
-  onSeveral(): void;
-  onCheck(data: WorkspaceFile, schema: SchemaChoice): void;
+  checkNote:   string;             // the last result of checking files; '' = none
+  onCheck(): void;
   onCreate(data: WorkspaceFile): void;
-  onSingleFile(create: boolean): void;
+  onSingleFile(): void;            // create from one file, in a browser that cannot open folders
   onRegistry(): void;
   onSample(): void;
   onContinue(): void;
 }
-
-type Task = 'check' | 'create';
 
 interface Option<T> { id: string; name: string; detail: string; value: T }
 
 // ── Page ───────────────────────────────────────────────────
 export function StartPage(p: Props) {
 
-  const [task, setTask] = useState<Task | null>(null);
+  const [creating, setCreating] = useState(false);
 
   // The folder question comes straight after the click, as the browser only allows it then.
-  const begin = (t: Task) => {
+  const create = () => {
 
     if (!p.supported) {
 
-      return p.onSingleFile(t === 'create');
+      return p.onSingleFile();
 
     }
 
-    setTask(t);
+    setCreating(true);
 
     if (p.needsAccess) {
 
@@ -83,9 +80,9 @@ export function StartPage(p: Props) {
 
   };
 
-  if (task) {
+  if (creating) {
 
-    return <main className="start"><Pick {...p} key={task} task={task} onBack={() => setTask(null)} /></main>;
+    return <main className="start"><Pick {...p} onBack={() => setCreating(false)} /></main>;
 
   }
 
@@ -94,9 +91,8 @@ export function StartPage(p: Props) {
       <div className="start-in">
         <h1>What do you want to do?</h1>
         <div className="start-cards">
-          <Card icon={<ListChecks size={22} />} title="Check a data file" text="See which entries do not match a schema, and why." onClick={() => begin('check')} />
-          <Card icon={<Files size={22} />} title="Check several files" text="Check many data files with one schema and get one list of results." note={p.severalNote || undefined} good onClick={p.onSeveral} />
-          <Card icon={<WandSparkles size={22} />} title="Create schema from data" text="Let the app write the first version from a JSON file." onClick={() => begin('create')} />
+          <Card icon={<ListChecks size={22} />} title="Check data files" text="See what does not match a schema, and why, in one file or many." note={p.checkNote || undefined} good onClick={p.onCheck} />
+          <Card icon={<WandSparkles size={22} />} title="Create schema from data" text="Let the app write the first version from a JSON file." onClick={create} />
           <Card icon={<Plane size={22} />} title="Create schema from an airline file" text="Split a file by ICAO, make one schema for all airlines, and release them together." onClick={p.onAirlines} />
           <Card icon={<Library size={22} />} title="Open the ADF Registry" text="Released schemas, their versions and subscribers." onClick={p.onRegistry}
             note={p.registryTodo > 0 ? `${count(p.registryTodo, 'thing')} ${p.registryTodo === 1 ? 'needs' : 'need'} attention` : undefined} />
@@ -182,44 +178,25 @@ export function schemaOptions(files: WorkspaceFile[], registry: RegistryState): 
 
 }
 
-function Pick(p: Props & { task: Task; onBack(): void }) {
+// Chooses the data to create a schema from.
+function Pick(p: Props & { onBack(): void }) {
 
   const [data, setData] = useState<WorkspaceFile>();
-  const [schema, setSchema] = useState<{ id: string; value: SchemaChoice }>();
-
-  const schemas = schemaOptions(p.files, p.registry);
-  const ready = data && (p.task === 'create' || schema);
-
-  const go = () => {
-
-    if (data && p.task === 'create') {
-
-      p.onCreate(data);
-
-    } else if (data && schema) {
-
-      p.onCheck(data, schema.value);
-
-    }
-
-  };
 
   return (
     <div className="start-in">
       <button className="ghost" onClick={p.onBack}><ArrowLeft size={14} /> Back</button>
-      <h1>{p.task === 'check' ? 'Check a data file' : 'Create schema from data'}</h1>
+      <h1>Create schema from data</h1>
       {!p.workspace || p.needsAccess ? (
         <FolderGate {...p} />
       ) : (
         <>
           <p className="hint">Files in “{p.workspace.name}” · <button className="link" onClick={p.onOpenFolder}>use another folder</button>{p.workspace.truncated && ` · only the first ${MAX_FILES.toLocaleString()} JSON files are listed`}</p>
           <div className="start-lists">
-            <OptionList title={p.task === 'check' ? '1. The data to check' : 'The data to start from'} icon={<FileJson size={14} />} options={p.files.filter((f) => f.kind === 'data').map(fileOption)} picked={data?.path}
+            <OptionList title="The data to start from" icon={<FileJson size={14} />} options={p.files.filter((f) => f.kind === 'data').map(fileOption)} picked={data?.path}
               none="There are no data files in this folder." onPick={(o) => setData(o.value)} />
-            {p.task === 'check' && <OptionList title="2. The schema to check it with" icon={<Braces size={14} />} options={schemas} picked={schema?.id}
-              none="There are no schemas in this folder. Go back and create one from your data." onPick={setSchema} />}
           </div>
-          <div className="actions"><button className="primary" disabled={!ready} onClick={go}>{p.task === 'check' ? 'Check the data' : 'Next: choose options'} <ArrowRight size={14} /></button></div>
+          <div className="actions"><button className="primary" disabled={!data} onClick={() => data && p.onCreate(data)}>Next: choose options <ArrowRight size={14} /></button></div>
         </>
       )}
     </div>

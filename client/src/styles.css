@@ -3553,7 +3553,7 @@ button.small {
     visibility: hidden;
 }
 
-/* ── Check several files ─────────────────────────────── */
+/* ── Check data files ────────────────────────────────── */
 .start-in.check-files {
     justify-items: stretch;
 }
@@ -3583,6 +3583,22 @@ button.small {
 .tick-file {
     padding: 5px 10px 5px 30px;
     overflow-wrap: anywhere;
+}
+
+.tick-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.tick-row .tick-file {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.tick-row button {
+    flex: none;
 }
 
 .tick-file:hover {

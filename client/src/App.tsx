@@ -210,15 +210,27 @@ export default function App() {
 
   };
 
-  const openSeveral = () => {
+  const openCheck = () => {
 
+    // Without folders, one file at a time.
     if (!isFolderAccessSupported()) {
 
-      notify('The files are read from a local folder, which needs Chrome or Edge.', 'err'); return;
+      void docs.openFile('data'); return;
 
     }
 
     setPage('files');
+
+    // The folder question comes straight after the click, as the browser only allows it then.
+    if (wsNeedsAccess) {
+
+      folder.reconnectFolder();
+
+    } else if (!workspace) {
+
+      folder.openFolder();
+
+    }
 
   };
 
@@ -291,7 +303,7 @@ export default function App() {
   const setData = (text: string) => docs.setText('data', text);
   const history = useDataHistory(docs.data.text, setData);
   const commands = useCommands({ canExport, exportErrors, docs, schema, layout, nav, hasErrors: result.dataProblems.length > 0, openFolder: folder.openFolder, openPalette: () => setPaletteOpen(true),
-    openRegistry, openAirlines, openSeveral, compareWithSaved, makeSample, changeDraft, askMigrate: () => setMigrating({ to: docs.draft === '2020-12' ? 'draft-07' : '2020-12', switchOnly: false }) });
+    openRegistry, openAirlines, openCheck, compareWithSaved, makeSample, changeDraft, askMigrate: () => setMigrating({ to: docs.draft === '2020-12' ? 'draft-07' : '2020-12', switchOnly: false }) });
 
   // ── page ────────────────────────────────────────────────
   const folderProps = { workspace, needsAccess: wsNeedsAccess, supported: isFolderAccessSupported(), files: wsFiles, onOpenFolder: folder.openFolder, onReconnect: folder.reconnectFolder };
@@ -339,17 +351,11 @@ export default function App() {
 
       {page === 'start' && (
         <StartPage key={startVisit} {...folderProps} registry={registry} registryTodo={registryTodo} recent={recent} onRecent={docs.openRecent} onClearRecent={clearRecent} current={nothingOpen(session) ? '' : dataPath ? fileName(dataPath) : schema.none ? 'your data' : schemaName}
-          onCheck={docs.startCheck} onCreate={docs.startCreate} onSingleFile={async (create) => {
+          onCheck={openCheck} onCreate={docs.startCreate} onSingleFile={async () => {
 
-            await docs.openFile('data');
+            await docs.openFile('data'); setDialog('infer');
 
-            if (create) {
-
-              setDialog('infer');
-
-            }
-
-          }} onRegistry={() => openRegistry()} onAirlines={openAirlines} onSeveral={openSeveral} severalNote={several.done ? `Last result: ${several.done.files.filter((f) => f.ok).length} of ${count(several.done.files.length, 'file')} match` : ''} onSample={docs.startSample} onContinue={() => setPage('work')} />
+          }} onRegistry={() => openRegistry()} onAirlines={openAirlines} checkNote={several.done ? `Last result: ${several.done.files.filter((f) => f.ok).length} of ${count(several.done.files.length, 'file')} match` : ''} onSample={docs.startSample} onContinue={() => setPage('work')} />
       )}
       {page === 'airlines' && <AirlinePage {...folderProps} air={air} schemaName={schema.none ? '' : schemaName} schemaPath={docs.schema.path} onEdit={() => {
 

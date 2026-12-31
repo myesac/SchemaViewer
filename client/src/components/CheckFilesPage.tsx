@@ -2,7 +2,8 @@
 //  Name:    CheckFilesPage.tsx
 //  Author:  Mark Casey
 //
-//  Purpose: Checks several data files with one schema, and shows one result for all of them.
+//  Purpose: Checks data files with one schema, and shows one result for all of them. A single
+//           file can be opened in the editor instead, with its errors.
 //
 //  Exported API:
 //   • CheckFilesPage()             → function
@@ -44,7 +45,7 @@ export function CheckFilesPage(p: Props) {
   return (
     <main className="start">
       <div className="start-in check-files">
-        <h1>Check several files</h1>
+        <h1>Check data files</h1>
         {!usable ? <FolderGate {...p} /> : s.done ? <Results {...p} done={s.done} /> : <Choose {...p} />}
       </div>
     </main>
@@ -53,7 +54,7 @@ export function CheckFilesPage(p: Props) {
 }
 
 // ── Choosing ───────────────────────────────────────────────
-function Choose({ several: s, files, workspace, unsaved, onOpenFolder }: Props) {
+function Choose({ several: s, files, workspace, unsaved, onOpenFolder, onOpen }: Props) {
 
   const data = files.filter((f) => f.kind === 'data');
   const picked = s.picked.filter((x) => data.some((f) => f.path === x));       // a file can be gone by now
@@ -62,7 +63,7 @@ function Choose({ several: s, files, workspace, unsaved, onOpenFolder }: Props) 
     <>
       <p className="hint">Files in “{workspace!.name}” · <button className="link" onClick={onOpenFolder}>use another folder</button>{workspace!.truncated && ` · only the first ${MAX_FILES.toLocaleString()} JSON files are listed`}</p>
       <div className="start-lists">
-        <TickList files={data} picked={picked} onPick={s.setPicked} />
+        <TickList files={data} picked={picked} onPick={s.setPicked} onOnly={s.schema && !s.busy ? (path) => onOpen(path, s.schema!) : undefined} />
         <OptionList title="2. The schema to check them with" icon={<Braces size={14} />} options={s.schemas} picked={s.schema?.id}
           none="There are no schemas in this folder. Create one from your data first." onPick={s.setSchema} />
       </div>
@@ -95,7 +96,8 @@ function TickAll({ label, paths, picked, onPick }: { label: string; paths: strin
 
 }
 
-function TickList({ files, picked, onPick }: { files: WorkspaceFile[]; picked: string[]; onPick(paths: string[]): void }) {
+// @param onOnly - checks one file in the editor, whatever is ticked; none until a schema is chosen
+function TickList({ files, picked, onPick, onOnly }: { files: WorkspaceFile[]; picked: string[]; onPick(paths: string[]): void; onOnly?(path: string): void }) {
 
   const [filter, setFilter] = useState('');
   const q = filter.trim().toLowerCase(), ticked = new Set(picked);
@@ -117,7 +119,12 @@ function TickList({ files, picked, onPick }: { files: WorkspaceFile[]; picked: s
             <fieldset key={d}>
               <legend className="sr-only">{d || 'This folder'}</legend>
               <TickAll label={d || 'This folder'} paths={inside.map((f) => f.path)} picked={ticked} onPick={change} />
-              {inside.map((f) => <label key={f.path} className="check tick-file"><input type="checkbox" checked={ticked.has(f.path)} onChange={(e) => change([f.path], e.target.checked)} />{fileName(f.path)}</label>)}
+              {inside.map((f) => (
+                <div key={f.path} className="tick-row">
+                  <label className="check tick-file"><input type="checkbox" checked={ticked.has(f.path)} onChange={(e) => change([f.path], e.target.checked)} />{fileName(f.path)}</label>
+                  <button className="ghost small" disabled={!onOnly} aria-label={`Check only this: ${f.path}`} title={onOnly ? 'Open this file in the editor with its errors. The ticks stay as they are.' : 'Choose a schema first'} onClick={() => onOnly?.(f.path)}>Check only this</button>
+                </div>
+              ))}
             </fieldset>
           );
 
@@ -220,7 +227,7 @@ function Results({ several: s, workspace, done, onOpen }: Props & { done: NonNul
       )}
       <section className="files-part" aria-labelledby="files-all">
         <h2 id="files-all">Files</h2>
-        <p className="hint">Click a file to see its errors. Come back here with “Check several files” in the File menu.</p>
+        <p className="hint">Click a file to see its errors. Come back here with “Check data files” in the File menu.</p>
         <table className="reg-table">
           <thead><tr><th>File</th><th>Result</th><th>Errors</th></tr></thead>
           <tbody>
