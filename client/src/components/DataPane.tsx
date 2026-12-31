@@ -115,7 +115,7 @@ export function DataPane({ docs, schema, schemaName, check, layout, nav, command
         {problems.length > 0 && (
           <div className="error-nav">
             <button className="icon" onClick={() => nav.goToError(-1)} title="Previous error (Shift+Alt+F8)" aria-label="Previous error"><ChevronLeft size={14} /></button>
-            <span>{nav.errorAt < 0 ? '' : `${nav.errorAt + 1} of `}{count(problems.length, 'error')}</span>
+            <span>{nav.errorAt < 0 ? 'Go to error' : `Error ${nav.errorAt + 1} of ${problems.length}`}</span>
             <button className="icon" onClick={() => nav.goToError(1)} title="Next error (Alt+F8)" aria-label="Next error"><ChevronRight size={14} /></button>
           </div>
         )}

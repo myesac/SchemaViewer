@@ -327,10 +327,11 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
 function Overview({ catalog, issues, onSelect }: { catalog: Catalog; issues: CatalogIssue[]; onSelect(i: number): void }) {
 
   const people = new Set(catalog.schemas.flatMap((s) => s.subscribers.map((x) => x.email.toLowerCase())));
+  const versions = catalog.schemas.reduce((n, s) => n + s.versions.length, 0);
   const wrong = new Set(issues.map((i) => i.schema)).size;
   const facts = [
-    [catalog.schemas.length, 'schemas'], [catalog.schemas.reduce((n, s) => n + s.versions.length, 0), 'released versions'],
-    [people.size, 'people subscribed'], [wrong, `${wrong === 1 ? 'schema' : 'schemas'} with problems`],
+    [catalog.schemas.length, catalog.schemas.length === 1 ? 'schema' : 'schemas'], [versions, versions === 1 ? 'released version' : 'released versions'],
+    [people.size, people.size === 1 ? 'person subscribed' : 'people subscribed'], [wrong, `${wrong === 1 ? 'schema' : 'schemas'} with problems`],
   ] as const;
 
   return (
@@ -350,7 +351,7 @@ function Overview({ catalog, issues, onSelect }: { catalog: Catalog; issues: Cat
                   <td><button className="link" onClick={() => onSelect(i)}>{s.title || s.id || 'New schema'}</button></td>
                   <td>{s.deprecated ? <span className="badge old">deprecated</span> : s.status && <span className="badge yes">{s.status}</span>}</td>
                   <td>{s.latest_version ?? 'none'}</td>
-                  <td>{s.versions.find((v) => v.version === s.latest_version)?.released}</td>
+                  <td className="reg-date">{s.versions.find((v) => v.version === s.latest_version)?.released}</td>
                   <td>{s.subscribers.length}</td>
                   <td className="reg-wrong">{wrong ? <div className="warning">{count(wrong, 'problem')}</div> : 'None'}</td>
                 </tr>
@@ -434,7 +435,7 @@ function Versions({ catalog, schema, missing, issues, onFix, onChange, onRemove,
                     {v.breaking && <span className="badge breaking">breaking</span>}
                     {v.deprecated && <span className="badge old">deprecated</span>}
                   </td>
-                  <td>{v.released}</td>
+                  <td className="reg-date">{v.released}</td>
                   <td className="reg-file" title={v.source_path}>{v.source_path?.split('/').slice(-2).join('/')}</td>
                   <td className="reg-wrong">
                     {wrong.map((x, n) => <div key={n} className={x.severity}>{x.message.replace(`${v.version} `, '').replace(`${v.version}: `, '')}</div>)}

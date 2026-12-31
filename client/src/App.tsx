@@ -120,6 +120,7 @@ export default function App() {
 
   const dataPath = docs.data.path ?? docs.reloadPath;
   const hasData = !!docs.data.text.trim();
+  const dataName = dataPath ? fileName(dataPath) : hasData ? 'Unsaved data' : 'No data';
   const { released } = docs.schema;
   const schemaName = released ? `${released.schema} ${released.version}` : fileName(docs.schema.path ?? docs.schema.name);
   const suggestRegistry = workspace && wsReady && workspace.files.some((f) => /^([^/]+\/)?registry\/catalog\.json$/.test(f.path)) ? workspace : null;
@@ -238,7 +239,7 @@ export default function App() {
 
   // ── page ────────────────────────────────────────────────
   const folderProps = { workspace, needsAccess: wsNeedsAccess, supported: isFolderAccessSupported(), files: wsFiles, onOpenFolder: folder.openFolder, onReconnect: folder.reconnectFolder };
-  const paneTabs = [['data', 'Data', docs.dirty.data], ['code', 'Schema', docs.dirty.schema], ['design', 'Design', false]] as const;
+  const paneTabs = [['data', 'Data', docs.dirty.data, dataName], ['code', 'Schema', docs.dirty.schema, schema.none ? 'No schema' : schemaName], ['design', 'Design', false, '']] as const;
   const common = { docs, schema, layout, nav, commands };
 
   const splitterAfter = (k: PaneKey) => {
@@ -258,7 +259,7 @@ export default function App() {
   return (
     <div className="app">
       <Toolbar page={page} airlines={airlinesOpen} registryDirty={registryDirty} active={layout.active} sideOpen={layout.sideOpen} theme={theme} menus={commands.menus}
-        data={{ name: dataPath ? fileName(dataPath) : hasData ? 'Unsaved data' : 'No data', path: docs.data.path, dirty: docs.dirty.data }}
+        data={{ name: dataName, path: docs.data.path, dirty: docs.dirty.data }}
         schema={{ name: schema.none ? 'No schema' : schemaName, path: docs.schema.path ?? released?.path, dirty: docs.dirty.schema }}
         onPage={(to) => (to === 'registry' ? openRegistry() : setPage(to))} onSave={() => commands.run('save')} onFocus={nav.focusPanel}
         onToggleSide={() => layout.setSideOpen(!layout.sideOpen)} onToggleTheme={layout.toggleTheme} onPalette={() => setPaletteOpen(true)} />
@@ -296,8 +297,8 @@ export default function App() {
         <main className="work" ref={workRef}>
           {narrow && (
             <div className="pane-tabs" role="tablist" aria-label="Panels">
-              {paneTabs.map(([k, label, changed]) => (
-                <button key={k} role="tab" aria-selected={layout.pane === k} className={layout.pane === k ? 'active' : ''} onClick={() => layout.setPane(k)}>{label}{changed && <span className="dot" title="Unsaved changes" />}</button>
+              {paneTabs.map(([k, label, changed, name]) => (
+                <button key={k} role="tab" aria-selected={layout.pane === k} className={layout.pane === k ? 'active' : ''} onClick={() => layout.setPane(k)}>{label}{name && <span className="tab-file" title={name}>{name}</span>}{changed && <span className="dot" role="img" aria-label="Unsaved changes" title="Unsaved changes" />}</button>
               ))}
             </div>
           )}

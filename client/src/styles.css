@@ -479,12 +479,12 @@ input {
     background: color-mix(in srgb, var(--text) 7%, transparent);
 }
 
-.problem.error svg:first-child {
+.problem.error > svg {
     color: var(--err);
     flex: none;
 }
 
-.problem.warning svg:first-child {
+.problem.warning > svg {
     color: var(--warn);
     flex: none;
 }
@@ -503,15 +503,16 @@ input {
 }
 
 .problem .rule {
+    flex: none;
+    min-height: 24px;
     font-size: 12px;
     padding: 1px 7px;
     color: var(--muted);
-    opacity: 0;
 }
 
-.problem:hover .rule,
-.problem:focus-within .rule {
-    opacity: 1;
+.problem:hover .path,
+.problem:hover .rule {
+    color: var(--text);
 }
 
 .empty {
@@ -2927,6 +2928,8 @@ kbd {
 }
 
 .error-nav .icon {
+    min-width: 24px;
+    justify-content: center;
     padding: 3px;
     color: var(--err);
 }
@@ -2989,6 +2992,7 @@ kbd {
 }
 
 .promote-btn {
+    background: transparent;
     border-color: var(--accent);
     color: var(--accent);
     white-space: nowrap;
@@ -3500,6 +3504,7 @@ button.link {
     border: none;
     background: none;
     color: var(--accent);
+    text-align: left;
     text-decoration: underline;
 }
 
@@ -3591,6 +3596,10 @@ button.link {
     padding: 6px 10px;
     border-bottom: 1px solid var(--border);
     vertical-align: middle;
+}
+
+.reg-table .reg-date {
+    white-space: nowrap;
 }
 
 .reg-table tr.open td {
@@ -3685,6 +3694,24 @@ button.link {
     border-bottom: 2px solid transparent;
     border-radius: 0;
     background: none;
+    color: var(--muted);
+}
+
+.pane-tabs button {
+    min-width: 0;
+}
+
+.pane-tabs .dot {
+    flex: none;
+}
+
+.pane-tabs .tab-file {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    font-weight: 400;
     color: var(--muted);
 }
 

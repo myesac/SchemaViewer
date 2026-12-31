@@ -344,6 +344,9 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
 
       await ('file' in choice ? loadFile(choice.file, 'schema') : loadVersion(choice.schema, choice.version));
 
+      // The data was opened to be checked, so that is the panel to show.
+      layout.setPane('data');
+
     }
 
   };
