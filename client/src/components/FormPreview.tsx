@@ -13,7 +13,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2, X } from 'lucide-react';
 import { COMBINATORS, isObj, jsonType, typesOf, type Obj } from '../lib/schema-model';
 import { flatten, generateSample } from '../lib/sample';
-import { nameOf, placesOf, renumber, type Places } from '../lib/form-places';
+import { nameOf, placesOf, placeOfProblem, placesAbove, renumber, type Places } from '../lib/form-places';
 import { encodePointer } from '../lib/json-paths';
 import { count } from '../lib/text';
 import type { Problem } from '../lib/validator';
@@ -26,6 +26,8 @@ interface Props {
   current:    boolean;                 // the problems belong to this text, not to an earlier one
   onlyErrors: boolean;
   onOnlyErrors(on: boolean): void;
+  target:     Problem | null;          // the error to go to
+  onTargetShown(): void;
   onChange(v: unknown): void;
 }
 
@@ -33,7 +35,7 @@ interface Props {
 // A live form generated from the schema; edits write straight back into the data.
 // Sections are closed, except those with errors.
 //
-export function FormPreview({ root, value, valid, problems, current, onlyErrors, onOnlyErrors, onChange }: Props) {
+export function FormPreview({ root, value, valid, problems, current, onlyErrors, onOnlyErrors, target, onTargetShown, onChange }: Props) {
 
   const places = useMemo(() => placesOf(problems), [problems]);
   const [all, setAll] = useState<boolean | null>(null);                                    // after "Open all" or "Close all"
@@ -47,6 +49,33 @@ export function FormPreview({ root, value, valid, problems, current, onlyErrors,
     setCounted(places); setSeen(new Set([...seen, ...places.counts.keys()]));
 
   }
+
+  const box = useRef<HTMLDivElement>(null);
+  const [going, setGoing] = useState<string | null>(null);        // the place to go to once its sections are open
+
+  useEffect(() => {
+
+    if (!target) {
+
+      return;
+
+    }
+
+    const place = placeOfProblem(target), above = placesAbove(place);
+    setChoices((c) => new Map([...c, ...above.map((p) => [p, true] as const)]));
+    setSeen((s) => new Set([...s, ...above]));
+    setGoing(place);
+
+  }, [target]);
+  useEffect(() => {
+
+    if (going !== null) {
+
+      goTo(box.current, going); setGoing(null); onTargetShown();
+
+    }
+
+  }, [going, onTargetShown]);
 
   const start = (open: boolean | null, errors: ReadonlySet<string>) => {
 
@@ -95,13 +124,45 @@ export function FormPreview({ root, value, valid, problems, current, onlyErrors,
           </div>
         )}
       </div>
-      <div className="form-preview">
+      <div className="form-preview" ref={box}>
         {onlyErrors && !seen.size
           ? <div className="form-empty">No fields have errors. <button className="link" onClick={() => onOnlyErrors(false)}>Show all fields</button></div>
           : <FieldFor ctx={ctx} schema={root} value={value} path={[]} onChange={onChange} label={undefined} depth={0} />}
       </div>
     </>
   );
+
+}
+
+//
+// Shows a place in the form and puts the cursor in it. A place without a field of its own is shown at the
+// nearest one around it.
+//
+function goTo(box: HTMLElement | null, place: string) {
+
+  const all = [...(box?.querySelectorAll<HTMLElement>('[data-place]') ?? [])];
+  const el = placesAbove(place).reverse().map((p) => all.find((e) => e.dataset.place === p)).find(Boolean);
+
+  if (!el) {
+
+    box?.scrollTo({ top: 0 }); return;
+
+  }
+
+  const field = el.querySelector<HTMLElement>('.fhead, input:not([type=checkbox]), select, textarea') ?? el.querySelector<HTMLElement>('input, button');
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Only a message there, such as for a property the schema does not describe.
+  if (!field) {
+
+    el.tabIndex = -1;
+
+  }
+
+  (field ?? el).focus({ preventScroll: true });
+  // A long section is shown from its top.
+  el.scrollIntoView({ block: el.offsetHeight > (box?.clientHeight ?? 0) ? 'start' : 'center', behavior: still ? 'auto' : 'smooth' });
+  el.animate([{ backgroundColor: 'var(--accent-soft)' }, { backgroundColor: 'transparent' }], { duration: 1500 });
 
 }
 
@@ -140,7 +201,7 @@ const INPUT_TYPES: Record<string, string> = { email: 'email', uri: 'url', date: 
 function Errors({ ctx, path, id }: { ctx: Ctx; path: (string | number)[]; id?: string }) {
 
   const e = ctx.places.messages.get(encodePointer(path));
-  return e ? <div className="ferrs" id={id}>{e.map((m, i) => <div key={i}>{m}</div>)}</div> : null;
+  return e ? <div className="ferrs" id={id} data-place={encodePointer(path)}>{e.map((m, i) => <div key={i}>{m}</div>)}</div> : null;
 
 }
 
@@ -270,7 +331,7 @@ function Shell({ label, desc, required, children, ctx, path, extra, onRemove, in
   const group = (single && !closable) || label === undefined ? {} : { role: 'group', 'aria-labelledby': `${id}n`, 'aria-describedby': about };
 
   return (
-    <div className="ffield" {...group}>
+    <div className="ffield" data-place={place} {...group}>
       {label !== undefined && (
         <div className="flabel-row">
           {closable ? <SectionHead open={open} summary={section} errors={ctx.places.counts.get(place)} onToggle={() => ctx.setOpen(place, !open)}><span className="fname" id={`${id}n`}>{name}</span></SectionHead>
@@ -339,7 +400,7 @@ function ObjectField(p: FieldProps & { s: Obj; desc?: string; extra?: React.Reac
           onChange={(v) => set(k, v)} onRemove={req.includes(k) ? undefined : () => set(k, undefined)} />
       ))}
       {extras.filter((k) => shown.includes(k)).map((k) => (
-        <div key={k} className="ffield">
+        <div key={k} className="ffield" data-place={encodePointer([...path, k])}>
           <div className="flabel-row"><span className="fname muted">{k}</span><span className="hint">not in schema</span>
             <button className="icon" title="Remove" aria-label={`Remove ${k}`} onClick={() => set(k, undefined)}><X size={12} /></button></div>
           <JsonInput named={{ 'aria-label': `${k} (not in schema)` }} value={obj[k]} onChange={(v) => set(k, v)} />
@@ -397,7 +458,7 @@ function ArrayField(p: FieldProps & { s: Obj; desc?: string; extra?: React.React
           const v = arr[i], at = encodePointer([...path, i]);
           const closable = isObj(v) || Array.isArray(v), open = !closable || ctx.isOpen(at);
           return (
-            <div key={i} className="fitem">
+            <div key={i} className="fitem" data-place={at}>
               <div className="fitem-head">
                 {closable
                   ? <SectionHead open={open} summary={summaryOf(v)} errors={ctx.places.counts.get(at)} onToggle={() => ctx.setOpen(at, !open)}><span className="findex">{i}</span><span className="fname">{nameOf(v)}</span></SectionHead>

@@ -7,6 +7,8 @@
 //
 //  Exported API:
 //   • Places                       → interface
+//   • placeOfProblem()             → string
+//   • placesAbove()                → string[]
 //   • placesOf()                   → Places
 //   • renumber()                   → string | null
 //   • nameOf()                     → string
@@ -26,29 +28,43 @@ export interface Places {
 
 // ── Errors ─────────────────────────────────────────────────
 //
-// An error about a property belongs to that property, not to the object around it.
+// An error about a property belongs to that property, not to the object around it. In an entry of a
+// list, places start at the entry.
 //
+export function placeOfProblem({ path, within, about }: Problem): string {
+
+  return encodePointer([...decodePointer(within ?? path), ...(about === undefined ? [] : [about])]);
+
+}
+
+//
+// @returns {string[]} - the document, then every place on the way, then the place itself
+//
+export function placesAbove(place: string): string[] {
+
+  const segs = decodePointer(place);
+  return ['', ...segs.map((_, i) => encodePointer(segs.slice(0, i + 1)))];
+
+}
+
 export function placesOf(problems: Problem[]): Places {
 
   const messages = new Map<string, string[]>(), counts = new Map<string, number>(), about = new Map<string, string[]>();
 
   for (const p of problems) {
 
-    const parent = decodePointer(p.path);
-    const segs = p.about === undefined ? parent : [...parent, p.about];
-    const place = encodePointer(segs);
+    const place = placeOfProblem(p);
     messages.set(place, [...(messages.get(place) ?? []), p.message]);
 
     if (p.about !== undefined) {
 
-      const key = encodePointer(parent), names = about.get(key) ?? [];
+      const key = placesAbove(place).at(-2)!, names = about.get(key) ?? [];
       about.set(key, names.includes(p.about) ? names : [...names, p.about]);
 
     }
 
-    for (let i = 0; i <= segs.length; i++) {
+    for (const key of placesAbove(place)) {
 
-      const key = encodePointer(segs.slice(0, i));
       counts.set(key, (counts.get(key) ?? 0) + 1);
 
     }

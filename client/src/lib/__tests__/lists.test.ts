@@ -61,7 +61,7 @@ describe('checking every entry', () => {
   it('reports errors with the entry name and its place in the file', () => {
 
     const r = validateAll(schema, text, '2020-12', undefined, undefined, airlines);
-    expect(r.entries).toEqual({ total: 3, invalid: 2 });
+    expect(r.entries).toEqual({ total: 3, invalid: 2, wrong: ['A/C', 'BAW'] });
     expect(r.dataValid).toBe(false);
     expect(r.dataProblems.map((p) => [p.entry, p.path, p.message])).toEqual([
       ['A/C', '/airlines/A~1C', 'Missing required property "fleet"'],

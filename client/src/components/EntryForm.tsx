@@ -10,7 +10,7 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { FormPreview } from './FormPreview';
 import { listEntries } from '../lib/sample-lists';
@@ -18,25 +18,45 @@ import { setAt } from '../lib/schema-edits';
 import { typedPath } from '../lib/schema-paths';
 import { parseJson, type Problem } from '../lib/validator';
 
+// ── Helpers ────────────────────────────────────────────────
+const keyOf = (path: string[]) => JSON.stringify(path);
+
 // ── Component ──────────────────────────────────────────────
 //
-// @param listId - the list whose entries the schema describes; '' = the whole document
+// @param listId       - the list whose entries the schema describes; '' = the whole document
+// @param wrongEntries - the names of the entries with errors; problems may hold only the first errors
+// @param target       - the error to go to; onTargetShown() says it is done
 //
-export function EntryForm({ schema, text, listId, problems, current, onChange }: { schema: unknown; text: string; listId: string; problems: Problem[]; current: boolean; onChange(text: string): void }) {
+export function EntryForm({ schema, text, listId, problems, current, wrongEntries, target, onTargetShown, onChange }: {
+  schema: unknown; text: string; listId: string; problems: Problem[]; current: boolean; wrongEntries: string[] | undefined;
+  target: Problem | null; onTargetShown(): void; onChange(text: string): void;
+}) {
 
   const parsed = useMemo(() => parseJson(text), [text]);
   const valid = !parsed.errors.length || !text.trim();
   const entries = useMemo(() => (valid && listId ? listEntries(parsed.value, listId) : []), [parsed, valid, listId]);
   const [picked, setPicked] = useState('');
   const [onlyErrors, setOnlyErrors] = useState(false);
-  const wrong = useMemo(() => new Set(problems.map((p) => p.entry)), [problems]);
-
-  const keyOf = (path: string[]) => JSON.stringify(path);
+  const wrong = useMemo(() => new Set(wrongEntries), [wrongEntries]);
   const at = Math.max(0, entries.findIndex((e) => keyOf(e.path) === picked));
   const entry = entries.at(at);
   const name = entry?.name;
-  const own = useMemo(() => problems.filter((p) => p.entry === name).map((p) => ({ ...p, path: p.within ?? p.path })), [problems, name]);
-  const filter = { current, onlyErrors, onOnlyErrors: setOnlyErrors };
+  const own = useMemo(() => problems.filter((p) => p.entry === name), [problems, name]);
+  const filter = { current, onlyErrors, onOnlyErrors: setOnlyErrors, target: target && target.entry === name ? target : null, onTargetShown };
+
+  // An error in another entry: go to that entry first.
+  useEffect(() => {
+
+    if (!target || target.entry === name) {
+
+      return;
+
+    }
+
+    const there = entries.find((e) => e.name === target.entry);
+    there ? setPicked(keyOf(there.path)) : onTargetShown();
+
+  }, [target, name, entries, onTargetShown]);
 
   if (!entry) {
 
@@ -45,6 +65,10 @@ export function EntryForm({ schema, text, listId, problems, current, onChange }:
   }
 
   const go = (i: number) => setPicked(keyOf(entries[(i + entries.length) % entries.length].path));
+
+  // The next entry with errors after this one, starting again at the top.
+  const nextWrong = [...entries.slice(at + 1), ...entries.slice(0, at)].find((e) => wrong.has(e.name));
+  const unlisted = wrong.has(entry.name) && !own.length;
 
   return (
     <>
@@ -57,7 +81,10 @@ export function EntryForm({ schema, text, listId, problems, current, onChange }:
         <button className="icon" aria-label="Previous entry" title="Previous entry" onClick={() => go(at - 1)}><ChevronLeft size={14} /></button>
         <button className="icon" aria-label="Next entry" title="Next entry" onClick={() => go(at + 1)}><ChevronRight size={14} /></button>
         <span className="hint">{at + 1} of {entries.length}</span>
+        {wrong.size > 0 && <button className="small next-wrong" disabled={!nextWrong} title={`${wrong.size} of ${entries.length} entries have errors`}
+          onClick={() => nextWrong && setPicked(keyOf(nextWrong.path))}>Next with errors <ChevronRight size={13} /></button>}
       </div>
+      {unlisted && <div className="banner">This entry has errors, but only the first {problems.length} errors of the file are listed. Correct those first.</div>}
       <FormPreview key={keyOf(entry.path)} root={schema} value={entry.value} valid problems={own} {...filter}
         onChange={(v) => {
 

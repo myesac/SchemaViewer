@@ -7,7 +7,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { describe, expect, it } from 'vitest';
-import { nameOf, placesOf, renumber } from '../form-places';
+import { nameOf, placeOfProblem, placesAbove, placesOf, renumber } from '../form-places';
 import type { Problem } from '../validator';
 
 const problem = (path: string, message: string, about?: string): Problem => ({ id: message, severity: 'error', message, path, about, offset: 0, length: 0 });
@@ -26,6 +26,18 @@ describe('placesOf', () => {
   it('counts the errors inside each section', () => {
 
     expect([p.counts.get(''), p.counts.get('/log'), p.counts.get('/log/1'), p.counts.get('/log/0')]).toEqual([4, 3, 2, undefined]);
+
+  });
+
+});
+
+describe('placeOfProblem', () => {
+
+  it('starts at the entry when a list is checked', () => {
+
+    expect(placeOfProblem({ ...problem('/airlines/AAL/risks/0', 'x', 'a/b'), within: '/risks/0' })).toBe('/risks/0/a~1b');
+    expect(placeOfProblem({ ...problem('/airlines/AAL', 'x'), within: '' })).toBe('');
+    expect(placesAbove('/risks/0/a~1b')).toEqual(['', '/risks', '/risks/0', '/risks/0/a~1b']);
 
   });
 

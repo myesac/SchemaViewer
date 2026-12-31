@@ -78,7 +78,7 @@ export function DataPane({ docs, schema, schemaName, check, layout, nav, command
     <Pane title="Data" dropHint="Drop to validate this file" onDropFile={(f) => docs.dropFile('data', f)} {...layout.paneProps('data')} head={
       <>
         <div className="seg mini" role="group" aria-label="Show the data as">
-          <button aria-pressed={dataView === 'json'} className={dataView === 'json' ? 'on' : ''} onClick={() => setDataView('json')}>JSON</button>
+          <button aria-pressed={dataView === 'json'} className={dataView === 'json' ? 'on' : ''} onClick={nav.showJson}>JSON</button>
           <button aria-pressed={dataView === 'form'} className={dataView === 'form' ? 'on' : ''} onClick={() => setDataView('form')}>Form</button>
         </div>
         <div className="pane-actions">
@@ -118,7 +118,7 @@ export function DataPane({ docs, schema, schemaName, check, layout, nav, command
         )}
       </div>
       {reloadPath && !data.text && <div className="banner">{folderName ?? 'The folder'} needs to be reconnected to load {reloadPath} again.</div>}
-      {dataView === 'form' && <EntryForm key={`${data.path ?? ''} ${docs.schema.path ?? schemaName}`} current={check.current} schema={schema.value} text={data.text} listId={list?.id ?? ''} problems={problems} onChange={(t) => setText('data', t)} />}
+      {dataView === 'form' && <EntryForm key={`${data.path ?? ''} ${docs.schema.path ?? schemaName}`} current={check.current} wrongEntries={result.entries?.wrong} target={nav.formTarget} onTargetShown={nav.formTargetShown} schema={schema.value} text={data.text} listId={list?.id ?? ''} problems={problems} onChange={(t) => setText('data', t)} />}
       <div className={dataView === 'form' ? 'hidden-editor' : 'editor-wrap'}>
         <JsonEditor ref={nav.editors.data} label="Data JSON" uri={DATA_URI} value={data.text} onChange={(t) => setText('data', t)} problems={problems} theme={theme}
           placeholder="Paste or drop a JSON document here to validate it…" />

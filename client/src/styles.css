@@ -3985,6 +3985,10 @@ button.link {
     color: var(--muted);
 }
 
+.pane-tabs button:hover .tab-file {
+    color: var(--text);
+}
+
 .pane-tabs button.active {
     border-bottom-color: var(--accent);
     color: var(--text);
@@ -4000,6 +4004,10 @@ button.link {
     align-items: center;
     gap: 6px;
     padding: 8px 12px 0;
+}
+
+.entry-bar .next-wrong {
+    margin-left: auto;
 }
 
 .entry-bar label {

@@ -78,7 +78,7 @@ export interface ValidationResult {
   //
   // Set when every entry of a list was checked, instead of the whole document.
   //
-  entries: { total: number; invalid: number } | null;
+  entries: { total: number; invalid: number; wrong: string[] } | null;       // wrong: the names of the invalid ones
   // True while external $ref schemas are still loading (validation is postponed).
   loadingRefs: boolean;
 }
@@ -515,9 +515,9 @@ function withData(result: ValidationResult, dataText: string, validate: Validate
 
   if (entries.length) {
 
-    const invalid = entries.filter((e) => !check(e.value, e.path, e.name)).length;
-    result.entries = { total: entries.length, invalid };
-    result.dataValid = invalid === 0;
+    const wrong = entries.filter((e) => !check(e.value, e.path, e.name)).map((e) => e.name);
+    result.entries = { total: entries.length, invalid: wrong.length, wrong };
+    result.dataValid = wrong.length === 0;
 
   } else {
 

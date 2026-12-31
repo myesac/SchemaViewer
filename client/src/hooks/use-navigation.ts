@@ -11,7 +11,7 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { Op } from '../components/DesignView';
 import type { JsonEditorHandle } from '../components/JsonEditor';
 import { decodePointer, findKey, keywordAt, nodeRange, pathAt, schemaPathRange, walk } from '../lib/json-paths';
@@ -54,6 +54,7 @@ export function useNavigation({ docs, schema, check, layout, files, notify }: In
   const [renaming, setRenaming] = useState<string | null>(null);
   const [focusKw, setFocusKw] = useState<string>();         // the keyword the help is about
   const [currentError, setCurrentError] = useState<string>();
+  const [formTarget, setFormTarget] = useState<Problem | null>(null);     // the error the form has to go to
   const selected = nodeForPath(index, selPath) ?? tree;
 
   // ── selection ───────────────────────────────────────────
@@ -204,6 +205,8 @@ export function useNavigation({ docs, schema, check, layout, files, notify }: In
 
   };
 
+  const formTargetShown = useCallback(() => setFormTarget(null), []);
+
   // ── results ─────────────────────────────────────────────
   const revealSchema = (p: { offset: number; length: number }) => {
 
@@ -214,7 +217,16 @@ export function useNavigation({ docs, schema, check, layout, files, notify }: In
 
   const revealData = (p: Problem) => {
 
-    setCurrentError(p.id); layout.setTab('data'); layout.setDataOpen(true); layout.setPane('data'); layout.setDataView('json');
+    setCurrentError(p.id); layout.setTab('data'); layout.setDataOpen(true); layout.setPane('data');
+
+    // The form stays in use, except for mistakes in the JSON itself: only a rule of a schema has a place in the form.
+    if (layout.dataView === 'form' && p.schemaPath) {
+
+      setFormTarget(p); return;
+
+    }
+
+    layout.setDataView('json');
     afterShown(() => editors.data.current?.reveal(p.offset, p.length));
 
   };
@@ -228,6 +240,20 @@ export function useNavigation({ docs, schema, check, layout, files, notify }: In
     if (n) {
 
       revealData(dataProblems[errorAt < 0 ? (step > 0 ? 0 : n - 1) : (errorAt + step + n) % n]);
+
+    }
+
+  };
+
+  // From the form to the JSON, at the same error.
+  const showJson = () => {
+
+    const p = dataProblems[errorAt];
+    layout.setDataView('json');
+
+    if (p && layout.dataView === 'form') {
+
+      afterShown(() => editors.data.current?.reveal(p.offset, p.length));
 
     }
 
@@ -275,7 +301,7 @@ export function useNavigation({ docs, schema, check, layout, files, notify }: In
 
   return {
     editors, selected, crumb, renaming, setRenaming, focusKw, currentError, errorAt, forgetError: () => setCurrentError(undefined),
-    clearSelection: () => setSelPath([]), selectPath, goToRef, onSchemaCursor, apply, revealSchema, revealData, goToError, showRule, focusPanel, openHelp,
+    clearSelection: () => setSelPath([]), selectPath, goToRef, onSchemaCursor, apply, revealSchema, revealData, goToError, showJson, formTarget, formTargetShown, showRule, focusPanel, openHelp,
   };
 
 }
