@@ -6,6 +6,7 @@
 //           edit the selected node.
 //
 //  Exported API:
+//   • openAbove()                  → Record<string, boolean>
 //   • useOpenNodes()               → [Record<string, boolean>, setter]
 //   • editKey()                    → boolean
 // ----------------------------------------------------------------------------------
@@ -17,18 +18,27 @@ import { addProperty, deleteNode, duplicateNode, moveNode } from '../lib/schema-
 import { canHaveProps, idOf, type Seg, type TreeNode } from '../lib/schema-model';
 
 //
+// The nodes above this one, as open.
+//
+export function openAbove(id: string): Record<string, boolean> {
+
+  const path = JSON.parse(id) as Seg[];
+  return Object.fromEntries(path.map((_, i) => [idOf(path.slice(0, i)), true]));
+
+}
+
+//
 // Nodes the user opened or closed, by id. The ancestors of the selection are kept open, so it
 // is always visible.
 //
 export function useOpenNodes(selectedId: string) {
 
-  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [open, setOpen] = useState(() => openAbove(selectedId));
 
   useEffect(() => {
 
-    const path = JSON.parse(selectedId) as Seg[];
-    const above = path.map((_, i) => idOf(path.slice(0, i)));
-    setOpen((o) => (above.some((id) => o[id] === false) ? { ...o, ...Object.fromEntries(above.filter((id) => o[id] === false).map((id) => [id, true])) } : o));
+    const above = openAbove(selectedId);
+    setOpen((o) => (Object.keys(above).some((id) => !o[id]) ? { ...o, ...above } : o));
 
   }, [selectedId]);
 

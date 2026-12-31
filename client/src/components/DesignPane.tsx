@@ -44,7 +44,7 @@ export function DesignPane({ docs, schema, layout, nav, commands, marks }: {
       </>
     }>
       {!schema.syntaxOk && <div className="banner warn"><AlertTriangle size={14} /> The schema has JSON syntax errors, so this is the last valid structure (read-only). Fix the errors in the code.</div>}
-      <View usages={schema.usages} tree={schema.tree} draft={docs.draft} selectedId={nav.selected.id} onSelect={(path) => nav.selectPath(path)} apply={nav.apply} marks={marks}
+      <View key={`${docs.schema.path ?? docs.schema.released?.path ?? ''} ${schema.none}`} usages={schema.usages} tree={schema.tree} draft={docs.draft} selectedId={nav.selected.id} onSelect={(path) => nav.selectPath(path)} apply={nav.apply} marks={marks}
         renaming={nav.renaming} setRenaming={nav.setRenaming} onGoToRef={nav.goToRef} readOnly={!schema.syntaxOk}
         onUndo={() => editor.current?.undo()} onRedo={() => editor.current?.redo()} />
     </Pane>

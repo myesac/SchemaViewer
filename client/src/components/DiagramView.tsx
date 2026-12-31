@@ -15,7 +15,7 @@ import { Asterisk, ChevronsDownUp, Focus, ChevronsUpDown, Link2, ListTree, Layer
 import { COMBINATORS, facets, idOf, isObj, typeInfo, type Seg, type TreeNode } from '../lib/schema-model';
 import { renameKey } from '../lib/schema-edits';
 import { encodePointer, decodePointer } from '../lib/json-paths';
-import { editKey, useOpenNodes } from '../hooks/use-tree-nodes';
+import { editKey, openAbove, useOpenNodes } from '../hooks/use-tree-nodes';
 import { ICON, NodeMenu, RenameInput, type DesignProps } from './DesignView';
 
 // Layout constants (px, unscaled).
@@ -23,9 +23,35 @@ const H = 46, GROUP_H = 30, VGAP = 14, HGAP = 64, PAD = 40;
 
 // Culling: above CULL_MIN boxes only those near the viewport are rendered.
 const CULL_MIN = 150, CULL_MARGIN = 200;
+const FIRST_BOXES = 40;         // a large schema opens with fewer levels, to stay near this many boxes
+const READABLE = 0.85;          // the smallest zoom to open at
 
 // Whether path a is a prefix of path b (an ancestor of, or the same node as, b).
 const isPrefix = (a: Seg[], b: Seg[]) => a.length <= b.length && a.every((seg, i) => seg === b[i]);
+
+// How many levels to open at first: three, or fewer when that gives too many boxes.
+function firstLevels(tree: TreeNode): number {
+
+  let row = [tree], boxes = 1, levels = 0;
+
+  while (levels < 3) {
+
+    row = row.flatMap((n) => n.children);
+    boxes += row.length;
+
+    if (levels && boxes > FIRST_BOXES) {
+
+      break;
+
+    }
+
+    levels++;
+
+  }
+
+  return levels;
+
+}
 
 interface LNode { node: TreeNode; x: number; y: number; w: number; h: number; depth: number; kids: LNode[]; hidden: number; parent?: LNode }
 
@@ -129,6 +155,7 @@ export function DiagramView(p: DesignProps) {
 
   const { tree, selectedId, onSelect, apply, draft, renaming, setRenaming } = p;
   const [open, setOpen] = useOpenNodes(selectedId);
+  const [levels] = useState(() => firstLevels(tree));
   const [view, setView] = useState({ x: 0, y: 0, k: 1 });
   const [showRefs, setShowRefs] = useState(true);
   const [menu, setMenu] = useState<{ x: number; y: number; node: TreeNode } | null>(null);
@@ -138,7 +165,7 @@ export function DiagramView(p: DesignProps) {
   const fitted = useRef(false);
 
   // Focus mode shows only the focused node's ancestors and its own subtree.
-  const isOpen = useCallback((n: TreeNode, depth: number) => open[n.id] ?? (focus ? true : depth < 3), [open, focus]);
+  const isOpen = useCallback((n: TreeNode, depth: number) => open[n.id] ?? (focus ? true : depth < levels), [open, focus, levels]);
   const L = useMemo(() => layout(tree, isOpen, focus ? (n) => isPrefix(n.path, focus) || isPrefix(focus, n.path) : undefined), [tree, isOpen, focus]);
   const byId = useMemo(() => new Map(L.all.map((l) => [l.node.id, l])), [L]);
   const sel = byId.get(selectedId);
@@ -158,6 +185,32 @@ export function DiagramView(p: DesignProps) {
 
   };
 
+  //
+  // Opens at a size that can be read. When all of it does not fit, it starts at the selected box,
+  // with more room to its right, where the boxes inside it are.
+  //
+  const openView = () => {
+
+    const r = host.current?.getBoundingClientRect();
+    const at = sel ?? L.root;
+
+    if (!r) {
+
+      return;
+
+    }
+
+    if (Math.min(r.width / L.width, r.height / L.height) >= READABLE) {
+
+      fit(); return;
+
+    }
+
+    const k = READABLE;
+    setView({ k, x: Math.min(0, r.width / 4 - at.x * k), y: L.height * k <= r.height ? (r.height - L.height * k) / 2 : Math.min(0, r.height / 2 - (at.y + at.h / 2) * k) });
+
+  };
+
   // Track the host size for culling.
   useEffect(() => {
 
@@ -168,7 +221,7 @@ export function DiagramView(p: DesignProps) {
 
   }, []);
 
-  // Leave focus mode if the focused node is deleted; fit again when focus changes.
+  // Leave focus mode if the focused node is deleted; place the view again when focus changes.
   useEffect(() => {
 
     if (focus && !byId.has(idOf(focus))) {
@@ -201,7 +254,7 @@ export function DiagramView(p: DesignProps) {
 
     const path = JSON.parse(selectedId) as Seg[];
     setFocus(focus || !path.length ? null : path);
-    setOpen({});
+    setOpen(openAbove(selectedId));
 
   };
 
@@ -209,7 +262,7 @@ export function DiagramView(p: DesignProps) {
 
     if (!fitted.current && host.current?.clientWidth) {
 
-      fitted.current = true; fit();
+      fitted.current = true; openView();
 
     }
 
@@ -433,7 +486,7 @@ export function DiagramView(p: DesignProps) {
   }) : [];
 
   return (
-    <div className="diagram" ref={host} tabIndex={0} onKeyDown={onKey} onPointerDown={startPan}>
+    <div className="diagram" ref={host} tabIndex={0} role="group" aria-label="Schema diagram" onKeyDown={onKey} onPointerDown={startPan}>
       <div className="dcanvas" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})`, width: L.width, height: L.height }}>
         <svg className="dedges" width={L.width} height={L.height}>
           <defs>
