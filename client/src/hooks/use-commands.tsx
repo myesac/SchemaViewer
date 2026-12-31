@@ -14,7 +14,7 @@
 import { useEffect } from 'react';
 import {
   ArrowRightLeft, BookOpen, ChevronLeft, ChevronRight, Download, FilePlus2, Files, FlaskConical, FolderOpen, Gauge, GitBranch, GitCompare, Library, ListTree, Moon, Network,
-  PackagePlus, PanelRight, Plane, Plus, Rocket, Save, SlidersHorizontal, Sun, WandSparkles, Workflow,
+  PackagePlus, PanelRight, ListChecks, Plane, Plus, Rocket, Save, SlidersHorizontal, Sun, WandSparkles, Workflow,
 } from 'lucide-react';
 import type { Command } from '../components/CommandPalette';
 import type { MenuItem } from '../components/MenuButton';
@@ -42,6 +42,7 @@ interface Input {
   openPalette(): void;
   openRegistry(what?: 'registry' | 'promote'): void;
   openAirlines(): void;
+  openSeveral(): void;
   compareWithSaved(): void;
   makeSample(mode: 'all' | 'required'): void;
   changeDraft(d: Draft): void;
@@ -63,6 +64,7 @@ export function useCommands({ docs, schema, layout, nav, hasErrors, canExport, .
   const commands: Command[] = [
     { id: 'infer', group: 'File', label: 'Create schema from data…', icon: icon(WandSparkles), run: () => layout.setDialog('infer') },
     { id: 'airlines', group: 'File', label: 'Create schema from an airline file…', icon: icon(Plane), run: on.openAirlines },
+    { id: 'several', group: 'File', label: 'Check several files…', icon: icon(ListChecks), run: on.openSeveral },
     { id: 'new', group: 'File', label: 'Create schema from a template…', keys: 'Ctrl+Alt+N', icon: icon(FilePlus2), run: docs.newSchema },
     { id: 'open', group: 'File', label: 'Open a schema file…', keys: 'Ctrl+O', icon: icon(FolderOpen), run: () => docs.openFile('schema') },
     { id: 'open-data', group: 'File', label: 'Open a data file…', icon: icon(FolderOpen), run: () => docs.openFile('data') },
@@ -128,7 +130,7 @@ export function useCommands({ docs, schema, layout, nav, hasErrors, canExport, .
 
   // Each command is in one menu only; the pages are in the top bar.
   const menus = {
-    file:  [[item('open-folder'), item('open-data'), item('open')], [item('infer'), item('airlines'), item('new')], [item('save'), item('save-data-as'), item('save-as')]],
+    file:  [[item('open-folder'), item('open-data'), item('open')], [item('several')], [item('infer'), item('airlines'), item('new')], [item('save'), item('save-data-as'), item('save-as')]],
     view:  [[toggle('data', 'Data panel', dataOpen)], [side('files', 'Files'), side('inspector', 'Inspector'), side('help', 'Keyword help'), side('git', 'Git')]],
     tools: [[toggle('design', 'Design view', designOpen)], [item('sample'), item('sample-required')], [item('optimise'), item('migrate')]],
     // The "…" menus in the panel headers.

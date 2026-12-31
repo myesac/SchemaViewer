@@ -29,6 +29,8 @@ ESLint enforces most of it; run `npm run lint:fix`.
   - `use-documents`: the schema and data documents; opening, saving, and asking before changes are lost
   - `use-commands`: every command once; the menus, palette and shortcuts are made from that list
   - `use-airlines`: the Airline files page
+  - `use-check-files`: the Check several files page, and its last result
+  - `use-data-history`: undo and redo in the form
   - `use-recent`: the files used last, for the start page
 - `client/src/lib` has the logic, without React, and its tests in `__tests__`. `fake-folder.ts` there stands in for a folder on disk.
 - `lib/config.ts` has the default repository addresses.
@@ -37,7 +39,7 @@ ESLint enforces most of it; run `npm run lint:fix`.
 ## Easy to get wrong
 - The check runs in a worker, so `result` can belong to an earlier text. Look at `current` or `checking` from `use-validation` before you act on it or call the data valid.
 - Autosave starts again whenever a value of the session changes. Objects in the session have to stay the same between renders (`useMemo`), or saving is delayed.
-- Preparing a very large schema can take many seconds. Do it in a worker (`validator.worker.ts`, `airline-check.worker.ts`, `optimiser.worker.ts`), never on the page.
+- Preparing a very large schema can take many seconds. Do it in a worker (`validator.worker.ts`, `airline-check.worker.ts`, `check-files.worker.ts`, `optimiser.worker.ts`), never on the page.
 - ESLint adds blank lines around blocks, which separates an `eslint-disable-next-line` from its line. Put `eslint-disable-line` on the line itself.
 - The Schema Optimiser uses fixed rules, no AI. A change that is on by default must not alter which data is valid; `optimiser-check.ts` tests this before the result can be used.
 - A release writes the schema, its examples and the catalog. Use `writeRelease()`, which puts everything back if one of them fails.

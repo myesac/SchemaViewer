@@ -6,6 +6,9 @@
 //
 //  Exported API:
 //   • placeText()                  → string
+//   • Row                          → type
+//   • resultRows()                 → Row[]
+//   • toCsv()                      → string
 //   • resultsCsv()                 → string
 //   • csvName()                    → string
 // ----------------------------------------------------------------------------------
@@ -16,6 +19,8 @@ import { decodePointer } from './json-paths';
 import { getAt } from './schema-model';
 import { typedPath } from './schema-paths';
 import { parseJson, type Problem } from './validator';
+
+export type Row = (string | number)[];
 
 // Without this mark, Excel does not read the file as UTF-8.
 const BOM = '\uFEFF';
@@ -39,12 +44,11 @@ export const placeText = (pointer: string) => decodePointer(pointer).reduce((out
 // ── The file ───────────────────────────────────────────────
 //
 // @param text - the data the problems were found in
-// @returns {string} - one row for each error, with the entry when the entries of a list were checked
+// @returns {Row[]} - entry, place, problem, value found and line of each error
 //
-export function resultsCsv(problems: Problem[], text: string): string {
+export function resultRows(problems: Problem[], text: string): Row[] {
 
   const { value } = parseJson(text);
-  const withEntry = problems.some((p) => p.entry !== undefined);
   const lines: number[] = [];                 // where each line ends
 
   for (let i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) {
@@ -77,8 +81,19 @@ export function resultsCsv(problems: Problem[], text: string): string {
 
   };
 
-  const rows = problems.map((p) => [...(withEntry ? [p.entry ?? ''] : []), placeText(placeOfProblem(p)), p.message, found(p), lineOf(p.offset)]);
-  return BOM + [[...(withEntry ? ['Entry'] : []), 'Place', 'Problem', 'Value found', 'Line'], ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
+  return problems.map((p) => [p.entry ?? '', placeText(placeOfProblem(p)), p.message, found(p), lineOf(p.offset)]);
+
+}
+
+export const toCsv = (rows: Row[]) => BOM + rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
+
+//
+// @returns {string} - one row for each error, with the entry when the entries of a list were checked
+//
+export function resultsCsv(problems: Problem[], text: string): string {
+
+  const rows = [['Entry', 'Place', 'Problem', 'Value found', 'Line'], ...resultRows(problems, text)];
+  return toCsv(problems.some((p) => p.entry !== undefined) ? rows : rows.map((r) => r.slice(1)));
 
 }
 

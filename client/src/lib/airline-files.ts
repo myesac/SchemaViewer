@@ -20,6 +20,7 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
+import { schemaTrouble } from './check-files';
 import type { Draft } from './drafts';
 import { groupProblems, type ProblemGroup } from './problem-groups';
 import type { External } from './refs';
@@ -303,7 +304,7 @@ export const checkFiles: CheckFiles = async (items, s, onProgress) => {
 
     if (!r.schemaUsable) {
 
-      throw new Error(r.loadingRefs ? 'The schemas it refers to are still being read. Try again in a moment.' : `The schema has an error: ${r.schemaProblems.find((p) => p.severity === 'error')?.message ?? 'it cannot be used'}`);
+      throw new Error(schemaTrouble(r));
 
     }
 

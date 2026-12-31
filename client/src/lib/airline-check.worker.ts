@@ -4,21 +4,17 @@
 //
 //  Purpose: Runs checkFiles off the main thread, as a schema made from large files can take
 //           many seconds to prepare.
+//
+//  Exported API:
+//   • CheckRequest                 → interface
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { checkFiles, type FileCheck, type SchemaToCheck, type SplitItem } from './airline-files';
+import { checkFiles, type SchemaToCheck, type SplitItem } from './airline-files';
+import { answer } from './worker-run';
 
 // ── Types ──────────────────────────────────────────────────
 export interface CheckRequest { items: SplitItem[]; schema: SchemaToCheck }
-export type CheckReply = { progress: number } | { result: FileCheck } | { error: string };
 
 // ── Messages ───────────────────────────────────────────────
-const reply = (r: CheckReply) => self.postMessage(r);
-
-self.onmessage = (e: MessageEvent<CheckRequest>) => {
-
-  checkFiles(e.data.items, e.data.schema, (progress) => reply({ progress }))
-    .then((result) => reply({ result }), (err: Error) => reply({ error: err.message }));
-
-};
+self.onmessage = (e: MessageEvent<CheckRequest>) => answer((onProgress) => checkFiles(e.data.items, e.data.schema, onProgress));

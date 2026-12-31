@@ -3544,6 +3544,85 @@ button.small {
     flex: none;
 }
 
+/* ── Check several files ─────────────────────────────── */
+.start-in.check-files {
+    justify-items: stretch;
+}
+
+.tick-all {
+    padding: 6px 10px;
+    font-weight: 600;
+}
+
+.tick-all > span:first-of-type {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.tick-folders {
+    flex: 1;
+    overflow: auto;
+}
+
+.tick-folders fieldset {
+    min-width: 0;
+    margin: 0 0 8px;
+    padding: 0;
+    border: 0;
+}
+
+.tick-file {
+    padding: 5px 10px 5px 30px;
+    overflow-wrap: anywhere;
+}
+
+.tick-file:hover {
+    background: var(--raised);
+}
+
+.start-card .start-note.plain {
+    color: var(--muted);
+}
+
+.files-verdict {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 16px;
+}
+
+.files-verdict.ok > svg,
+.files-mark.ok svg {
+    color: var(--ok);
+}
+
+.files-verdict.bad > svg,
+.files-mark.bad svg {
+    color: var(--err);
+}
+
+.files-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.files-part {
+    display: grid;
+    gap: 10px;
+}
+
+.files-part h2 {
+    margin: 0;
+    font-size: 15px;
+}
+
+.files-part p {
+    margin: 0;
+}
+
 .compare p {
     margin: 0;
 }

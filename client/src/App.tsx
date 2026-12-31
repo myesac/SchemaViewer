@@ -21,6 +21,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { FolderOpen, X } from 'lucide-react';
 import { AirlinePage } from './components/AirlinePage';
 import { CommandPalette } from './components/CommandPalette';
+import { CheckFilesPage } from './components/CheckFilesPage';
 import { CompareDialog } from './components/CompareDialog';
 import { DataPane } from './components/DataPane';
 import { DesignPane } from './components/DesignPane';
@@ -44,6 +45,7 @@ import { InferDialog, MigrateDialog } from './components/ToolDialogs';
 import { Toolbar } from './components/Toolbar';
 import { useAirlines } from './hooks/use-airlines';
 import { useAutosave } from './hooks/use-autosave';
+import { useCheckFiles } from './hooks/use-check-files';
 import { useCommands } from './hooks/use-commands';
 import { useDataHistory } from './hooks/use-data-history';
 import { useDocuments } from './hooks/use-documents';
@@ -121,6 +123,7 @@ export default function App() {
   const catalog = registry.file?.catalog;
   const registryTodo = useMemo(() => (catalog ? needsAttention(checkCatalog(catalog, registry.missing)).length : 0), [catalog, registry.missing]);
   const air = useAirlines({ active: page === 'airlines', docs, schema, check, folder, messages });
+  const several = useCheckFiles({ workspace, registry, draft: docs.draft, messages });
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [migrating, setMigrating] = useState<{ to: Draft; switchOnly: boolean } | null>(null);
   const [diff, setDiff] = useState<{ title: string; left: Side; right: Side } | null>(null);
@@ -197,6 +200,18 @@ export default function App() {
 
   };
 
+  const openSeveral = () => {
+
+    if (!isFolderAccessSupported()) {
+
+      notify('The files are read from a local folder, which needs Chrome or Edge.', 'err'); return;
+
+    }
+
+    setPage('files');
+
+  };
+
   const changeDraft = (to: Draft) => {
 
     if (to === docs.draft) {
@@ -266,7 +281,7 @@ export default function App() {
   const setData = (text: string) => docs.setText('data', text);
   const history = useDataHistory(docs.data.text, setData);
   const commands = useCommands({ canExport, exportErrors, docs, schema, layout, nav, hasErrors: result.dataProblems.length > 0, openFolder: folder.openFolder, openPalette: () => setPaletteOpen(true),
-    openRegistry, openAirlines, compareWithSaved, makeSample, changeDraft, askMigrate: () => setMigrating({ to: docs.draft === '2020-12' ? 'draft-07' : '2020-12', switchOnly: false }) });
+    openRegistry, openAirlines, openSeveral, compareWithSaved, makeSample, changeDraft, askMigrate: () => setMigrating({ to: docs.draft === '2020-12' ? 'draft-07' : '2020-12', switchOnly: false }) });
 
   // ── page ────────────────────────────────────────────────
   const folderProps = { workspace, needsAccess: wsNeedsAccess, supported: isFolderAccessSupported(), files: wsFiles, onOpenFolder: folder.openFolder, onReconnect: folder.reconnectFolder };
@@ -324,13 +339,15 @@ export default function App() {
 
             }
 
-          }} onRegistry={() => openRegistry()} onAirlines={openAirlines} onSample={docs.startSample} onContinue={() => setPage('work')} />
+          }} onRegistry={() => openRegistry()} onAirlines={openAirlines} onSeveral={openSeveral} severalNote={several.done ? `Last result: ${several.done.files.filter((f) => f.ok).length} of ${count(several.done.files.length, 'file')} match` : ''} onSample={docs.startSample} onContinue={() => setPage('work')} />
       )}
       {page === 'airlines' && <AirlinePage {...folderProps} air={air} schemaName={schema.none ? '' : schemaName} schemaPath={docs.schema.path} onEdit={() => {
 
         setPage('work'); nav.focusPanel('schema');
 
       }} onSave={() => docs.save('schema')} onPromote={() => openRegistry('promote')} />}
+      {page === 'files' && <CheckFilesPage {...folderProps} several={several} registry={registry} unsaved={docs.dirty.schema ? docs.schema.path : undefined}
+        onOpen={(path, use) => docs.startCheck({ path, name: fileName(path) }, use.value)} />}
       {registrySeen.current && <RegistryPage reg={registry} suggest={suggestRegistry} active={page === 'registry'} theme={theme} onDirty={setRegistryDirty} onOpenVersion={docs.openVersion}
         confirm={async (title, message, confirmLabel) => await askUser({ title, message, confirmLabel, danger: true }) === 'confirm'} />}
       <div className="body" style={page === 'work' ? undefined : { display: 'none' }}>

@@ -11,6 +11,7 @@
 //   • externalDocs()               → function
 //   • baseUriFor()                 → function
 //   • resolveExternal()            → function
+//   • loadExternals()              → Promise<Record<string, External>>
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
@@ -199,5 +200,25 @@ export async function resolveExternal(uri: string, ws: Workspace | null): Promis
     return { status: 'error', error: `${file.path}: ${(e as Error).message}` };
 
   }
+
+}
+
+//
+// Loads everything a schema refers to, also through other schemas.
+//
+export async function loadExternals(schema: unknown, base: string | undefined, ws: Workspace | null): Promise<Record<string, External>> {
+
+  const out: Record<string, External> = {};
+  let need = externalDocs(schema, base);
+
+  while (need.length) {
+
+    const found = await Promise.all([...new Set(need)].map(async (u) => [u, await resolveExternal(u, ws)] as const));
+    Object.assign(out, Object.fromEntries(found));
+    need = found.flatMap(([, e]) => (e.status === 'ok' ? externalDocs(e.schema, baseUriFor(e.schema, e.path)) : [])).filter((u) => !(u in out));
+
+  }
+
+  return out;
 
 }

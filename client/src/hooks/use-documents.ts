@@ -56,7 +56,7 @@ interface Input {
 const other = (kind: Kind): Kind => (kind === 'schema' ? 'data' : 'schema');
 
 // Under which name the list to check is remembered for a schema; undefined for an unsaved one.
-const listKey = (d: Doc) => d.path ?? (d.released && `registry:${d.released.schema}`);
+export const listKey = (d: Pick<Doc, 'path' | 'released'>) => d.path ?? (d.released && `registry:${d.released.schema}`);
 
 // ── Hook ───────────────────────────────────────────────────
 export function useDocuments({ initial, messages, folder, registry, layout, onOpened }: Input) {
@@ -339,7 +339,7 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
   };
 
   // ── start page ──────────────────────────────────────────
-  const startCheck = async (file: WorkspaceFile, choice: SchemaChoice) => {
+  const startCheck = async (file: Pick<WorkspaceFile, 'path' | 'name'>, choice: SchemaChoice) => {
 
     if (await confirmDiscard('data') && await confirmDiscard('schema') && await loadFile(file, 'data')) {
 

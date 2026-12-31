@@ -7,14 +7,14 @@
 //
 //  Exported API:
 //   • StartPage()                  → function
-//   • FolderGate(), OptionList(), fileOption() → shared with the Airline files page
+//   • FolderGate(), OptionList(), fileOption(), schemaOptions() → shared with the other pages
 //   • GateProps                    → interface
 //   • SchemaChoice                 → type
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
 import { useState, type ReactNode } from 'react';
-import { AlertTriangle, ArrowLeft, ArrowRight, Braces, CircleCheck, CircleX, FileJson, FolderOpen, Library, ListChecks, Plane, Search, WandSparkles } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, Braces, CircleCheck, CircleX, FileJson, Files, FolderOpen, Library, ListChecks, Plane, Search, WandSparkles } from 'lucide-react';
 import type { RegistryState } from '../hooks/use-registry';
 import { otherVersion, type CatalogSchema, type CatalogVersion } from '../lib/registry';
 import type { Recent } from '../lib/recent';
@@ -41,6 +41,8 @@ interface Props extends GateProps {
   onClearRecent(): void;
   current:     string;             // what is open now, to go back to; '' = nothing
   onAirlines(): void;
+  severalNote: string;             // the last result of checking several files; '' = none
+  onSeveral(): void;
   onCheck(data: WorkspaceFile, schema: SchemaChoice): void;
   onCreate(data: WorkspaceFile): void;
   onSingleFile(create: boolean): void;
@@ -93,6 +95,7 @@ export function StartPage(p: Props) {
         <h1>What do you want to do?</h1>
         <div className="start-cards">
           <Card icon={<ListChecks size={22} />} title="Check a data file" text="See which entries do not match a schema, and why." onClick={() => begin('check')} />
+          <Card icon={<Files size={22} />} title="Check several files" text="Check many data files with one schema and get one list of results." note={p.severalNote || undefined} good onClick={p.onSeveral} />
           <Card icon={<WandSparkles size={22} />} title="Create schema from data" text="Let the app write the first version from a JSON file." onClick={() => begin('create')} />
           <Card icon={<Plane size={22} />} title="Create schema from an airline file" text="Split a file by ICAO, make one schema for all airlines, and release them together." onClick={p.onAirlines} />
           <Card icon={<Library size={22} />} title="Open the ADF Registry" text="Released schemas, their versions and subscribers." onClick={p.onRegistry}
@@ -109,9 +112,10 @@ export function StartPage(p: Props) {
 
 }
 
-function Card({ icon, title, text, note, onClick }: { icon: ReactNode; title: string; text: string; note?: string; onClick(): void }) {
+// @param good - the note is only news, not a warning
+function Card({ icon, title, text, note, good, onClick }: { icon: ReactNode; title: string; text: string; note?: string; good?: boolean; onClick(): void }) {
 
-  return <button className="start-card" onClick={onClick}>{icon}<strong>{title}</strong><span>{text}</span>{note && <span className="start-note"><AlertTriangle size={14} /> {note}</span>}</button>;
+  return <button className="start-card" onClick={onClick}>{icon}<strong>{title}</strong><span>{text}</span>{note && <span className={`start-note ${good ? 'plain' : ''}`}>{good ? <ArrowRight size={14} /> : <AlertTriangle size={14} />} {note}</span>}</button>;
 
 }
 
@@ -168,15 +172,22 @@ export const fileOption = (f: WorkspaceFile): Option<WorkspaceFile> => {
 
 };
 
+// The schemas in the folder, then the released ones.
+export function schemaOptions(files: WorkspaceFile[], registry: RegistryState): Option<SchemaChoice>[] {
+
+  const released = (registry.file?.catalog.schemas ?? []).flatMap((s) => s.versions
+    .filter((v) => v.source_path && !registry.missing.has(v.source_path) && !otherVersion(v))
+    .map((v): Option<SchemaChoice> => ({ id: `${s.id}@${v.version}`, name: `${s.id} ${v.version}`, detail: `Released${v.version === s.latest_version ? ', latest' : ''}`, value: { schema: s, version: v } })));
+  return [...files.filter((f) => f.kind === 'schema').map(fileOption).map((o): Option<SchemaChoice> => ({ ...o, value: { file: o.value } })), ...released];
+
+}
+
 function Pick(p: Props & { task: Task; onBack(): void }) {
 
   const [data, setData] = useState<WorkspaceFile>();
   const [schema, setSchema] = useState<{ id: string; value: SchemaChoice }>();
 
-  const released = (p.registry.file?.catalog.schemas ?? []).flatMap((s) => s.versions
-    .filter((v) => v.source_path && !p.registry.missing.has(v.source_path) && !otherVersion(v))
-    .map((v): Option<SchemaChoice> => ({ id: `${s.id}@${v.version}`, name: `${s.id} ${v.version}`, detail: `Released${v.version === s.latest_version ? ', latest' : ''}`, value: { schema: s, version: v } })));
-  const schemas = [...p.files.filter((f) => f.kind === 'schema').map(fileOption).map((o): Option<SchemaChoice> => ({ ...o, value: { file: o.value } })), ...released];
+  const schemas = schemaOptions(p.files, p.registry);
   const ready = data && (p.task === 'create' || schema);
 
   const go = () => {
