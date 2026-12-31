@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Name:    viasat-schema-hub-arch.svg
+    Author:  Mark Casey
+
+    Purpose: The architecture picture in README.md. All text in it is text, so it can be changed here.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 640" width="1080" height="640" role="img" aria-labelledby="t d">
+    <title id="t">Viasat Schema Hub: architecture</title>
+    <desc id="d">In the browser, files from folders on your computer pass through the workspace to the data and schema editors. They are checked with Ajv in web workers, then released to the ADF Registry or shared as results. Git goes through the server, which only relays it to GitHub.</desc>
+    <defs>
+        <marker id="main" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#868cff"/></marker>
+        <marker id="side" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#959baa"/></marker>
+    </defs>
+    <style>
+        text { font-family: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #e4e6ee; }
+        .title { font-size: 24px; font-weight: 700; text-anchor: start; }
+        .lead { font-size: 15px; text-anchor: end; fill: #b4b9c6; }
+        .head { font-size: 12.5px; font-weight: 600; letter-spacing: .06em; fill: #b4b9c6; }
+        .name { font-size: 15px; font-weight: 600; }
+        .sub { font-size: 12.5px; fill: #b4b9c6; }
+        .key-text { font-size: 13px; text-anchor: start; fill: #b4b9c6; }
+        .page { fill: #0b0d11; }
+        .browser { fill: #14161c; stroke: #353a48; }
+        .group { fill: none; stroke: #5a6072; stroke-dasharray: 4 4; }
+        .box { fill: #1a1d25; stroke: #5a6072; }
+        .file { fill: #11131a; }
+        .key { fill: #262a52; stroke: #868cff; stroke-width: 2; }
+        .main, .side, .join { fill: none; stroke: #868cff; stroke-width: 1.75; }
+        .side { stroke: #959baa; stroke-dasharray: 4 3; }
+    </style>
+
+    <!-- Frame -->
+    <rect class="page" width="1080" height="640" rx="18"/>
+    <text class="title" x="44" y="48">Viasat Schema Hub</text>
+    <text class="lead" x="1036" y="48">The work is done in the browser, on files in your own folders.</text>
+    <rect class="browser" x="20" y="76" width="1040" height="432" rx="14"/>
+    <text class="head" x="132" y="128">YOUR FILES</text>
+    <text class="head" x="336" y="128">WORKSPACE</text>
+    <text class="head" x="540" y="128">EDIT</text>
+    <text class="head" x="744" y="128">CHECK</text>
+    <text class="head" x="948" y="128">RELEASE AND SHARE</text>
+
+    <!-- Your files -->
+    <rect class="box file" x="44" y="148" width="176" height="54" rx="9"/>
+    <text class="name" x="132" y="171">Data folder</text>
+    <text class="sub" x="132" y="189">JSON files</text>
+    <path class="join" d="M220 175H232"/>
+    <rect class="box file" x="44" y="216" width="176" height="54" rx="9"/>
+    <text class="name" x="132" y="239">Schema folder</text>
+    <text class="sub" x="132" y="257">JSON Schemas</text>
+    <path class="join" d="M220 243H232"/>
+    <rect class="box file" x="44" y="284" width="176" height="54" rx="9"/>
+    <text class="name" x="132" y="307">Registry folder</text>
+    <text class="sub" x="132" y="325">released versions</text>
+    <path class="join" d="M220 311H232"/>
+    <rect class="box file" x="44" y="352" width="176" height="54" rx="9"/>
+    <text class="name" x="132" y="375">Single file</text>
+    <text class="sub" x="132" y="393">opened or pasted</text>
+    <path class="join" d="M220 379H232"/>
+    <path class="join" d="M232 175V379"/>
+    <path class="main" d="M232 277H246" marker-end="url(#main)"/>
+
+    <!-- Workspace -->
+    <rect class="box" x="248" y="232" width="176" height="90" rx="9"/>
+    <text class="name" x="336" y="264">Workspace</text>
+    <text class="sub" x="336" y="282">reads and writes files,</text>
+    <text class="sub" x="336" y="300">File System Access API</text>
+    <rect class="box file" x="248" y="352" width="176" height="54" rx="9"/>
+    <text class="name" x="336" y="375">Browser storage</text>
+    <text class="sub" x="336" y="393">settings and open work</text>
+    <path class="side" d="M336 324V350" marker-end="url(#side)" marker-start="url(#side)"/>
+    <path class="main" d="M426 277H450" marker-end="url(#main)" marker-start="url(#main)"/>
+
+    <!-- Edit -->
+    <rect class="box" x="452" y="148" width="176" height="54" rx="9"/>
+    <text class="name" x="540" y="171">Other views</text>
+    <text class="sub" x="540" y="189">form, design, inspector</text>
+    <rect class="box key" x="452" y="232" width="176" height="90" rx="9"/>
+    <text class="name" x="540" y="273">Data + Schema</text>
+    <text class="sub" x="540" y="291">JSON editors (Monaco)</text>
+    <rect class="box" x="452" y="352" width="176" height="54" rx="9"/>
+    <text class="name" x="540" y="375">Create a schema</text>
+    <text class="sub" x="540" y="393">from data or airline files</text>
+    <path class="side" d="M540 204V230" marker-end="url(#side)" marker-start="url(#side)"/>
+    <path class="side" d="M540 350V324" marker-end="url(#side)"/>
+    <path class="main" d="M630 277H646" marker-end="url(#main)" marker-start="url(#main)"/>
+
+    <!-- Check -->
+    <rect class="group" x="648" y="140" width="192" height="274" rx="12"/>
+    <rect class="box" x="656" y="148" width="176" height="48" rx="9"/>
+    <text class="name" x="744" y="177">Check as you type</text>
+    <rect class="box" x="656" y="204" width="176" height="48" rx="9"/>
+    <text class="name" x="744" y="233">Check data files</text>
+    <rect class="box" x="656" y="260" width="176" height="48" rx="9"/>
+    <text class="name" x="744" y="289">Check airline files</text>
+    <rect class="box" x="656" y="316" width="176" height="48" rx="9"/>
+    <text class="name" x="744" y="345">Schema Optimiser</text>
+    <text class="sub" x="744" y="394">Ajv, in web workers</text>
+    <path class="main" d="M840 277H844V175H858" marker-end="url(#main)"/>
+    <path class="main" d="M844 277H858" marker-end="url(#main)"/>
+
+    <!-- Release and share -->
+    <rect class="box" x="860" y="148" width="176" height="54" rx="9"/>
+    <text class="name" x="948" y="171">ADF Registry</text>
+    <text class="sub" x="948" y="189">schemas and catalog</text>
+    <rect class="box" x="860" y="250" width="176" height="54" rx="9"/>
+    <text class="name" x="948" y="273">Results</text>
+    <text class="sub" x="948" y="291">errors (JSON), summary (PDF)</text>
+    <rect class="box" x="860" y="352" width="176" height="54" rx="9"/>
+    <text class="name" x="948" y="375">Git</text>
+    <text class="sub" x="948" y="393">pull, commit and push</text>
+    <path class="main" d="M1036 175H1048V379H1038" marker-end="url(#main)"/>
+
+    <!-- Shared by all of it -->
+    <rect class="box" x="248" y="438" width="584" height="50" rx="9"/>
+    <text class="name" x="540" y="459">Schema core</text>
+    <text class="sub" x="540" y="477">Draft-07, 2019-09 and 2020-12 · keywords · $refs · edits that keep your formatting</text>
+
+    <!-- Outside the browser -->
+    <rect class="box" x="656" y="548" width="380" height="64" rx="9"/>
+    <text class="name" x="846" y="576">Server (Express)</text>
+    <text class="sub" x="846" y="594">serves the app, relays git to GitHub, stores nothing</text>
+    <rect class="box" x="452" y="548" width="176" height="64" rx="9"/>
+    <text class="name" x="540" y="576">GitHub</text>
+    <text class="sub" x="540" y="594">shared repositories</text>
+    <path class="main" d="M948 408V546" marker-end="url(#main)" marker-start="url(#main)"/>
+    <path class="main" d="M654 580H630" marker-end="url(#main)" marker-start="url(#main)"/>
+    <path class="main" d="M44 572H84" marker-end="url(#main)"/>
+    <text class="key-text" x="96" y="577">where your files go</text>
+    <path class="side" d="M44 596H84" marker-end="url(#side)"/>
+    <text class="key-text" x="96" y="601">works on the same data</text>
+
+</svg>
