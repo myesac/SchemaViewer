@@ -10,32 +10,49 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2, X } from 'lucide-react';
 import { COMBINATORS, isObj, jsonType, typesOf, type Obj } from '../lib/schema-model';
 import { flatten, generateSample } from '../lib/sample';
+import { nameOf, placesOf, renumber, type Places } from '../lib/form-places';
 import { encodePointer } from '../lib/json-paths';
+import { count } from '../lib/text';
 import type { Problem } from '../lib/validator';
 
-interface Props { root: unknown; value: unknown; valid: boolean; onChange(v: unknown): void; problems: Problem[] }
+interface Props {
+  root:       unknown;
+  value:      unknown;
+  valid:      boolean;
+  problems:   Problem[];               // the same array while the errors are the same
+  current:    boolean;                 // the problems belong to this text, not to an earlier one
+  onlyErrors: boolean;
+  onOnlyErrors(on: boolean): void;
+  onChange(v: unknown): void;
+}
 
 //
 // A live form generated from the schema; edits write straight back into the data.
+// Sections are closed, except those with errors.
 //
-export function FormPreview({ root, value, valid, onChange, problems }: Props) {
+export function FormPreview({ root, value, valid, problems, current, onlyErrors, onOnlyErrors, onChange }: Props) {
 
-  const errors = useMemo(() => {
+  const places = useMemo(() => placesOf(problems), [problems]);
+  const [all, setAll] = useState<boolean | null>(null);                                    // after "Open all" or "Close all"
+  const [choices, setChoices] = useState<ReadonlyMap<string, boolean>>(new Map());     // sections opened or closed by hand
+  // Every place that had an error. A field that is corrected stays where it is while the user types in it.
+  const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
+  const [counted, setCounted] = useState<Places | null>(null);
 
-    const m = new Map<string, string[]>();
+  if (current && counted !== places) {
 
-    for (const p of problems) {
+    setCounted(places); setSeen(new Set([...seen, ...places.counts.keys()]));
 
-      m.set(p.path, [...(m.get(p.path) ?? []), p.message]);
+  }
 
-    }
+  const start = (open: boolean | null, errors: ReadonlySet<string>) => {
 
-    return m;
+    setAll(open); setChoices(new Map()); setSeen(errors);
 
-  }, [problems]);
+  };
 
   if (!valid) {
 
@@ -43,17 +60,74 @@ export function FormPreview({ root, value, valid, onChange, problems }: Props) {
 
   }
 
-  const ctx: Ctx = { root, errors };
+  const ctx: Ctx = {
+    root, places, seen, onlyErrors,
+    isOpen: (place) => choices.get(place) ?? all ?? seen.has(place),
+    setOpen: (place, open) => setChoices(new Map(choices).set(place, open)),
+    moveItems: (list, to) => {
+
+      const follow = (p: string) => renumber(p, list, to);
+      setSeen(new Set([...seen].map(follow).filter((p) => p !== null)));
+      setChoices(new Map([...choices].flatMap(([p, open]) => {
+
+        const n = follow(p);
+        return n === null ? [] : [[n, open] as const];
+
+      })));
+
+    },
+  };
+  const hasSections = (isObj(value) || Array.isArray(value)) && Object.values(value).some((v) => typeof v === 'object' && v !== null);
+
   return (
-    <div className="form-preview">
-      <FieldFor ctx={ctx} schema={root} value={value} path={[]} onChange={onChange} label={undefined} depth={0} />
-    </div>
+    <>
+      <div className="form-bar">
+        <label className="check"><input type="checkbox" checked={onlyErrors} disabled={!onlyErrors && !problems.length} onChange={(e) => {
+
+          start(null, new Set(places.counts.keys())); onOnlyErrors(e.target.checked);
+
+        }} /> Only fields with errors</label>
+        <span className="hint" role="status">{problems.length ? count(problems.length, 'error') : onlyErrors && current ? 'No errors left' : ''}</span>
+        {hasSections && (
+          <div className="form-bar-end">
+            <button className="ghost small" onClick={() => start(true, seen)}>Open all</button>
+            <button className="ghost small" onClick={() => start(false, seen)}>Close all</button>
+          </div>
+        )}
+      </div>
+      <div className="form-preview">
+        {onlyErrors && !seen.size
+          ? <div className="form-empty">No fields have errors. <button className="link" onClick={() => onOnlyErrors(false)}>Show all fields</button></div>
+          : <FieldFor ctx={ctx} schema={root} value={value} path={[]} onChange={onChange} label={undefined} depth={0} />}
+      </div>
+    </>
   );
 
 }
 
-interface Ctx { root: unknown; errors: Map<string, string[]> }
-interface FieldProps { ctx: Ctx; schema: unknown; value: unknown; path: (string | number)[]; onChange(v: unknown): void; label?: string; required?: boolean; depth: number; onRemove?(): void }
+interface Ctx {
+  root:       unknown;
+  places:     Places;
+  seen:       ReadonlySet<string>;
+  onlyErrors: boolean;
+  isOpen(place: string): boolean;
+  setOpen(place: string, open: boolean): void;
+  moveItems(list: string, to: (i: number) => number | null): void;
+}
+
+//
+// Which of these properties or items to show. When only an object itself has an error, the cause can be
+// in any of them, so all are shown.
+//
+function shownOf<K extends string | number>(ctx: Ctx, path: (string | number)[], keys: K[]): { shown: K[]; filtered: boolean } {
+
+  const wrong = ctx.onlyErrors ? keys.filter((k) => ctx.seen.has(encodePointer([...path, k]))) : [];
+  return wrong.length ? { shown: wrong, filtered: true } : { shown: keys, filtered: false };
+
+}
+
+// inner: the label is already shown, by the item of a list or by a choice (which also shows the errors)
+interface FieldProps { inner?: 'item' | 'option';  ctx: Ctx; schema: unknown; value: unknown; path: (string | number)[]; onChange(v: unknown): void; label?: string; required?: boolean; depth: number; onRemove?(): void }
 
 // What ties an input to its label, description and errors, for screen readers.
 interface Named { id?: string; 'aria-label'?: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean }
@@ -65,7 +139,7 @@ const INPUT_TYPES: Record<string, string> = { email: 'email', uri: 'url', date: 
 
 function Errors({ ctx, path, id }: { ctx: Ctx; path: (string | number)[]; id?: string }) {
 
-  const e = ctx.errors.get(encodePointer(path));
+  const e = ctx.places.messages.get(encodePointer(path));
   return e ? <div className="ferrs" id={id}>{e.map((m, i) => <div key={i}>{m}</div>)}</div> : null;
 
 }
@@ -87,7 +161,7 @@ function FieldFor(p: FieldProps) {
   }
 
   const s = (flatten(ctx.root, p.schema) ?? {}) as Obj;
-  const title = typeof s.title === 'string' ? s.title : p.label;
+  const title = p.inner ? undefined : typeof s.title === 'string' ? s.title : p.label;
   const desc = typeof s.description === 'string' ? s.description : undefined;
   const shell = { ...p, label: title, desc };
 
@@ -179,34 +253,53 @@ function FieldFor(p: FieldProps) {
 
 //
 // The label, description and errors around a field.
+// @param section  - set for a field with fields inside it: it can be closed, and then shows this summary
 // @param children - a function for a field with one input, which gets what names that input;
 //                   otherwise the content, which becomes a named group
 //
-function Shell({ label, desc, required, children, ctx, path, extra, onRemove }: FieldProps & { desc?: string; children: React.ReactNode | ((named: Named) => React.ReactNode); extra?: React.ReactNode }) {
+function Shell({ label, desc, required, children, ctx, path, extra, onRemove, inner, section }: FieldProps & { desc?: string; section?: string; children: React.ReactNode | ((named: Named) => React.ReactNode); extra?: React.ReactNode }) {
 
   const id = useId();
   const single = typeof children === 'function';
-  const wrong = ctx.errors.has(encodePointer(path));
-  const about = [desc && `${id}d`, wrong && `${id}e`].filter(Boolean).join(' ') || undefined;
+  const place = encodePointer(path);
+  const closable = section !== undefined && label !== undefined && path.length > 0;
+  const open = !closable || ctx.isOpen(place);
+  const wrong = ctx.places.messages.has(place) && inner !== 'option';
+  const about = [desc && open && `${id}d`, wrong && `${id}e`].filter(Boolean).join(' ') || undefined;
   const name = <>{label}{required && <span className="freq" aria-hidden="true">*</span>}{required && <span className="sr-only"> (required)</span>}</>;
-  const group = single || label === undefined ? {} : { role: 'group', 'aria-labelledby': `${id}n`, 'aria-describedby': about };
+  const group = (single && !closable) || label === undefined ? {} : { role: 'group', 'aria-labelledby': `${id}n`, 'aria-describedby': about };
 
   return (
     <div className="ffield" {...group}>
       {label !== undefined && (
         <div className="flabel-row">
-          {single ? <label className="fname" htmlFor={id}>{name}</label> : <span className="fname" id={`${id}n`}>{name}</span>}
+          {closable ? <SectionHead open={open} summary={section} errors={ctx.places.counts.get(place)} onToggle={() => ctx.setOpen(place, !open)}><span className="fname" id={`${id}n`}>{name}</span></SectionHead>
+            : single ? <label className="fname" htmlFor={id}>{name}</label> : <span className="fname" id={`${id}n`}>{name}</span>}
           {extra}
           {onRemove && <button className="icon" title="Remove" aria-label={`Remove ${label}`} onClick={onRemove}><X size={12} /></button>}
         </div>
       )}
-      {desc && <div className="fdesc" id={`${id}d`}>{desc}</div>}
-      {single ? children({ id, 'aria-label': label === undefined ? placeName(path) : undefined, 'aria-describedby': about, 'aria-invalid': wrong || undefined }) : children}
-      <Errors ctx={ctx} path={path} id={`${id}e`} />
+      {desc && open && <div className="fdesc" id={`${id}d`}>{desc}</div>}
+      {!open ? null : single ? children({ id, 'aria-label': closable ? `${label}: option` : label === undefined ? placeName(path) : undefined, 'aria-describedby': about, 'aria-invalid': wrong || undefined }) : children}
+      {inner !== 'option' && <Errors ctx={ctx} path={path} id={`${id}e`} />}
     </div>
   );
 
 }
+
+function SectionHead({ open, summary, errors = 0, onToggle, children }: { open: boolean; summary?: string; errors?: number; onToggle(): void; children: React.ReactNode }) {
+
+  return (
+    <button type="button" className={`fhead ${open ? 'open' : ''}`} aria-expanded={open} onClick={onToggle}>
+      <ChevronRight size={14} />{children}
+      {summary && <span className="fsum">{summary}</span>}
+      {errors > 0 && <span className="fcount">{count(errors, 'error')}</span>}
+    </button>
+  );
+
+}
+
+const summaryOf = (v: unknown) => (Array.isArray(v) ? count(v.length, 'item') : isObj(v) ? count(Object.keys(v).length, 'field') : 'empty');
 
 function ObjectField(p: FieldProps & { s: Obj; desc?: string; extra?: React.ReactNode }) {
 
@@ -217,6 +310,9 @@ function ObjectField(p: FieldProps & { s: Obj; desc?: string; extra?: React.Reac
   const present = Object.keys(props).filter((k) => k in obj || req.includes(k));
   const missing = Object.keys(props).filter((k) => !present.includes(k));
   const extras = Object.keys(obj).filter((k) => !(k in props));
+  const { shown, filtered } = shownOf(ctx, path, [...present, ...extras]);
+  // Errors about properties that have no field here, such as a required one the schema does not describe.
+  const stray = (ctx.places.about.get(encodePointer(path)) ?? []).filter((k) => !present.includes(k) && !extras.includes(k));
 
   const set = (k: string, v: unknown) => {
 
@@ -238,11 +334,11 @@ function ObjectField(p: FieldProps & { s: Obj; desc?: string; extra?: React.Reac
 
   const body = (
     <div className={`fobject ${depth ? 'nested' : ''}`}>
-      {present.map((k) => (
+      {present.filter((k) => shown.includes(k)).map((k) => (
         <FieldFor key={k} ctx={ctx} schema={props[k]} value={obj[k]} path={[...path, k]} label={k} required={req.includes(k)} depth={depth + 1}
           onChange={(v) => set(k, v)} onRemove={req.includes(k) ? undefined : () => set(k, undefined)} />
       ))}
-      {extras.map((k) => (
+      {extras.filter((k) => shown.includes(k)).map((k) => (
         <div key={k} className="ffield">
           <div className="flabel-row"><span className="fname muted">{k}</span><span className="hint">not in schema</span>
             <button className="icon" title="Remove" aria-label={`Remove ${k}`} onClick={() => set(k, undefined)}><X size={12} /></button></div>
@@ -250,9 +346,14 @@ function ObjectField(p: FieldProps & { s: Obj; desc?: string; extra?: React.Reac
           <Errors ctx={ctx} path={[...path, k]} />
         </div>
       ))}
-      {missing.length > 0 && (
+      {stray.map((k) => <Errors key={k} ctx={ctx} path={[...path, k]} />)}
+      {missing.length > 0 && !filtered && (
         <div className="fadd">
-          {missing.map((k) => <button key={k} className="small" onClick={() => set(k, generateSample(ctx.root, props[k], { mode: 'required' }))}><Plus size={11} /> {k}</button>)}
+          {missing.map((k) => <button key={k} className="small" onClick={() => {
+
+            ctx.setOpen(encodePointer([...path, k]), true); set(k, generateSample(ctx.root, props[k], { mode: 'required' }));
+
+          }}><Plus size={11} /> {k}</button>)}
         </div>
       )}
       {!present.length && !missing.length && !extras.length && <div className="hint">No properties defined.</div>}
@@ -261,11 +362,11 @@ function ObjectField(p: FieldProps & { s: Obj; desc?: string; extra?: React.Reac
 
   if (p.label === undefined) {
 
-    return <>{body}<Errors ctx={ctx} path={path} /></>;
+    return <>{body}{p.inner !== 'option' && <Errors ctx={ctx} path={path} />}</>;
 
   }
 
-  return <Shell {...p}>{body}</Shell>;
+  return <Shell {...p} section={summaryOf(value)}>{body}</Shell>;
 
 }
 
@@ -278,32 +379,52 @@ function ArrayField(p: FieldProps & { s: Obj; desc?: string; extra?: React.React
   const schemaAt = (i: number) => (i < prefix.length ? prefix[i] : rest ?? {});
   const canAdd = !(rest === false && arr.length >= prefix.length) && !(typeof s.maxItems === 'number' && arr.length >= s.maxItems);
 
+  const place = encodePointer(path);
+  const { shown, filtered } = shownOf(ctx, path, arr.map((_, i) => i));
+
   const move = (i: number, d: number) => {
 
-    const n = [...arr]; [n[i], n[i + d]] = [n[i + d], n[i]]; onChange(n);
+    const n = [...arr]; [n[i], n[i + d]] = [n[i + d], n[i]];
+    ctx.moveItems(place, (x) => (x === i ? i + d : x === i + d ? i : x)); onChange(n);
 
   };
 
   return (
-    <Shell {...p}>
+    <Shell {...p} section={summaryOf(arr)}>
       <div className="farray">
-        {arr.map((v, i) => (
-          <div key={i} className="fitem">
-            <div className="fitem-head">
-              <span className="findex">{i}</span>
-              <span className="row-fill" />
-              <button className="icon" title="Move up" aria-label={`Move ${placeName([...path, i])} up`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={12} /></button>
-              <button className="icon" title="Move down" aria-label={`Move ${placeName([...path, i])} down`} disabled={i === arr.length - 1} onClick={() => move(i, 1)}><ArrowDown size={12} /></button>
-              <button className="icon danger" title="Remove" aria-label={`Remove ${placeName([...path, i])}`} onClick={() => onChange(arr.filter((_, j) => j !== i))}><Trash2 size={12} /></button>
+        {shown.map((i) => {
+
+          const v = arr[i], at = encodePointer([...path, i]);
+          const closable = isObj(v) || Array.isArray(v), open = !closable || ctx.isOpen(at);
+          return (
+            <div key={i} className="fitem">
+              <div className="fitem-head">
+                {closable
+                  ? <SectionHead open={open} summary={summaryOf(v)} errors={ctx.places.counts.get(at)} onToggle={() => ctx.setOpen(at, !open)}><span className="findex">{i}</span><span className="fname">{nameOf(v)}</span></SectionHead>
+                  : <span className="findex">{i}</span>}
+                <span className="row-fill" />
+                <button className="icon" title="Move up" aria-label={`Move ${placeName([...path, i])} up`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={12} /></button>
+                <button className="icon" title="Move down" aria-label={`Move ${placeName([...path, i])} down`} disabled={i === arr.length - 1} onClick={() => move(i, 1)}><ArrowDown size={12} /></button>
+                <button className="icon danger" title="Remove" aria-label={`Remove ${placeName([...path, i])}`} onClick={() => {
+
+                  ctx.moveItems(place, (x) => (x === i ? null : x > i ? x - 1 : x)); onChange(arr.filter((_, j) => j !== i));
+
+                }}><Trash2 size={12} /></button>
+              </div>
+              {open && <FieldFor ctx={ctx} schema={schemaAt(i)} value={v} inner={closable ? 'item' : undefined} path={[...path, i]} depth={depth + 1} onChange={(nv) => {
+
+                const n = [...arr]; n[i] = nv; onChange(n);
+
+              }} />}
             </div>
-            <FieldFor ctx={ctx} schema={schemaAt(i)} value={v} path={[...path, i]} depth={depth + 1} onChange={(nv) => {
+          );
 
-              const n = [...arr]; n[i] = nv; onChange(n);
+        })}
+        {canAdd && !filtered && <button className="small" onClick={() => {
 
-            }} />
-          </div>
-        ))}
-        {canAdd && <button className="small" onClick={() => onChange([...arr, generateSample(ctx.root, schemaAt(arr.length), { mode: 'required' })])}><Plus size={11} /> Add item</button>}
+          ctx.setOpen(encodePointer([...path, arr.length]), true); onChange([...arr, generateSample(ctx.root, schemaAt(arr.length), { mode: 'required' })]);
+
+        }}><Plus size={11} /> Add item</button>}
       </div>
     </Shell>
   );
@@ -368,7 +489,7 @@ function Choice(p: FieldProps & { s: Obj; comb: string; desc?: string }) {
   };
 
   return (
-    <Shell {...p}>
+    <Shell {...p} section={isObj(value) || Array.isArray(value) ? summaryOf(value) : undefined}>
       {(named) => (
         <div className="fchoice">
           <select {...named} onChange={(e) => {
@@ -378,7 +499,7 @@ function Choice(p: FieldProps & { s: Obj; comb: string; desc?: string }) {
           }} value={chosen}>
             {branches.map((_, i) => <option key={i} value={i}>{label(i)}</option>)}
           </select>
-          <FieldFor ctx={ctx} schema={merged(chosen)} value={value} path={p.path} depth={p.depth + 1} onChange={onChange} />
+          <FieldFor ctx={ctx} schema={merged(chosen)} value={value} path={p.path} inner="option" depth={p.depth + 1} onChange={onChange} />
         </div>
       )}
     </Shell>

@@ -42,6 +42,10 @@ export interface Problem extends Range {
   //
   path: string;
   //
+  // For data errors: the property in that object which is missing or not allowed.
+  //
+  about?: string;
+  //
   // For data errors: the schema rule that failed.
   //
   schemaPath?: string;
@@ -178,6 +182,16 @@ export function friendly(e: ErrorObject): string {
     case 'false schema': return 'Not allowed (schema is false)';
     default: return (e.message ?? 'Invalid').replace(/^./, (c) => c.toUpperCase());
   }
+
+}
+
+//
+// The property an error of an object is about, when it is about one.
+//
+function propertyOf(e: ErrorObject): string | undefined {
+
+  const p = e.params as Record<string, string | undefined>;
+  return p.missingProperty ?? p.additionalProperty ?? p.unevaluatedProperty;
 
 }
 
@@ -488,7 +502,7 @@ function withData(result: ValidationResult, dataText: string, validate: Validate
 
       if (result.dataErrors++ < MAX_PROBLEMS) {
 
-        result.dataProblems.push({ id: `data-${result.dataErrors}`, severity: 'error', message: friendly(e), path: encodePointer(prefix) + e.instancePath,
+        result.dataProblems.push({ id: `data-${result.dataErrors}`, severity: 'error', message: friendly(e), path: encodePointer(prefix) + e.instancePath, about: propertyOf(e),
           schemaPath: e.schemaPath, keyword: e.keyword, entry, within: entry === undefined ? undefined : e.instancePath, ...locateError(e, d.tree, prefix) });
 
       }

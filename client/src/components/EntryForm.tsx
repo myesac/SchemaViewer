@@ -22,23 +22,28 @@ import { parseJson, type Problem } from '../lib/validator';
 //
 // @param listId - the list whose entries the schema describes; '' = the whole document
 //
-export function EntryForm({ schema, text, listId, problems, onChange }: { schema: unknown; text: string; listId: string; problems: Problem[]; onChange(text: string): void }) {
+export function EntryForm({ schema, text, listId, problems, current, onChange }: { schema: unknown; text: string; listId: string; problems: Problem[]; current: boolean; onChange(text: string): void }) {
 
   const parsed = useMemo(() => parseJson(text), [text]);
   const valid = !parsed.errors.length || !text.trim();
   const entries = useMemo(() => (valid && listId ? listEntries(parsed.value, listId) : []), [parsed, valid, listId]);
   const [picked, setPicked] = useState('');
+  const [onlyErrors, setOnlyErrors] = useState(false);
   const wrong = useMemo(() => new Set(problems.map((p) => p.entry)), [problems]);
-
-  if (!entries.length) {
-
-    return <FormPreview root={schema} value={parsed.value} valid={valid} problems={problems} onChange={(v) => onChange(v === undefined ? '' : JSON.stringify(v, null, 2))} />;
-
-  }
 
   const keyOf = (path: string[]) => JSON.stringify(path);
   const at = Math.max(0, entries.findIndex((e) => keyOf(e.path) === picked));
-  const entry = entries[at];
+  const entry = entries.at(at);
+  const name = entry?.name;
+  const own = useMemo(() => problems.filter((p) => p.entry === name).map((p) => ({ ...p, path: p.within ?? p.path })), [problems, name]);
+  const filter = { current, onlyErrors, onOnlyErrors: setOnlyErrors };
+
+  if (!entry) {
+
+    return <FormPreview root={schema} value={parsed.value} valid={valid} problems={problems} {...filter} onChange={(v) => onChange(v === undefined ? '' : JSON.stringify(v, null, 2))} />;
+
+  }
+
   const go = (i: number) => setPicked(keyOf(entries[(i + entries.length) % entries.length].path));
 
   return (
@@ -53,7 +58,7 @@ export function EntryForm({ schema, text, listId, problems, onChange }: { schema
         <button className="icon" aria-label="Next entry" title="Next entry" onClick={() => go(at + 1)}><ChevronRight size={14} /></button>
         <span className="hint">{at + 1} of {entries.length}</span>
       </div>
-      <FormPreview key={keyOf(entry.path)} root={schema} value={entry.value} valid problems={problems.filter((p) => p.entry === entry.name).map((p) => ({ ...p, path: p.within ?? p.path }))}
+      <FormPreview key={keyOf(entry.path)} root={schema} value={entry.value} valid problems={own} {...filter}
         onChange={(v) => {
 
           // Only this entry changes; the rest of the file keeps its layout.

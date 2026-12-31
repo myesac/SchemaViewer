@@ -118,7 +118,7 @@ export function DataPane({ docs, schema, schemaName, check, layout, nav, command
         )}
       </div>
       {reloadPath && !data.text && <div className="banner">{folderName ?? 'The folder'} needs to be reconnected to load {reloadPath} again.</div>}
-      {dataView === 'form' && <EntryForm schema={schema.value} text={data.text} listId={list?.id ?? ''} problems={problems} onChange={(t) => setText('data', t)} />}
+      {dataView === 'form' && <EntryForm key={`${data.path ?? ''} ${docs.schema.path ?? schemaName}`} current={check.current} schema={schema.value} text={data.text} listId={list?.id ?? ''} problems={problems} onChange={(t) => setText('data', t)} />}
       <div className={dataView === 'form' ? 'hidden-editor' : 'editor-wrap'}>
         <JsonEditor ref={nav.editors.data} label="Data JSON" uri={DATA_URI} value={data.text} onChange={(t) => setText('data', t)} problems={problems} theme={theme}
           placeholder="Paste or drop a JSON document here to validate it…" />
