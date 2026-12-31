@@ -36,6 +36,8 @@ interface Input {
   layout: Layout;
   nav:    Navigation;
   hasErrors: boolean;                          // the data has errors to step through
+  canExport: boolean;                          // the errors belong to the data as it is now
+  exportErrors(): void;
   openFolder(): void;
   openPalette(): void;
   openRegistry(what?: 'registry' | 'promote'): void;
@@ -49,7 +51,7 @@ interface Input {
 interface Shortcut { key: string; mod?: boolean; shift?: boolean; alt?: boolean; everywhere?: boolean; run(): void }
 
 // ── Hook ───────────────────────────────────────────────────
-export function useCommands({ docs, schema, layout, nav, hasErrors, ...on }: Input) {
+export function useCommands({ docs, schema, layout, nav, hasErrors, canExport, ...on }: Input) {
 
   const { active, designOpen, dataOpen, sideOpen, sideTab, theme } = layout;
   const { draft } = docs;
@@ -70,6 +72,7 @@ export function useCommands({ docs, schema, layout, nav, hasErrors, ...on }: Inp
     { id: 'save-as', group: 'File', label: 'Save schema as…', icon: icon(Save), run: () => docs.askWhere('schema') },
     { id: 'save-data-as', group: 'File', label: 'Save data as…', icon: icon(Save), disabled: noData, run: () => docs.askWhere('data') },
     { id: 'download', group: 'File', label: 'Download schema', icon: icon(Download), run: () => docs.download('schema') },
+    { id: 'export', group: 'File', label: 'Export the errors as CSV…', icon: icon(Download), disabled: !canExport, run: on.exportErrors },
     { id: 'compare', group: 'File', label: 'Compare with the file on disk', icon: icon(GitCompare), disabled: !docs.schema.path, run: on.compareWithSaved },
     { id: 'design', group: 'View', label: designOpen ? 'Hide Design view' : 'Show Design view', keys: 'Ctrl+1', icon: icon(Network), run: layout.toggleDesign },
     { id: 'tree', group: 'View', label: 'Show design as a tree', icon: icon(ListTree), run: () => layout.showDesign('tree') },

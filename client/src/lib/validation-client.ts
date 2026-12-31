@@ -9,7 +9,7 @@
 //  Exported API:
 //   • ValidationRequest            → interface
 //   • Checked                      → type
-//   • createValidationClient()     → { validate, dispose }
+//   • createValidationClient()     → { validate, listAll, dispose }
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
@@ -26,6 +26,7 @@ export interface ValidationRequest {
   draft:            Draft;
   baseUri?:         string;
   listId?:          string;
+  max?:             number;                     // how many data errors to list
   externalsVersion: number;
   externals?:       Record<string, External>;   // only when changed since the last request
 }
@@ -50,6 +51,14 @@ export function createValidationClient(onResult: (r: ValidationResult, of: Check
 
   let started = false;
   let last: Checked | null = null;      // the newest request
+  const waiting = new Map<number, { resolve(r: ValidationResult): void; reject(e: Error): void }>();       // calls of listAll()
+
+  const stopWaiting = () => {
+
+    waiting.forEach((w) => w.reject(new Error('The check was stopped. Try again.')));
+    waiting.clear();
+
+  };
 
   // Never leaves the result of an earlier text on screen when a check fails.
   const failed = (message: string, of: Checked) => onResult({
@@ -88,19 +97,28 @@ export function createValidationClient(onResult: (r: ValidationResult, of: Check
 
       worker.onmessage = (e: MessageEvent<Reply>) => {
 
-        if (e.data.id !== latest || !last) {
+        const { id, result, error } = e.data, asked = waiting.get(id);
+
+        if (asked) {
+
+          waiting.delete(id);
+          result ? asked.resolve(result) : asked.reject(new Error(error ?? 'unknown error')); return;
+
+        }
+
+        if (id !== latest || !last) {
 
           return;
 
         }
 
-        if (e.data.result) {
+        if (result) {
 
-          onResult(e.data.result, last);
+          onResult(result, last);
 
         } else {
 
-          failed(e.data.error ?? 'unknown error', last);
+          failed(error ?? 'unknown error', last);
 
         }
 
@@ -112,6 +130,7 @@ export function createValidationClient(onResult: (r: ValidationResult, of: Check
         console.warn('Validation worker stopped, validating on the main thread:', e.message);
         worker?.terminate();
         worker = null;
+        stopWaiting();
 
         if (last) {
 
@@ -160,13 +179,40 @@ export function createValidationClient(onResult: (r: ValidationResult, of: Check
 
   };
 
+  //
+  // Checks the newest request once more and lists every error, however many there are.
+  //
+  const listAll = () => new Promise<ValidationResult>((resolve, reject) => {
+
+    if (!last) {
+
+      reject(new Error('There is nothing to check')); return;
+
+    }
+
+    const [schemaText, dataText, draft, externals, baseUri, listId] = last;
+
+    if (!worker) {
+
+      resolve(validateAll(schemaText, dataText, draft, externals, baseUri, listId, Infinity)); return;
+
+    }
+
+    const id = nextId++;
+    waiting.set(id, { resolve, reject });
+    const msg: ValidationRequest = { id, schemaText, dataText, draft, baseUri, listId, max: Infinity, externalsVersion: version };
+    worker.postMessage(msg);
+
+  });
+
   const dispose = () => {
 
+    stopWaiting();
     worker?.terminate();
     worker = null; started = false; last = null;
 
   };
 
-  return { validate, dispose };
+  return { validate, listAll, dispose };
 
 }

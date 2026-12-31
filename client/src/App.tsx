@@ -54,6 +54,8 @@ import { useValidation } from './hooks/use-validation';
 import { useWorkspace } from './hooks/use-workspace';
 import { draftLabel, type Draft } from './lib/drafts';
 import { migrate } from './lib/migrate';
+import { saveLocalFile } from './lib/files';
+import { csvName, resultsCsv } from './lib/results-csv';
 import { usagesOf } from './lib/refs';
 import { checkCatalog, needsAttention } from './lib/registry';
 import { generateSample } from './lib/sample';
@@ -240,7 +242,22 @@ export default function App() {
 
   });
 
-  const commands = useCommands({ docs, schema, layout, nav, hasErrors: result.dataProblems.length > 0, openFolder: folder.openFolder, openPalette: () => setPaletteOpen(true),
+  const canExport = check.current && result.dataProblems.length > 0;
+
+  const exportErrors = () => messages.attempt(async () => {
+
+    const text = docs.data.text;
+    const problems = await check.allProblems();
+
+    if (await saveLocalFile(csvName(hasData && docs.data.path ? fileName(docs.data.path) : docs.data.name, schema.none ? '' : schemaName), resultsCsv(problems, text))) {
+
+      notify(`Saved ${count(problems.length, 'error')}`);
+
+    }
+
+  });
+
+  const commands = useCommands({ canExport, exportErrors, docs, schema, layout, nav, hasErrors: result.dataProblems.length > 0, openFolder: folder.openFolder, openPalette: () => setPaletteOpen(true),
     openRegistry, openAirlines, compareWithSaved, makeSample, changeDraft, askMigrate: () => setMigrating({ to: docs.draft === '2020-12' ? 'draft-07' : '2020-12', switchOnly: false }) });
 
   // ── page ────────────────────────────────────────────────
@@ -330,7 +347,7 @@ export default function App() {
           <div style={{ height: check.compact ? undefined : problemsH }} className={`problems-wrap ${check.compact ? 'compact' : ''}`}>
             <ProblemsPanel result={result} checking={check.checking} tab={layout.tab} onTab={layout.setTab} hasData={hasData} noSchema={schema.none} compact={check.compact} current={nav.currentError}
               groups={check.groups}
-              onSchemaProblem={nav.revealSchema} onDataProblem={nav.revealData} onShowRule={nav.showRule} onExplain={nav.openHelp} onForget={nav.forgetError} />
+              onSchemaProblem={nav.revealSchema} onDataProblem={nav.revealData} onShowRule={nav.showRule} onExplain={nav.openHelp} onForget={nav.forgetError} canExport={canExport} onExport={exportErrors} />
           </div>
         </main>
         {layout.sideOpen && <Sidebar tab={layout.sideTab} onTab={layout.setSideTab} onClose={() => layout.setSideOpen(false)} panels={{

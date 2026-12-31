@@ -23,6 +23,22 @@ function setUp() {
 // ── Tests ──────────────────────────────────────────────────
 describe('validation client', () => {
 
+  it('lists all errors on request, apart from the result on screen', async () => {
+
+    const { worker, results, client } = setUp();
+    client.validate('{}', '1', '2020-12', {});
+    const all = client.listAll();
+    expect((worker.postMessage as ReturnType<typeof vi.fn>).mock.lastCall![0]).toMatchObject({ id: 1, dataText: '1', max: Infinity });
+    worker.onmessage!({ data: { id: 1, result: { dataErrors: 5 } } } as MessageEvent);
+    expect(await all).toEqual({ dataErrors: 5 });
+    expect(results).toEqual([]);
+
+    const stopped = client.listAll();
+    client.dispose();
+    await expect(stopped).rejects.toThrow('stopped');
+
+  });
+
   it('reports a check that failed in the worker', () => {
 
     const { worker, results, client } = setUp();

@@ -161,6 +161,9 @@ export function useValidation(initial: Session, docs: Documents, schema: Schema,
 
   }, [clean, result, spokenNow]);
 
-  return { result, current, checking, groups, listName, externals, lists, list, listId, marks, schemaErrors, schemaWarnings: result.schemaProblems.length - schemaErrors, compact, spoken };
+  // Every error of the current result, also when there are more than are shown.
+  const allProblems = async () => (result.dataErrors > result.dataProblems.length ? (await validator.listAll()).dataProblems : result.dataProblems);
+
+  return { result, allProblems, current, checking, groups, listName, externals, lists, list, listId, marks, schemaErrors, schemaWarnings: result.schemaProblems.length - schemaErrors, compact, spoken };
 
 }

@@ -467,24 +467,51 @@ input {
     padding: 4px 0;
 }
 
+.problems-list ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
 .problem {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 6px 14px;
-    cursor: pointer;
+    padding-right: 14px;
+}
+
+.problem-go {
+    flex: 1;
+    min-width: 0;
+    gap: 10px;
+    padding: 6px 0 6px 14px;
+    border-radius: 0;
+    background: none !important;
+    text-align: left;
+}
+
+.problem-go:focus-visible,
+.problem-cause:focus-visible {
+    outline-offset: -2px;
+}
+
+.problems-tabs button.export {
+    align-self: center;
+    margin-left: auto;
+    border: 0;
+    border-radius: 6px;
 }
 
 .problem:hover {
     background: color-mix(in srgb, var(--text) 7%, transparent);
 }
 
-.problem.error > svg {
+.problem.error .problem-go svg {
     color: var(--err);
     flex: none;
 }
 
-.problem.warning > svg {
+.problem.warning .problem-go svg {
     color: var(--warn);
     flex: none;
 }
@@ -3517,7 +3544,7 @@ button.small {
     white-space: nowrap;
 }
 
-.problem-group .problem {
+.problem-group .problem-go {
     padding-left: 38px;
 }
 

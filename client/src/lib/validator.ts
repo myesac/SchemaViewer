@@ -330,15 +330,16 @@ let schemaCache: {
 //
 // @param baseUri - URI of the open file (see baseUriFor); relative $refs resolve against it
 // @param listId  - check every entry of this list (see listEntries), not the whole document
+// @param max     - how many data errors to list; all are counted
 //
-export function validateAll(schemaText: string, dataText: string, draft: Draft, externals: Record<string, External> = NO_EXTERNALS, baseUri?: string, listId = ''): ValidationResult {
+export function validateAll(schemaText: string, dataText: string, draft: Draft, externals: Record<string, External> = NO_EXTERNALS, baseUri?: string, listId = '', max = MAX_PROBLEMS): ValidationResult {
 
   const key = `${draft}\u0000${baseUri ?? ''}\u0000${schemaText}`;
 
   if (schemaCache && schemaCache.key === key && schemaCache.externals === externals) {
 
     const c = schemaCache;
-    return withData({ schemaProblems: [...c.problems], dataProblems: [], schemaUsable: c.usable, dataValid: null, dataErrors: 0, entries: null, loadingRefs: c.loadingRefs }, dataText, c.validate, listId);
+    return withData({ schemaProblems: [...c.problems], dataProblems: [], schemaUsable: c.usable, dataValid: null, dataErrors: 0, entries: null, loadingRefs: c.loadingRefs }, dataText, c.validate, listId, max);
 
   }
 
@@ -448,7 +449,7 @@ export function validateAll(schemaText: string, dataText: string, draft: Draft, 
   }
 
   schemaCache = { key, externals, problems: [...result.schemaProblems], usable: result.schemaUsable, loadingRefs: loading, validate: validate ?? null };
-  return withData(result, dataText, validate ?? null, listId);
+  return withData(result, dataText, validate ?? null, listId, max);
 
 }
 
@@ -465,7 +466,7 @@ export function compileSchema(schemaText: string, draft: Draft, externals: Recor
 
 }
 
-function withData(result: ValidationResult, dataText: string, validate: Validate | null, listId = ''): ValidationResult {
+function withData(result: ValidationResult, dataText: string, validate: Validate | null, listId = '', max = MAX_PROBLEMS): ValidationResult {
 
   if (!dataText.trim()) {
 
@@ -500,7 +501,7 @@ function withData(result: ValidationResult, dataText: string, validate: Validate
 
     for (const e of validate.errors ?? []) {
 
-      if (result.dataErrors++ < MAX_PROBLEMS) {
+      if (result.dataErrors++ < max) {
 
         result.dataProblems.push({ id: `data-${result.dataErrors}`, severity: 'error', message: friendly(e), path: encodePointer(prefix) + e.instancePath, about: propertyOf(e),
           schemaPath: e.schemaPath, keyword: e.keyword, entry, within: entry === undefined ? undefined : e.instancePath, ...locateError(e, d.tree, prefix) });

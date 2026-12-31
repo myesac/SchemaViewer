@@ -9,8 +9,8 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, BookOpen, ChevronDown, ChevronRight, CircleCheck, CircleX, Crosshair } from 'lucide-react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { AlertTriangle, BookOpen, ChevronDown, ChevronRight, CircleCheck, CircleX, Crosshair, Download } from 'lucide-react';
 import { getKeyword } from '../lib/keywords';
 import type { ProblemGroup } from '../lib/problem-groups';
 import type { Problem, ValidationResult } from '../lib/validator';
@@ -29,13 +29,15 @@ interface Props {
   noSchema: boolean;               // no schema has been chosen yet
   groups: ProblemGroup[];          // the data problems by cause
   compact?: boolean;               // nothing to list: show the result beside the tabs
+  onExport(): void;
+  canExport: boolean;
   current?: string;                // id of the data problem last jumped to
 }
 
 // Rows shown at first; the rest are added on request, to keep a long list quick.
 const PAGE = 200;
 
-export function ProblemsPanel({ result, checking, tab, onTab, onSchemaProblem, onDataProblem, onShowRule, onExplain, onForget, hasData, noSchema, groups, compact, current }: Props) {
+export function ProblemsPanel({ result, checking, tab, onTab, onSchemaProblem, onDataProblem, onShowRule, onExplain, onForget, hasData, noSchema, groups, compact, onExport, canExport, current }: Props) {
 
   const [shown, setShown] = useState(PAGE);
   const box = useRef<HTMLDivElement>(null);
@@ -73,40 +75,39 @@ export function ProblemsPanel({ result, checking, tab, onTab, onSchemaProblem, o
   };
 
   const row = (p: Problem) => (
-    <div key={p.id} className={`problem ${p.severity} ${tab === 'data' && p.id === current ? 'current' : ''}`} role="button" tabIndex={0} aria-label={`${p.severity}: ${p.entry ? `${p.entry}: ` : ''}${p.message} at ${p.path || '/'}`}
-      onClick={() => (tab === 'schema' ? onSchemaProblem(p) : onDataProblem(p))}
-      onKeyDown={(e) => {
-
-        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
-
-          e.preventDefault(); (tab === 'schema' ? onSchemaProblem : onDataProblem)(p);
-
-        }
-
-      }}>
-      {p.severity === 'error' ? <CircleX size={15} /> : <AlertTriangle size={15} />}
-      <span className="msg">{p.entry && <strong className="entry">{p.entry}</strong>}{p.message}</span>
-      <code className="path">{p.path || '/'}</code>
+    <li key={p.id} className={`problem ${p.severity} ${tab === 'data' && p.id === current ? 'current' : ''}`}>
+      <button className="problem-go" aria-current={(tab === 'data' && p.id === current) || undefined} onClick={() => (tab === 'schema' ? onSchemaProblem(p) : onDataProblem(p))}>
+        {p.severity === 'error' ? <CircleX size={15} aria-label="Error:" /> : <AlertTriangle size={15} aria-label="Warning:" />}
+        <span className="msg">{p.entry && <strong className="entry">{p.entry}</strong>}{p.entry && ' '}{p.message}</span>
+        <span className="sr-only"> at </span><code className="path">{p.path || '/'}</code>
+      </button>
       {p.schemaPath && (
-        <button className="rule" title={`Show the rule in the schema: ${p.schemaPath}`} onClick={(e) => {
-
-          e.stopPropagation(); onShowRule(p);
-
-        }}>
+        <button className="rule" title={`Show the rule in the schema: ${p.schemaPath}`} onClick={() => onShowRule(p)}>
           <Crosshair size={13} /> rule
         </button>
       )}
       {p.keyword && getKeyword(p.keyword) && (
-        <button className="rule" title={`What "${p.keyword}" means`} onClick={(e) => {
-
-          e.stopPropagation(); onExplain(p.keyword!);
-
-        }}>
+        <button className="rule" title={`What "${p.keyword}" means`} onClick={() => onExplain(p.keyword!)}>
           <BookOpen size={13} /> explain
         </button>
       )}
-    </div>
+    </li>
   );
+
+  // The arrow keys go from row to row, past the small buttons.
+  const onKey = (e: KeyboardEvent<HTMLElement>) => {
+
+    const rows = [...e.currentTarget.querySelectorAll<HTMLElement>('.problem-go, .problem-cause')];
+    const i = rows.indexOf((e.target as HTMLElement).closest('li')?.querySelector<HTMLElement>('.problem-go, .problem-cause') ?? rows[0]);
+    const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: rows.length - 1 }[e.key];
+
+    if (to !== undefined && rows[to]) {
+
+      e.preventDefault(); rows[to].focus();
+
+    }
+
+  };
 
   const errs = (l: Problem[]) => l.filter((p) => p.severity === 'error').length;
   return (
@@ -120,34 +121,37 @@ export function ProblemsPanel({ result, checking, tab, onTab, onSchemaProblem, o
             Data validation <Count n={result.dataErrors} err />
           </button>
         </div>
+        {tab === 'data' && result.dataProblems.length > 0 && <button className="ghost small export" disabled={!canExport} title="Save the errors as a file for Excel" onClick={onExport}><Download size={13} /> Export CSV</button>}
         {compact && list.length === 0 && <Empty checking={checking} tab={tab} result={result} hasData={hasData} noSchema={noSchema} />}
       </div>
       {!compact && <div className="problems-list" role="tabpanel" aria-label={tab === 'schema' ? 'Schema problems' : 'Data validation'} ref={box}>
         {list.length === 0 && <Empty checking={checking} tab={tab} result={result} hasData={hasData} noSchema={noSchema} />}
-        {tab === 'schema' && visible.map(row)}
-        {tab === 'data' && groups.slice(0, shown).map((g) => {
+        {list.length > 0 && <ul onKeyDown={onKey}>
+          {tab === 'schema' && visible.map(row)}
+          {tab === 'data' && groups.slice(0, shown).map((g) => {
 
-          if (g.problems.length === 1) {
+            if (g.problems.length === 1) {
 
-            return row(g.problems[0]);
+              return row(g.problems[0]);
 
-          }
+            }
 
-          const isOpen = open.has(g.key) || g.problems.some((p) => p.id === current);
-          return (
-            <div key={g.key} className="problem-group">
-              <button className="problem-cause" aria-expanded={isOpen} onClick={() => toggle(g.key, isOpen)}>
-                {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                <strong>{g.message}</strong>
-                {g.where && <code>{g.where}</code>}
-                {entries && g.names.length > 0 && <span className="share" aria-hidden="true"><i style={{ width: `${(g.names.length / entries.total) * 100}%` }} /></span>}
-                <span className="who">{g.names.length > 1 ? `${g.names.length} entries: ${g.names.slice(0, 6).join(', ')}${g.names.length > 6 ? '…' : ''}` : `${g.problems.length} times${g.names[0] ? ` in ${g.names[0]}` : ''}`}</span>
-              </button>
-              {isOpen && g.problems.map(row)}
-            </div>
-          );
+            const isOpen = open.has(g.key) || g.problems.some((p) => p.id === current);
+            return (
+              <li key={g.key} className="problem-group">
+                <button className="problem-cause" aria-expanded={isOpen} onClick={() => toggle(g.key, isOpen)}>
+                  {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                  <strong>{g.message}</strong>
+                  {g.where && <code>{g.where}</code>}
+                  {entries && g.names.length > 0 && <span className="share" aria-hidden="true"><i style={{ width: `${(g.names.length / entries.total) * 100}%` }} /></span>}
+                  <span className="who">{g.names.length > 1 ? `${g.names.length} entries: ${g.names.slice(0, 6).join(', ')}${g.names.length > 6 ? '…' : ''}` : `${g.problems.length} times${g.names[0] ? ` in ${g.names[0]}` : ''}`}</span>
+                </button>
+                {isOpen && <ul>{g.problems.map(row)}</ul>}
+              </li>
+            );
 
-        })}
+          })}
+        </ul>}
         {tab === 'schema' && visible.length < list.length && <button className="small more" onClick={() => setShown(shown + PAGE)}>Show more ({list.length - visible.length})</button>}
         {tab === 'data' && shown < groups.length && <button className="small more" onClick={() => setShown(shown + PAGE)}>Show more ({groups.length - shown})</button>}
         {tab === 'data' && result.dataErrors > list.length && <div className="problems-sum">Showing the first {list.length} of {result.dataErrors} errors</div>}
