@@ -47,7 +47,7 @@ export function useWorkspace(notify: (text: string, kind?: 'ok' | 'err') => void
       if (ws) {
 
         adoptWorkspace(ws, true); onOpened();
-        notify(key === 'registry' ? `Registry folder: “${ws.name}”` : `Opened “${ws.name}” · ${count(ws.files.length, 'JSON file')}`);
+        notify(key === 'registry' ? `Registry folder: “${ws.name}”` : key === 'schemas' ? `Schemas from “${ws.name}”` : `Opened “${ws.name}” · ${count(ws.files.length, 'JSON file')}`);
 
       }
 

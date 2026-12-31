@@ -3585,6 +3585,16 @@ button.small {
     overflow-wrap: anywhere;
 }
 
+.check-back {
+    justify-self: start;
+}
+
+.start-list .in-folder {
+    margin: 0 0 8px;
+    padding: 0;
+    overflow-wrap: anywhere;
+}
+
 .tick-row {
     display: flex;
     align-items: center;

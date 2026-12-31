@@ -16,13 +16,15 @@
 import { useState, type ReactNode } from 'react';
 import { AlertTriangle, ArrowLeft, ArrowRight, CircleCheck, CircleX, FileJson, FolderOpen, Library, ListChecks, Plane, Search, WandSparkles } from 'lucide-react';
 import type { RegistryState } from '../hooks/use-registry';
+import type { SchemaFolder } from '../hooks/use-schema-folder';
 import { otherVersion, type CatalogSchema, type CatalogVersion } from '../lib/registry';
 import type { Recent } from '../lib/recent';
 import { count, fileName } from '../lib/text';
 import { MAX_FILES, type Workspace, type WorkspaceFile } from '../lib/workspace';
 
 // ── Types ──────────────────────────────────────────────────
-export type SchemaChoice = { file: WorkspaceFile } | { schema: CatalogSchema; version: CatalogVersion };
+// from: the folder the file is in, when that is not the open one.
+export type SchemaChoice = { file: WorkspaceFile; from?: SchemaFolder['from'] } | { schema: CatalogSchema; version: CatalogVersion };
 
 export interface GateProps {
   workspace:   Workspace | null;
@@ -124,10 +126,10 @@ function RecentList({ items, onOpen, onClear }: { items: Recent[]; onOpen(r: Rec
         {items.map((r) => {
 
           const { schema: s, result } = r;
-          const schema = !s ? '' : 'path' in s ? fileName(s.path) : `${s.released.schema} ${s.released.version}`;
+          const schema = !s ? '' : 'path' in s ? fileName(s.path) : 'outside' in s ? fileName(s.outside.path) : `${s.released.schema} ${s.released.version}`;
           return (
             <li key={r.at}>
-              <button className="recent-row" title={[r.data, s && 'path' in s ? s.path : schema].filter(Boolean).join('\n')} onClick={() => onOpen(r)}>
+              <button className="recent-row" title={[r.data, s && 'path' in s ? s.path : s && 'outside' in s ? `${s.outside.folder}/${s.outside.path}` : schema].filter(Boolean).join('\n')} onClick={() => onOpen(r)}>
                 <span className={`recent-icon ${result ? result.ok ? 'ok' : 'bad' : ''}`}>{result ? result.ok ? <CircleCheck size={15} /> : <CircleX size={15} /> : <FileJson size={15} />}</span>
                 <span className="recent-text">
                   <strong>{r.data ? fileName(r.data) : schema}</strong>
@@ -168,13 +170,16 @@ export const fileOption = (f: WorkspaceFile): Option<WorkspaceFile> => {
 
 };
 
-// The schemas in the folder, then the released ones.
-export function schemaOptions(files: WorkspaceFile[], registry: RegistryState): Option<SchemaChoice>[] {
+//
+// The schemas in a folder, then the released ones.
+// @param from - that folder, when it is not the open one
+//
+export function schemaOptions(files: WorkspaceFile[], from: SchemaFolder['from'], registry: RegistryState): Option<SchemaChoice>[] {
 
   const released = (registry.file?.catalog.schemas ?? []).flatMap((s) => s.versions
     .filter((v) => v.source_path && !registry.missing.has(v.source_path) && !otherVersion(v))
     .map((v): Option<SchemaChoice> => ({ id: `${s.id}@${v.version}`, name: `${s.id} ${v.version}`, detail: `Released${v.version === s.latest_version ? ', latest' : ''}`, value: { schema: s, version: v } })));
-  return [...files.filter((f) => f.kind === 'schema').map(fileOption).map((o): Option<SchemaChoice> => ({ ...o, value: { file: o.value } })), ...released];
+  return [...files.map(fileOption).map((o): Option<SchemaChoice> => ({ ...o, id: from ? `outside:${from.label}/${o.id}` : o.id, value: { file: o.value, from } })), ...released];
 
 }
 
@@ -204,7 +209,7 @@ function Pick(p: Props & { onBack(): void }) {
 
 }
 
-export function OptionList<T>({ title, icon, options, picked, none, onPick }: { title: string; icon: ReactNode; options: Option<T>[]; picked?: string; none: string; onPick(o: Option<T>): void }) {
+export function OptionList<T>({ title, note, icon, options, picked, none, onPick }: { title: string; note?: ReactNode; icon: ReactNode; options: Option<T>[]; picked?: string; none: string; onPick(o: Option<T>): void }) {
 
   const [filter, setFilter] = useState('');
   const q = filter.trim().toLowerCase();
@@ -213,6 +218,7 @@ export function OptionList<T>({ title, icon, options, picked, none, onPick }: { 
   return (
     <section className="start-list" aria-label={title}>
       <h2>{title}</h2>
+      {note}
       {options.length > 8 && <label className="files-filter"><Search size={13} /><input placeholder="Filter" aria-label={`Filter: ${title}`} value={filter} onChange={(e) => setFilter(e.target.value)} /></label>}
       <ul>
         {shown.map((o) => (

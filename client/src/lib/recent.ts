@@ -20,7 +20,7 @@ import type { Doc } from './session';
 export interface Recent {
   folder:  string;                              // the name of the open folder
   data?:   string;                              // paths in that folder
-  schema?: { path: string } | { released: NonNullable<Doc['released']> };
+  schema?: { path: string } | { outside: NonNullable<Doc['outside']> } | { released: NonNullable<Doc['released']> };
   result?: { ok: boolean; text: string };       // not set when there was nothing to check
   at:      number;                              // when, in ms
 }
@@ -30,7 +30,7 @@ const KEY = 'schema-explorer.recent.v1';
 const MAX = 6;
 
 // ── The list ───────────────────────────────────────────────
-const schemaKey = ({ schema: s }: Recent) => (!s ? '' : 'path' in s ? s.path : `${s.released.schema}@${s.released.version}`);
+const schemaKey = ({ schema: s }: Recent) => (!s ? '' : 'path' in s ? s.path : 'outside' in s ? `${s.outside.folder}/${s.outside.path}` : `${s.released.schema}@${s.released.version}`);
 
 export const sameFiles = (a: Recent, b: Recent) => a.folder === b.folder && a.data === b.data && schemaKey(a) === schemaKey(b);
 

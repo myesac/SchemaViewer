@@ -23,11 +23,15 @@ import { draftUri, type Draft } from './drafts';
 
 // ── Types ──────────────────────────────────────────────────
 const SESSION_KEY = 'schema-explorer.session.v1';
+// A file in another folder: how that folder is shown, and the path inside it.
+export interface OutsideFile { folder: string; path: string }
+
 // path: the file in the open folder (relative), when the document has been saved there.
 // released: a schema version opened from the ADF registry. It has no path, so Save asks for a new file
 // instead of changing the released one.
 // from: the main file whose airline files the schema was made from; see airline-files.ts.
-export interface Doc { path?: string; name: string; released?: { schema: string; version: string; path: string }; from?: string }
+// outside: the file, when it is in a folder that is not the open one.
+export interface Doc { path?: string; name: string; released?: { schema: string; version: string; path: string }; from?: string; outside?: OutsideFile }
 export type SideTab = 'inspector' | 'help' | 'files' | 'git';
 export interface Session {
   schemaText: string; dataText: string; draft: Draft; doc: Doc; savedText: string; theme: 'dark' | 'light'; helpOpen: boolean;
@@ -74,7 +78,7 @@ export const isEmptySchema = (v: unknown): boolean => typeof v === 'object' && v
 export function nothingOpen(s: Session): boolean {
 
   const e = example();
-  return !s.doc.path && !s.doc.released && !s.dataPath
+  return !s.doc.path && !s.doc.released && !s.doc.outside && !s.dataPath
     && (s.schemaText === emptySchema(s.draft) || s.schemaText === e.schemaText) && (!s.dataText.trim() || s.dataText === e.dataText);
 
 }
@@ -86,7 +90,7 @@ export function loadSession(): Session {
     const sample = example();
     const s: Session = { ...defaultSession(), ...JSON.parse(localStorage.getItem(SESSION_KEY) ?? '{}') };
     // Sessions from the server-library era identified documents by id.
-    s.doc = { name: s.doc?.name ?? 'Untitled', path: s.doc?.path, released: s.doc?.released, from: s.doc?.from };
+    s.doc = { name: s.doc?.name ?? 'Untitled', path: s.doc?.path, released: s.doc?.released, from: s.doc?.from, outside: s.doc?.outside };
 
     // Earlier versions stored the untouched sample as unsaved.
     if (!s.doc.path && s.schemaText === sample.schemaText) {

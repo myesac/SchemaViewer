@@ -10,8 +10,9 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Braces, CircleCheck, CircleX, Download, FileText, RefreshCw, Search, Undo2, WandSparkles } from 'lucide-react';
+import type { SchemaFolder } from '../hooks/use-schema-folder';
 import type { CheckFiles, PickedSchema } from '../hooks/use-check-files';
 import { folderOf } from '../lib/last-files';
 import type { ResultRow } from '../lib/compare-results';
@@ -29,6 +30,8 @@ import { FolderGate, OptionList, type GateProps } from './StartPage';
 
 interface Props extends GateProps {
   several:  CheckFiles;
+  schemaFolder: SchemaFolder;
+  onBack(): void;
   unsaved?: string;                    // the path of the schema in the editor, when it has changes that are not saved
   onOpen(path: string, schema: PickedSchema): void;
 }
@@ -45,6 +48,7 @@ export function CheckFilesPage(p: Props) {
   return (
     <main className="start">
       <div className="start-in check-files">
+        <button className="ghost check-back" onClick={p.onBack}><ArrowLeft size={14} /> Back</button>
         <h1>Check data files</h1>
         {!usable ? <FolderGate {...p} /> : s.done ? <Results {...p} done={s.done} /> : <Choose {...p} />}
       </div>
@@ -54,23 +58,40 @@ export function CheckFilesPage(p: Props) {
 }
 
 // ── Choosing ───────────────────────────────────────────────
-function Choose({ several: s, files, workspace, unsaved, onOpenFolder, onOpen }: Props) {
+function Choose({ several: s, schemaFolder: sf, files, workspace, unsaved, onOpenFolder, onOpen }: Props) {
 
   const data = files.filter((f) => f.kind === 'data');
   const picked = s.picked.filter((x) => data.some((f) => f.path === x));       // a file can be gone by now
 
   return (
     <>
-      <p className="hint">Files in “{workspace!.name}” · <button className="link" onClick={onOpenFolder}>use another folder</button>{workspace!.truncated && ` · only the first ${MAX_FILES.toLocaleString()} JSON files are listed`}</p>
       <div className="start-lists">
-        <TickList files={data} picked={picked} onPick={s.setPicked} onOnly={s.schema && !s.busy ? (path) => onOpen(path, s.schema!) : undefined} />
-        <OptionList title="2. The schema to check them with" icon={<Braces size={14} />} options={s.schemas} picked={s.schema?.id}
-          none="There are no schemas in this folder. Create one from your data first." onPick={s.setSchema} />
+        <TickList note={<InFolder label={workspace!.name} truncated={workspace!.truncated} what="data" onChoose={onOpenFolder} />} files={data} picked={picked} onPick={s.setPicked} onOnly={s.schema && !s.busy ? (path) => onOpen(path, s.schema!) : undefined} />
+        <OptionList title="2. The schema to check them with" note={(
+          <>
+            <InFolder label={sf.label} truncated={!!sf.from?.ws.truncated} what="schemas" onChoose={sf.choose} onUseData={sf.useData} />
+            {sf.waiting && <p className="hint">The browser needs your OK to use “{sf.waiting.name}” again. <button className="link" onClick={sf.waiting.reconnect}>Reconnect</button></p>}
+          </>
+        )} icon={<Braces size={14} />} options={s.schemas} picked={s.schema?.id}
+        none="There are no schemas in this folder. Use another folder, or create one from your data." onPick={s.setSchema} />
       </div>
       {s.asLast && <p className="hint">Ticked as last time, with the new files in folders that were ticked completely.</p>}
       {unsaved && unsaved === s.schema?.id && <p className="hint">This schema has changes that are not saved. The files are checked with the saved one.</p>}
       <div className="actions">{s.cancel && <button onClick={s.cancel}>Cancel</button>}<button className="primary" disabled={!picked.length || !s.schema || !!s.busy} onClick={() => s.run(picked, s.schema!)}>{s.busy || (picked.length ? `Check ${count(picked.length, 'file')}` : 'Check the files')} <ArrowRight size={14} /></button></div>
     </>
+  );
+
+}
+
+// Which folder a list is from.
+function InFolder({ label, truncated, what, onChoose, onUseData }: { label: string; truncated: boolean; what: string; onChoose(): void; onUseData?(): void }) {
+
+  return (
+    <p className="hint in-folder">
+      {label && <>Files in “{label}” · </>}<button className="link" aria-label={`${label ? 'use another folder' : 'Choose a folder'} for the ${what}`} onClick={onChoose}>{label ? 'use another folder' : 'Choose a folder'}</button>
+      {onUseData && <> · <button className="link" onClick={onUseData}>use the data folder</button></>}
+      {truncated && ` · only the first ${MAX_FILES.toLocaleString()} JSON files are listed`}
+    </p>
   );
 
 }
@@ -97,7 +118,7 @@ function TickAll({ label, paths, picked, onPick }: { label: string; paths: strin
 }
 
 // @param onOnly - checks one file in the editor, whatever is ticked; none until a schema is chosen
-function TickList({ files, picked, onPick, onOnly }: { files: WorkspaceFile[]; picked: string[]; onPick(paths: string[]): void; onOnly?(path: string): void }) {
+function TickList({ note, files, picked, onPick, onOnly }: { note: ReactNode; files: WorkspaceFile[]; picked: string[]; onPick(paths: string[]): void; onOnly?(path: string): void }) {
 
   const [filter, setFilter] = useState('');
   const q = filter.trim().toLowerCase(), ticked = new Set(picked);
@@ -109,6 +130,7 @@ function TickList({ files, picked, onPick, onOnly }: { files: WorkspaceFile[]; p
   return (
     <section className="start-list" aria-label="1. The data files to check">
       <h2>1. The data files to check</h2>
+      {note}
       {files.length > 8 && <label className="files-filter"><Search size={13} /><input placeholder="Filter by name or folder" aria-label="Filter the data files" value={filter} onChange={(e) => setFilter(e.target.value)} /></label>}
       {shown.length > 0 && <TickAll label={q ? 'All that match' : 'All files'} paths={shown.map((f) => f.path)} picked={ticked} onPick={change} />}
       <div className="tick-folders">

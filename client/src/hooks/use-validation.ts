@@ -22,6 +22,7 @@ import type { Session } from '../lib/session';
 import { count } from '../lib/text';
 import { createValidationClient, type Checked } from '../lib/validation-client';
 import { parseJson, validateAll, type ValidationResult } from '../lib/validator';
+import type { WorkspaceFile } from '../lib/workspace';
 import type { Documents } from './use-documents';
 import { useExternals } from './use-externals';
 import type { Schema } from './use-schema';
@@ -37,6 +38,7 @@ const CHECK_AFTER_MS = 150;           // after the last key press
 const SLOW_MS = 400;                   // a check this long is shown as being busy
 const SETTLE_MS = 1000;               // before the results panel changes size
 
+const NO_FILES: WorkspaceFile[] = [];
 const PENDING: ValidationResult = { schemaProblems: [], dataProblems: [], schemaUsable: false, dataValid: null, dataErrors: 0, entries: null, loadingRefs: true };
 
 // ── Hook ───────────────────────────────────────────────────
@@ -51,7 +53,8 @@ export function useValidation(initial: Session, docs: Documents, schema: Schema,
   const validator = useMemo(() => createValidationClient((r, what) => setChecked({ result: r, of: what })), []);
 
   useEffect(() => () => validator.dispose(), [validator]);
-  const externals = useExternals({ value: syntaxOk ? parsed : undefined, baseUri, workspace: folder.wsReady ? folder.workspace : null, files: folder.wsFiles, docPath: docs.schema.path });
+  const externals = useExternals({ value: syntaxOk ? parsed : undefined, baseUri, docPath: docs.schema.path ?? docs.schema.outside?.path,
+    ...(docs.schema.outside ? { workspace: docs.away, files: docs.away?.files ?? NO_FILES } : { workspace: folder.wsReady ? folder.workspace : null, files: folder.wsFiles }) });
 
   // The lists in the data, and the one being checked if this data has it.
   const settledData = useDeferredValue(dataText);
@@ -82,7 +85,7 @@ export function useValidation(initial: Session, docs: Documents, schema: Schema,
   // The result stays on screen while the next check runs, but it is not the answer for what is open
   // now. After a short edit that hardly shows; another document or a slow check has to say so.
   const current = !!of && of[0] === schemaText && of[1] === dataText && of[2] === draft && (of[5] ?? '') === (listId ?? '');
-  const open = JSON.stringify([docs.schema.path, docs.schema.name, docs.data.path, docs.data.name, listId ?? '']);
+  const open = JSON.stringify([docs.schema.path, docs.schema.outside, docs.schema.name, docs.data.path, docs.data.name, listId ?? '']);
   const [answered, setAnswered] = useState(open);        // the documents of the last current result
   const [slow, setSlow] = useState(false);
   const checking = !current && (slow || answered !== open);

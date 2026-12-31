@@ -23,11 +23,12 @@ import { emptySchema, rememberedList, rememberList, type Doc, type Session } fro
 import { TEMPLATES } from '../lib/templates';
 import { fileName, plain, pretty } from '../lib/text';
 import { parseJson } from '../lib/validator';
-import { isFolderAccessSupported, type Workspace, type WorkspaceFile } from '../lib/workspace';
+import { isFolderAccessSupported, reconnect, rememberWorkspace, restoreWorkspace, type Workspace, type WorkspaceFile } from '../lib/workspace';
 import type { Recent } from '../lib/recent';
 import type { Layout } from './use-layout';
 import type { Messages } from './use-messages';
 import type { RegistryState } from './use-registry';
+import type { SchemaFolder } from './use-schema-folder';
 import type { useWorkspace } from './use-workspace';
 
 // ── Types ──────────────────────────────────────────────────
@@ -45,6 +46,7 @@ interface Input {
   messages: Messages;
   folder:   ReturnType<typeof useWorkspace>;
   registry: RegistryState;
+  schemas:  SchemaFolder;
   layout:   Layout;
   //
   // Another document was opened. focus: its panel becomes the one in use.
@@ -56,10 +58,10 @@ interface Input {
 const other = (kind: Kind): Kind => (kind === 'schema' ? 'data' : 'schema');
 
 // Under which name the list to check is remembered for a schema; undefined for an unsaved one.
-export const listKey = (d: Pick<Doc, 'path' | 'released'>) => d.path ?? (d.released && `registry:${d.released.schema}`);
+export const listKey = (d: Pick<Doc, 'path' | 'released' | 'outside'>) => d.path ?? (d.outside && `outside:${d.outside.folder}/${d.outside.path}`) ?? (d.released && `registry:${d.released.schema}`);
 
 // ── Hook ───────────────────────────────────────────────────
-export function useDocuments({ initial, messages, folder, registry, layout, onOpened }: Input) {
+export function useDocuments({ initial, messages, folder, registry, schemas, layout, onOpened }: Input) {
 
   const { notify, attempt, askUser } = messages;
   const { workspace, wsReady, setWsFiles, switchFolder, ensureFolder } = folder;
@@ -74,6 +76,8 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
   const [chosenList, setChosenList] = useState(initial.dataList);
   // A large data file from the last visit, to be read again once the folder is available.
   const [reloadPath, setReloadPath] = useState(initial.dataReload ? initial.dataPath : undefined);
+  // The folder of a schema that is not in the open one.
+  const [away, setAway] = useState<{ ws: Workspace; granted: boolean } | null>(null);
   const { schema, data } = docs;
 
   // Data that is in no file yet, such as pasted text, counts as changed too.
@@ -81,6 +85,16 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
     schema: schema.text !== schema.saved,
     data:   data.text !== data.saved && (data.path !== undefined || !!data.text.trim()),
   };
+
+  useEffect(() => {
+
+    if (initial.doc.outside) {
+
+      restoreWorkspace('open-schema').then((r) => r && setAway((now) => now ?? { ws: r.workspace, granted: r.granted }));
+
+    }
+
+  }, [initial]);
 
   const patch = useCallback((kind: Kind, p: Partial<OpenDoc>) => setDocs((d) => ({ ...d, [kind]: { ...d[kind], ...p } })), []);
   const setText = useCallback((kind: Kind, text: string) => patch(kind, { text }), [patch]);
@@ -119,10 +133,17 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
 
     }
 
-    const canSave = !!path && wsReady;
+    const { outside } = docs[kind];
+    const canSave = outside ? !!away : !!path && wsReady;
     const a = await askUser({ title: 'Unsaved changes', confirmLabel: 'Discard changes', danger: true, canSave,
       message: kind === 'data' && !path ? 'The JSON in the Data panel is not saved in a file. To keep it, cancel and use “Save data as” in the File menu.'
-        : `${path ?? 'This schema'} has changes that are not saved.${canSave ? ' Save them first?' : ' Discard them?'}` });
+        : `${path ?? outside?.path ?? 'This schema'} has changes that are not saved.${canSave ? ' Save them first?' : ' Discard them?'}` });
+
+    if (a === 'save' && outside) {
+
+      return saveOutside();
+
+    }
 
     if (a === 'save' && workspace && path) {
 
@@ -135,6 +156,60 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
     }
 
     return a === 'confirm';
+
+  };
+
+  //
+  // Saves the schema in its own folder, which is not the open one.
+  // @returns {Promise<boolean>} - true when it was saved
+  //
+  const saveOutside = async (): Promise<boolean> => {
+
+    const { outside, text, saved } = schema;
+
+    if (!outside || !away) {
+
+      await askWhere('schema'); return false;
+
+    }
+
+    let done = false;
+    await attempt(async () => {
+
+      if (!away.granted) {
+
+        if (!(await reconnect(away.ws))) {
+
+          throw new Error(`The browser did not allow access to “${outside.folder}”.`);
+
+        }
+
+        setAway({ ...away, granted: true });
+
+      }
+
+      if (!(await away.ws.has(outside.path))) {
+
+        throw new Error(`It is no longer in “${outside.folder}”. Use “Save schema as” in the File menu.`);
+
+      }
+
+      const disk = plain(await away.ws.read(outside.path));
+
+      // Something else can have written it since it was opened.
+      if (disk !== saved && disk !== text && await askUser({ title: 'The file has changed', confirmLabel: 'Replace it', danger: true,
+        message: `${outside.folder}/${outside.path} is not the same as when it was opened. Replace it with the schema in the editor?` }) !== 'confirm') {
+
+        return;
+
+      }
+
+      await away.ws.write(outside.path, text); patch('schema', { saved: text });
+      done = true;
+      notify(`Saved ${outside.folder}/${outside.path}`);
+
+    }, outside.path);
+    return done;
 
   };
 
@@ -162,6 +237,14 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
   const loadFile = async (file: Pick<WorkspaceFile, 'path' | 'name'>, kind: Kind) => !!workspace && attempt(async () => {
 
     load(kind, { text: await workspace.read(file.path), path: file.path, name: file.name });
+
+  }, file.path);
+
+  const loadOutside = (file: Pick<WorkspaceFile, 'path' | 'name'>, from: NonNullable<SchemaFolder['from']>) => attempt(async () => {
+
+    load('schema', { text: await from.ws.read(file.path), name: file.name, outside: { folder: from.label, path: file.path } });
+    setAway({ ws: from.ws, granted: true });
+    await rememberWorkspace(from.ws, 'open-schema');
 
   }, file.path);
 
@@ -343,7 +426,7 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
 
     if (await confirmDiscard('data') && await confirmDiscard('schema') && await loadFile(file, 'data')) {
 
-      await ('file' in choice ? loadFile(choice.file, 'schema') : loadVersion(choice.schema, choice.version));
+      await ('file' in choice ? choice.from ? loadOutside(choice.file, choice.from) : loadFile(choice.file, 'schema') : loadVersion(choice.schema, choice.version));
 
       // The data was opened to be checked, so that is the panel to show.
       layout.setPane('data');
@@ -389,6 +472,15 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
 
     }
 
+    const outside = s && 'outside' in s ? s.outside : undefined;
+    const { from } = schemas;
+
+    if (outside && (from?.label !== outside.folder || !from.ws.exists(outside.path))) {
+
+      notify(`${fileName(outside.path)} is in the folder “${outside.folder}”. Choose that folder for the schemas on the Check data files page first.`, 'err'); return;
+
+    }
+
     const file = (path: string) => ({ path, name: fileName(path) });
 
     if (r.data ? !(await loadFile(file(r.data), 'data')) : false) {
@@ -406,6 +498,10 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
     if (released && found) {
 
       await loadVersion(released, found);
+
+    } else if (outside && from) {
+
+      await loadOutside(file(outside.path), from);
 
     } else if (s && 'path' in s) {
 
@@ -488,6 +584,12 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
   // Ctrl+S: one document. Asks for a name the first time.
   const save = async (kind: Kind) => {
 
+    if (docs[kind].outside && isFolderAccessSupported()) {
+
+      await saveOutside(); return;
+
+    }
+
     if (!docs[kind].path || !isFolderAccessSupported()) {
 
       await askWhere(kind); return;
@@ -513,10 +615,16 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
 
     }
 
+    if (schema.outside && dirty.schema && !(await saveOutside())) {
+
+      return;
+
+    }
+
     const ws = await ensureFolder();
     const kinds = (['schema', 'data'] as const).filter((k) => docs[k].path && (k === 'schema' || dirty[k]));
 
-    if (ws && (!kinds.length || await write(kinds, ws)) && !schema.path) {
+    if (ws && (!kinds.length || await write(kinds, ws)) && !schema.path && !schema.outside) {
 
       setDialog('save');
 
@@ -537,11 +645,17 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
     if (ws !== workspace) {
 
       await switchFolder(ws);
-      patch(other(kind), { path: undefined, released: undefined, saved: '' });
+
+      // A schema in a folder of its own stays there.
+      if (!docs[other(kind)].outside) {
+
+        patch(other(kind), { path: undefined, released: undefined, saved: '' });
+
+      }
 
     }
 
-    patch(kind, { path, name: fileName(path), released: undefined, saved: text }); setDialog(null);
+    patch(kind, { path, name: fileName(path), released: undefined, outside: undefined, saved: text }); setDialog(null);
     setWsFiles([...await ws.scan()]);
     notify(`Saved ${path}`);
 
@@ -618,7 +732,7 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
   };
 
   return {
-    schema, data, dirty, setText, draft, setDraft, switchDraft, chosenList, chooseList, reloadPath,
+    schema, data, dirty, away: away?.granted ? away.ws : null, setText, draft, setDraft, switchDraft, chosenList, chooseList, reloadPath,
     openWsFile, openVersion, openFile, dropFile, newSchema, newFromTemplate, newData, newInferred, newFromFiles, openToCheck, setFrom: (from: string) => patch('schema', { from }), startCheck, openRecent, startCreate, startSample,
     download, askWhere, save, saveAll, saveAs, reloadFromDisk, dataWritten,
   };

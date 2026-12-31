@@ -30,6 +30,7 @@ ESLint enforces most of it; run `npm run lint:fix`.
   - `use-commands`: every command once; the menus, palette and shortcuts are made from that list
   - `use-airlines`: the Airline files page
   - `use-check-files`: the Check data files page, and its last result
+  - `use-schema-folder`: the folder the schemas to check with come from. A schema that is not in the open folder has `outside` instead of `path`
   - `use-data-history`: undo and redo in the form
   - `use-recent`: the files used last, for the start page
 - `client/src/lib` has the logic, without React, and its tests in `__tests__`. `fake-folder.ts` there stands in for a folder on disk.

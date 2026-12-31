@@ -64,6 +64,9 @@ function fileHandle(files: Files, path: string, name: string) {
 
 }
 
+// Where a fake folder is, for resolve().
+const places = new WeakMap<object, { files: Files; prefix: string }>();
+
 function dirHandle(files: Files, dirs: Set<string>, prefix: string, name: string): unknown {
 
   const children = () => {
@@ -97,7 +100,7 @@ function dirHandle(files: Files, dirs: Set<string>, prefix: string, name: string
 
   const isDir = (p: string) => dirs.has(p) || [...files.keys()].some((k) => k.startsWith(p));
 
-  return {
+  const self = {
     kind: 'directory' as const,
     name,
     async *values() {
@@ -186,6 +189,12 @@ function dirHandle(files: Files, dirs: Set<string>, prefix: string, name: string
       }
 
     },
+    async resolve(dir: object) {
+
+      const at = places.get(dir);
+      return at?.files === files && at.prefix.startsWith(prefix) ? at.prefix.slice(prefix.length).split('/').filter(Boolean) : null;
+
+    },
     async queryPermission() {
 
       return 'granted';
@@ -197,6 +206,8 @@ function dirHandle(files: Files, dirs: Set<string>, prefix: string, name: string
 
     },
   };
+  places.set(self, { files, prefix });
+  return self;
 
 }
 

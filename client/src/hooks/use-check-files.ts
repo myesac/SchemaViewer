@@ -31,6 +31,7 @@ import type { Workspace, WorkspaceFile } from '../lib/workspace';
 import { listKey, type Documents } from './use-documents';
 import type { useMessages } from './use-messages';
 import type { RegistryState } from './use-registry';
+import type { SchemaFolder } from './use-schema-folder';
 
 // ── Types ──────────────────────────────────────────────────
 export type CheckFiles = ReturnType<typeof useCheckFiles>;
@@ -40,10 +41,10 @@ export interface PickedSchema { id: string; name: string; value: SchemaChoice }
 // A correction that was saved in the files.
 interface Correction { changes: TextChange[]; places: number; note: string; pushed: boolean }
 
-interface Input { workspace: Workspace | null; files: WorkspaceFile[]; registry: RegistryState; docs: Documents; messages: ReturnType<typeof useMessages> }
+interface Input { workspace: Workspace | null; files: WorkspaceFile[]; registry: RegistryState; schemaFolder: SchemaFolder; docs: Documents; messages: ReturnType<typeof useMessages> }
 
 // ── Hook ───────────────────────────────────────────────────
-export function useCheckFiles({ workspace, files: inFolder, registry, docs, messages }: Input) {
+export function useCheckFiles({ workspace, files: inFolder, registry, schemaFolder, docs, messages }: Input) {
 
   const { attempt, notify } = messages;
   const [of, setOf] = useState(workspace);                 // the folder that what follows is about
@@ -68,23 +69,23 @@ export function useCheckFiles({ workspace, files: inFolder, registry, docs, mess
   const dataPaths = useMemo(() => inFolder.filter((f) => f.kind === 'data').map((f) => f.path), [inFolder]);
   const last = useMemo(() => (workspace ? loadLast(workspace.name) : null), [workspace]);
   const again = useMemo(() => (last ? tickedAgain(last, dataPaths) : []), [last, dataPaths]);
-  const schemas = useMemo(() => schemaOptions(inFolder, registry), [inFolder, registry]);
+  const schemas = useMemo(() => schemaOptions(schemaFolder.files, schemaFolder.from, registry), [schemaFolder.files, schemaFolder.from, registry]);
   const picked = ticked ?? again;
-  const schema: PickedSchema | undefined = chosen ?? schemas.find((o) => o.id === last?.schema);
+  const schema: PickedSchema | undefined = schemas.find((o) => o.id === (chosen?.id ?? last?.schema));
 
   const readSchema = async (ws: Workspace, choice: SchemaChoice): Promise<SchemaToCheck> => {
 
-    const path = 'file' in choice ? choice.file.path : undefined;
-    const text = plain('file' in choice ? await ws.read(choice.file.path) : await registry.ws!.read(registry.file!.root + choice.version.source_path));
+    const path = 'file' in choice ? choice.file.path : undefined, from = 'file' in choice && choice.from ? choice.from.ws : ws;
+    const text = plain('file' in choice ? await from.read(choice.file.path) : await registry.ws!.read(registry.file!.root + choice.version.source_path));
     const { value } = parseJson(text), baseUri = baseUriFor(value, path);
-    return { text, baseUri, draft: detectDraft(value) ?? docs.draft, externals: await loadExternals(value, baseUri, ws) };
+    return { text, baseUri, draft: detectDraft(value) ?? docs.draft, externals: await loadExternals(value, baseUri, from) };
 
   };
 
   const check = async (ws: Workspace, paths: string[], use: PickedSchema, signal: AbortSignal) => {
 
     const { value } = use, files: FilesToCheck['files'] = [];
-    const key = listKey('file' in value ? { path: value.file.path } : { released: { schema: value.schema.id, version: value.version.version, path: value.version.source_path! } });
+    const key = listKey('file' in value ? value.from ? { outside: { folder: value.from.label, path: value.file.path } } : { path: value.file.path } : { released: { schema: value.schema.id, version: value.version.version, path: value.version.source_path! } });
     const toCheck = await readSchema(ws, value);
 
     for (const path of paths) {

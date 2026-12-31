@@ -48,7 +48,7 @@ import { useAutosave } from './hooks/use-autosave';
 import { useCheckFiles } from './hooks/use-check-files';
 import { useCommands } from './hooks/use-commands';
 import { useDataHistory } from './hooks/use-data-history';
-import { useDocuments } from './hooks/use-documents';
+import { listKey, useDocuments } from './hooks/use-documents';
 import { useLayout, type PaneKey } from './hooks/use-layout';
 import { useMessages } from './hooks/use-messages';
 import { useNavigation } from './hooks/use-navigation';
@@ -56,6 +56,7 @@ import { useRecent } from './hooks/use-recent';
 import { useRegistry } from './hooks/use-registry';
 import { useSchema } from './hooks/use-schema';
 import { useValidation } from './hooks/use-validation';
+import { useSchemaFolder } from './hooks/use-schema-folder';
 import { useWorkspace } from './hooks/use-workspace';
 import { draftLabel, type Draft } from './lib/drafts';
 import { migrate } from './lib/migrate';
@@ -88,7 +89,9 @@ export default function App() {
   const { workspace, wsNeedsAccess, wsFiles, wsReady } = folder;
   const registry = useRegistry(notify);
 
-  const docs = useDocuments({ initial, messages, folder, registry, layout, onOpened: (kind, focus) => {
+  const schemaFolder = useSchemaFolder(folder, registry, messages);
+
+  const docs = useDocuments({ initial, messages, folder, registry, schemas: schemaFolder, layout, onOpened: (kind, focus) => {
 
     setPage('work');
 
@@ -117,7 +120,7 @@ export default function App() {
 
   } });
 
-  const schema = useSchema(docs.schema.text, docs.draft, docs.schema.path);
+  const schema = useSchema(docs.schema.text, docs.draft, docs.schema.path ?? docs.schema.outside?.path);
   const check = useValidation(initial, docs, schema, folder);
   const nav = useNavigation({ docs, schema, check, layout, files: wsFiles, notify });
   const { result, listId } = check;
@@ -125,7 +128,7 @@ export default function App() {
   const catalog = registry.file?.catalog;
   const registryTodo = useMemo(() => (catalog ? needsAttention(checkCatalog(catalog, registry.missing)).length : 0), [catalog, registry.missing]);
   const air = useAirlines({ active: page === 'airlines', docs, schema, check, folder, messages });
-  const several = useCheckFiles({ workspace, files: wsFiles, registry, docs, messages });
+  const several = useCheckFiles({ workspace, files: wsFiles, registry, schemaFolder, docs, messages });
   const [startVisit, setStartVisit] = useState(0);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [migrating, setMigrating] = useState<{ to: Draft; switchOnly: boolean } | null>(null);
@@ -144,8 +147,8 @@ export default function App() {
   const suggestRegistry = workspace && wsReady && workspace.files.some((f) => /^([^/]+\/)?registry\/catalog\.json$/.test(f.path)) ? workspace : null;
 
   // Autosave starts again when a value of the session changes, so this one is kept between renders.
-  const { path: docPath, name: docName, from: docFrom } = docs.schema;
-  const sessionDoc = useMemo(() => ({ path: docPath, name: docName, released, from: docFrom }), [docPath, docName, released, docFrom]);
+  const { path: docPath, name: docName, from: docFrom, outside } = docs.schema;
+  const sessionDoc = useMemo(() => ({ path: docPath, name: docName, released, from: docFrom, outside }), [docPath, docName, released, docFrom, outside]);
   const session: Session = {
     schemaText: docs.schema.text, savedText: docs.schema.saved, doc: sessionDoc, draft: docs.draft,
     dataText: docs.data.text, dataSaved: docs.data.saved, dataPath, dataList: docs.chosenList, dataReload: docs.reloadPath !== undefined,
@@ -219,7 +222,7 @@ export default function App() {
 
     }
 
-    setPage('files');
+    setPage('files'); schemaFolder.refresh();
 
     // The folder question comes straight after the click, as the browser only allows it then.
     if (wsNeedsAccess) {
@@ -337,7 +340,7 @@ export default function App() {
     <div className="app">
       <Toolbar page={page} registryDirty={registryDirty} active={layout.active} sideOpen={layout.sideOpen} theme={theme} menus={commands.menus}
         data={{ name: dataName, path: docs.data.path, dirty: docs.dirty.data }}
-        schema={{ name: schema.none ? 'No schema' : schemaName, path: docs.schema.path ?? released?.path, dirty: docs.dirty.schema }}
+        schema={{ name: schema.none ? 'No schema' : schemaName, path: docs.schema.path ?? (outside ? `${outside.folder}/${outside.path}` : released?.path), dirty: docs.dirty.schema }}
         onPage={(to) => (to === 'start' ? openStart() : to === 'registry' ? openRegistry() : to === 'airlines' ? openAirlines() : setPage(to))} onFocus={nav.focusPanel}
         onToggleSide={() => layout.setSideOpen(!layout.sideOpen)} onToggleTheme={layout.toggleTheme} onPalette={() => setPaletteOpen(true)} />
 
@@ -362,7 +365,7 @@ export default function App() {
         setPage('work'); nav.focusPanel('schema');
 
       }} onSave={() => docs.save('schema')} onPromote={() => openRegistry('promote')} />}
-      {page === 'files' && <CheckFilesPage {...folderProps} several={several} unsaved={docs.dirty.schema ? docs.schema.path : undefined}
+      {page === 'files' && <CheckFilesPage {...folderProps} several={several} schemaFolder={schemaFolder} onBack={openStart} unsaved={docs.dirty.schema ? listKey(docs.schema) : undefined}
         onOpen={(path, use) => docs.startCheck({ path, name: fileName(path) }, use.value)} />}
       {registrySeen.current && <RegistryPage reg={registry} suggest={suggestRegistry} active={page === 'registry'} theme={theme} onDirty={setRegistryDirty} onOpenVersion={docs.openVersion}
         confirm={async (title, message, confirmLabel) => await askUser({ title, message, confirmLabel, danger: true }) === 'confirm'} />}

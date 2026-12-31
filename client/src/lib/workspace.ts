@@ -11,7 +11,7 @@
 //   • WORKSPACE_BASE               → string
 //   • FileKind                     → type ('schema' | 'data')
 //   • WorkspaceFile                → interface
-//   • FolderKey                    → type ('workspace' | 'registry')
+//   • FolderKey                    → type
 //   • isFolderAccessSupported()    → boolean
 //   • Workspace                    → class
 //   • openWorkspace()              → Promise<Workspace | null>
@@ -25,8 +25,9 @@ import { idb } from './browser-db';
 
 // ── Types ──────────────────────────────────────────────────
 export type FileKind = 'schema' | 'data';
-// The remembered folders: the one worked in, and the one with the ADF registry.
-export type FolderKey = 'workspace' | 'registry';
+// The remembered folders: the one worked in, the one with the ADF registry, the one to choose schemas
+// from, and the one the open schema is in when it is not in the first.
+export type FolderKey = 'workspace' | 'registry' | 'schemas' | 'open-schema';
 
 export interface WorkspaceFile {
   path:     string;          // relative to the folder, '/'-separated
@@ -247,6 +248,14 @@ export class Workspace {
 
   }
 
+  // A folder inside this one, as a folder of its own; null if there is no such folder.
+  async folder(path: string): Promise<Workspace | null> {
+
+    const dir = await this.dirHandle(path.split('/').filter(Boolean)).catch(() => null);
+    return dir && new Workspace(dir as DirHandle);
+
+  }
+
   exists(path: string): boolean {
 
     return this.files.some((f) => f.path === path);
@@ -349,7 +358,7 @@ export async function openWorkspace(key: FolderKey = 'workspace'): Promise<Works
 
   }
 
-  const ws = new Workspace(root, key === 'workspace');
+  const ws = new Workspace(root, key !== 'registry');
   await rememberWorkspace(ws, key);
   await ws.scan();
   return ws;
@@ -440,7 +449,7 @@ export async function restoreWorkspace(key: FolderKey = 'workspace'): Promise<{ 
 
     }
 
-    const ws = new Workspace(root, key === 'workspace');
+    const ws = new Workspace(root, key !== 'registry');
     const granted = (await root.queryPermission({ mode: 'readwrite' })) === 'granted';
 
     if (granted) {

@@ -29,14 +29,14 @@ export function useRecent({ active, folder, docs, check }: { active: boolean; fo
   const [recent, setRecent] = useState(loadRecent);
   const { schema, data, dirty } = docs;
   const { result, current, listName } = check;
-  const hasSchema = schema.path || schema.released, hasData = !!data.text.trim();
+  const hasSchema = schema.path || schema.outside || schema.released, hasData = !!data.text.trim();
   // Data in no file, or changed, gives a result that opening the files would not give again.
   const usable = active && folder && current && !result.loadingRefs && !dirty.schema && !dirty.data && (data.path || !hasData) && (data.path || hasSchema);
   const { kind, text } = verdictOf(result, listName);
 
   // As text, so the effect runs only when something is different.
   const entry = usable ? JSON.stringify({
-    folder, data: data.path, schema: schema.path ? { path: schema.path } : schema.released && { released: schema.released },
+    folder, data: data.path, schema: schema.path ? { path: schema.path } : schema.outside ? { outside: schema.outside } : schema.released && { released: schema.released },
     result: hasSchema && hasData && kind !== 'none' ? { ok: kind === 'ok', text } : undefined,
   }) : '';
 
