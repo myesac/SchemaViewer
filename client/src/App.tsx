@@ -402,7 +402,7 @@ export default function App() {
               })} />
           </div>
         </main>
-        {layout.sideOpen && <Sidebar tab={layout.sideTab} onTab={layout.setSideTab} onClose={() => layout.setSideOpen(false)} panels={{
+        {layout.sideOpen && <Sidebar tab={layout.sideTab} inUse={layout.sideUsed} onUse={layout.onUseSide} onTab={layout.setSideTab} onClose={() => layout.setSideOpen(false)} panels={{
           inspector: () => <Inspector key={nav.selected.id} usages={usagesOf(schema.value, nav.selected.path)} node={nav.selected} value={schema.value} draft={docs.draft} readOnly={!schema.syntaxOk}
             apply={nav.apply} onSelectPath={(p) => nav.selectPath(p)} onHelp={nav.openHelp} onGoToRef={nav.goToRef} onShowInCode={(p) => nav.selectPath(p, true)} />,
           git: () => <GitPanel workspace={workspace} ready={wsReady} docPath={docs.schema.path} unsaved={docs.dirty.schema || (docs.dirty.data && !!docs.data.path)} onSave={docs.saveAll}

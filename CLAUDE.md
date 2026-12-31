@@ -14,7 +14,7 @@ Run these from the repository root.
 - **Keep the `schema-explorer…` storage names** (localStorage keys and the IndexedDB name). Renaming them loses people's folders, settings and open work.
 - Remote `$ref`s are not fetched.
 - The Design view is off by default and has to stay reachable from the Tools menu.
-- Save and Ctrl+S save only the panel in use.
+- Save and Ctrl+S save only the panel in use, which has the thick border; for the inspector that is the schema.
 - The app has to work down to 768px wide.
 
 ## Code style

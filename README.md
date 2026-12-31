@@ -72,7 +72,7 @@ In the design tree: arrows to move around, Insert to add a property, F2 to renam
 - **$ref**: definitions show how many references they have. The inspector lists "Used by". External refs are resolved from the open folder: by relative path (`../common/address.schema.json`) or by a schema's `$id`. Remote URLs are not fetched. Click a reference to open that file.
 
 ## Screen sizes
-The **View** menu shows and hides the panels and sidebar tabs. In windows up to 1000px wide, one panel is shown at a time, with tabs for Data, Schema and Design that show the open files. The app is meant for screens of 768px and wider.
+The **View** menu shows and hides the panels and sidebar tabs. The panel in use has a thick, light border; that is the one Ctrl+S saves. In the inspector, Ctrl+S saves the schema. In windows up to 1000px wide, one panel is shown at a time, with tabs for Data, Schema and Design that show the open files. The app is meant for screens of 768px and wider.
 
 ## Layout
 ![Architecture: files from local folders pass through the workspace to the schema and data panels, are validated in an Ajv worker, and are released to the registry and git](schema-explorer-arch.png)

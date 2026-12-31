@@ -17,10 +17,10 @@ import type { SideTab } from '../lib/session';
 const TABS = [['inspector', 'Inspector', SlidersHorizontal], ['help', 'Help', BookOpen], ['files', 'Files', Files], ['git', 'Git', GitBranch]] as const;
 
 // ── Component ──────────────────────────────────────────────
-export function Sidebar({ tab, onTab, onClose, panels }: { tab: SideTab; onTab(t: SideTab): void; onClose(): void; panels: Record<SideTab, () => ReactNode> }) {
+export function Sidebar({ tab, inUse, onUse, onTab, onClose, panels }: { tab: SideTab; inUse: boolean; onUse(): void; onTab(t: SideTab): void; onClose(): void; panels: Record<SideTab, () => ReactNode> }) {
 
   return (
-    <aside className="side">
+    <aside className={`side ${inUse ? 'in-use' : ''}`} onPointerDownCapture={onUse} onFocusCapture={onUse}>
       <div className="side-tabs" role="tablist" aria-label="Sidebar">
         {TABS.map(([id, label, Icon]) => (
           <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => onTab(id)}><Icon size={14} /> {label}</button>

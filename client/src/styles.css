@@ -19,6 +19,7 @@
     --accent: #868cff;
     --accent-soft: rgba(124, 131, 255, 0.14);
     --accent-fill: #555ced;
+    --in-use: #c3c7ff;
     --ok: #3fcf8e;
     --ok-soft: rgba(63, 207, 142, 0.12);
     --err: #ff6b6b;
@@ -44,6 +45,7 @@
     --accent: #5157e8;
     --accent-soft: rgba(81, 87, 232, 0.1);
     --accent-fill: #5157e8;
+    --in-use: #7a80f2;
     --ok: #0b7040;
     --ok-soft: rgba(20, 148, 90, 0.1);
     --err: #a81f1f;
@@ -261,7 +263,26 @@ input {
     display: flex;
     flex-direction: column;
     min-width: 0;
+    border: 3px solid transparent;
     background: var(--panel);
+}
+
+/* The panel in use. The others have the same border, unseen, so nothing moves. */
+.pane.in-use,
+.side.in-use {
+    border-color: var(--in-use);
+}
+
+@media (forced-colors: active) {
+    .pane,
+    .side {
+        border-color: Canvas;
+    }
+
+    .pane.in-use,
+    .side.in-use {
+        border-color: Highlight;
+    }
 }
 
 .pane.drop {
@@ -1344,8 +1365,12 @@ input {
     display: flex;
     flex-direction: column;
     background: var(--side-bg);
-    border-left: 1px solid var(--border);
+    border: 3px solid transparent;
     min-height: 0;
+}
+
+.work:has(+ .side) {
+    border-right: 1px solid var(--border);
 }
 
 .side .help {

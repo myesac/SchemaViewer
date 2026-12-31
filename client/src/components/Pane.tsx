@@ -18,6 +18,7 @@ import { Upload } from 'lucide-react';
 // From useLayout().paneProps().
 export interface PanePlace {
   weight: number | null;                       // its share of the width; null = hidden
+  inUse:  boolean;                             // marked, so it is clear where the user is
   onUse(): void;                               // clicked or focused
   boxRef(el: HTMLElement | null): void;
 }
@@ -31,7 +32,7 @@ interface Props extends PanePlace {
 }
 
 // ── Component ──────────────────────────────────────────────
-export function Pane({ title, weight, onUse, boxRef, dropHint, head, children, onDropFile }: Props) {
+export function Pane({ title, weight, inUse, onUse, boxRef, dropHint, head, children, onDropFile }: Props) {
 
   const [over, setOver] = useState(false);
 
@@ -59,7 +60,7 @@ export function Pane({ title, weight, onUse, boxRef, dropHint, head, children, o
   };
 
   return (
-    <section className={`pane ${over ? 'drop' : ''}`} style={weight === null ? { display: 'none' } : { flex: `${weight} 1 0` }} ref={boxRef}
+    <section className={`pane ${inUse ? 'in-use' : ''} ${over ? 'drop' : ''}`} style={weight === null ? { display: 'none' } : { flex: `${weight} 1 0` }} ref={boxRef}
       onPointerDownCapture={onUse} onFocusCapture={onUse} onDragOver={onDragOver} onDragLeave={() => setOver(false)} onDrop={onDrop}>
       <div className="pane-head"><h2 className="pane-title">{title}</h2>{head}</div>
       {children}
