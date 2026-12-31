@@ -122,8 +122,13 @@
         #splash.ready .on-loading,
         #splash:not(.failed) .on-failed,
         #splash.failed .bar,
-        #splash.failed .state {
+        #splash.failed .state,
+        #splash.failed .skip {
             display: none;
+        }
+
+        #splash .skip {
+            color: #a0a0b8;
         }
 
         #splash .on-failed {
@@ -172,6 +177,7 @@
                 <p class="on-ready" data-pixel="2">READY.</p>
                 <span class="cursor"></span>
             </div>
+            <p class="skip" data-pixel="1.5">CLICK TO SKIP</p>
             <p class="on-failed" role="alert">LOAD ERROR: the app could not be started. Check your connection and reload the page.</p>
         </div>
     </div>
@@ -196,8 +202,8 @@
             // A 5x7 pixel font: five columns for each character, the lowest bit at the top.
             const FONT = {
                 ' ': '0000000000', '-': '0808080808', '.': '0060600000', 0: '3e5149453e', 2: '4261514946', 7: '0171090503',
-                A: '7e1111117e', D: '7f4141413e', E: '7f49494941', F: '7f09090901', G: '3e4149497a', I: '00417f4100', J: '2040413f01', L: '7f40404040',
-                M: '7f020c027f', N: '7f0408107f', O: '3e4141413e', R: '7f09192946', S: '4649494931', T: '01017f0101', V: '1f2040201f', Y: '0708700807',
+                A: '7e1111117e', C: '3e41414122', D: '7f4141413e', E: '7f49494941', F: '7f09090901', G: '3e4149497a', I: '00417f4100', J: '2040413f01', K: '7f08142241', L: '7f40404040',
+                M: '7f020c027f', N: '7f0408107f', O: '3e4141413e', P: '7f09090906', R: '7f09192946', S: '4649494931', T: '01017f0101', V: '1f2040201f', Y: '0708700807',
                 a: '2054545478', c: '3844444420', d: '384444487f', e: '3854545418', f: '087e090102', g: '0c5252523e', h: '7f08040478', i: '00447d4000',
                 k: '7f10284400', l: '00417f4000', m: '7c04180478', n: '7c08040478', o: '3844444438', r: '7c08040408', s: '4854545420', t: '043f444020',
                 u: '3c4040207c', w: '3c4030403c',
@@ -232,6 +238,22 @@
             }
 
             splash.dataset.start = performance.now();
+
+            // A click or a key takes it away as soon as the app is ready; splash.ts does that.
+            const skip = (e) => {
+
+                if (e.type === 'click' || ['Escape', 'Enter', ' '].includes(e.key)) {
+
+                    splash.dataset.skip = '1';
+                    splash.dispatchEvent(new Event('skip'));
+
+                }
+
+            };
+
+            splash.addEventListener('click', skip);
+            window.addEventListener('keydown', skip);
+            splash.addEventListener('gone', () => window.removeEventListener('keydown', skip));
 
             // The app's files could not be loaded, or it failed before it could show anything.
             window.addEventListener('error', (e) => {
