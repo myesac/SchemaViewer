@@ -2,7 +2,7 @@
 //  Name:    Toolbar.tsx
 //  Author:  Mark Casey
 //
-//  Purpose: The top bar: pages, menus, Save, and the open data file and schema.
+//  Purpose: The top bar: pages, menus, and the open data file and schema.
 //
 //  Exported API:
 //   • ToolbarProps                 → interface
@@ -11,7 +11,7 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { Braces, Eye, File, FileJson, Moon, PanelRight, Save, Search, Sun, Wrench, type LucideIcon } from 'lucide-react';
+import { Braces, Eye, File, FileJson, Moon, PanelRight, Search, Sun, Wrench, type LucideIcon } from 'lucide-react';
 import type { Page } from '../hooks/use-layout';
 import { MenuButton, type MenuItem } from './MenuButton';
 
@@ -26,14 +26,13 @@ export interface ToolbarProps {
   page:          Page;
   airlines:      boolean;                         // the Airline files page is in use
   registryDirty: boolean;
-  active:        'data' | 'schema';               // the panel Save works on
+  active:        'data' | 'schema';               // the panel in use, which Ctrl+S works on
   data:          OpenFile;
   schema:        OpenFile;
   menus:         { file: MenuItem[][]; view: MenuItem[][]; tools: MenuItem[][] };
   sideOpen:      boolean;
   theme:         'dark' | 'light';
   onPage(p: Page): void;
-  onSave(): void;
   onFocus(panel: 'data' | 'schema'): void;
   onToggleSide(): void;
   onToggleTheme(): void;
@@ -64,9 +63,6 @@ export function Toolbar(p: ToolbarProps) {
           <MenuButton label="File" icon={<File size={15} />} sections={p.menus.file} />
           <MenuButton label="View" icon={<Eye size={15} />} sections={p.menus.view} />
           <MenuButton label="Tools" icon={<Wrench size={15} />} sections={p.menus.tools} />
-          <button onClick={p.onSave} title={`Save the ${p.active} (Ctrl+S)`} className={(p.active === 'data' ? p.data : p.schema).dirty ? 'accent' : ''}>
-            <Save size={15} /><span className="lbl">Save {p.active}</span>
-          </button>
           <div className="open-files" role="group" aria-label="Open files">
             {open('data', p.data, FileJson)}
             {open('schema', p.schema, Braces)}

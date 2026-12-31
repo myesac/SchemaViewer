@@ -9,15 +9,15 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, BookOpen, ChevronDown, ChevronRight, CircleCheck, CircleX, Crosshair } from 'lucide-react';
 import { getKeyword } from '../lib/keywords';
-import { groupProblems } from '../lib/problem-groups';
+import type { ProblemGroup } from '../lib/problem-groups';
 import type { Problem, ValidationResult } from '../lib/validator';
-import { count } from '../lib/text';
 
 interface Props {
   result: ValidationResult;
+  checking: boolean;               // the result is not for what is open now
   tab: 'schema' | 'data';
   onTab(t: 'schema' | 'data'): void;
   onSchemaProblem(p: Problem): void;
@@ -27,7 +27,7 @@ interface Props {
   onForget(): void;                // no data problem is the current one any more
   hasData: boolean;
   noSchema: boolean;               // no schema has been chosen yet
-  listName?: string;               // the list whose entries are checked
+  groups: ProblemGroup[];          // the data problems by cause
   compact?: boolean;               // nothing to list: show the result beside the tabs
   current?: string;                // id of the data problem last jumped to
 }
@@ -35,7 +35,7 @@ interface Props {
 // Rows shown at first; the rest are added on request, to keep a long list quick.
 const PAGE = 200;
 
-export function ProblemsPanel({ result, tab, onTab, onSchemaProblem, onDataProblem, onShowRule, onExplain, onForget, hasData, noSchema, listName, compact, current }: Props) {
+export function ProblemsPanel({ result, checking, tab, onTab, onSchemaProblem, onDataProblem, onShowRule, onExplain, onForget, hasData, noSchema, groups, compact, current }: Props) {
 
   const [shown, setShown] = useState(PAGE);
   const box = useRef<HTMLDivElement>(null);
@@ -44,7 +44,6 @@ export function ProblemsPanel({ result, tab, onTab, onSchemaProblem, onDataProbl
   const at = tab === 'data' ? list.findIndex((p) => p.id === current) : -1;
   const visible = list.slice(0, Math.max(shown, at + 1));
   const { entries } = result;
-  const groups = useMemo(() => groupProblems(result.dataProblems), [result.dataProblems]);
   const [open, setOpen] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -121,16 +120,10 @@ export function ProblemsPanel({ result, tab, onTab, onSchemaProblem, onDataProbl
             Data validation <Count n={result.dataErrors} err />
           </button>
         </div>
-        {compact && list.length === 0 && <Empty tab={tab} result={result} hasData={hasData} noSchema={noSchema} />}
+        {compact && list.length === 0 && <Empty checking={checking} tab={tab} result={result} hasData={hasData} noSchema={noSchema} />}
       </div>
       {!compact && <div className="problems-list" role="tabpanel" aria-label={tab === 'schema' ? 'Schema problems' : 'Data validation'} ref={box}>
-        {tab === 'data' && entries && entries.invalid > 0 && (
-          <div className="pass-bar">
-            <div className="bar" aria-hidden="true"><i style={{ width: `${((entries.total - entries.invalid) / entries.total) * 100}%` }} /></div>
-            <span><strong>{entries.invalid} of {entries.total}</strong> entries{listName ? ` in “${listName}”` : ''} do not match the schema{groups.length > 0 && result.dataErrors <= list.length ? ` · ${count(groups.length, 'cause')}` : ''}</span>
-          </div>
-        )}
-        {list.length === 0 && <Empty tab={tab} result={result} hasData={hasData} noSchema={noSchema} />}
+        {list.length === 0 && <Empty checking={checking} tab={tab} result={result} hasData={hasData} noSchema={noSchema} />}
         {tab === 'schema' && visible.map(row)}
         {tab === 'data' && groups.slice(0, shown).map((g) => {
 
@@ -147,6 +140,7 @@ export function ProblemsPanel({ result, tab, onTab, onSchemaProblem, onDataProbl
                 {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 <strong>{g.message}</strong>
                 {g.where && <code>{g.where}</code>}
+                {entries && g.names.length > 0 && <span className="share" aria-hidden="true"><i style={{ width: `${(g.names.length / entries.total) * 100}%` }} /></span>}
                 <span className="who">{g.names.length > 1 ? `${g.names.length} entries: ${g.names.slice(0, 6).join(', ')}${g.names.length > 6 ? '…' : ''}` : `${g.problems.length} times${g.names[0] ? ` in ${g.names[0]}` : ''}`}</span>
               </button>
               {isOpen && g.problems.map(row)}
@@ -165,11 +159,17 @@ export function ProblemsPanel({ result, tab, onTab, onSchemaProblem, onDataProbl
 
 const Count = ({ n, err }: { n: number; err: boolean }) => (n ? <span className={`count ${err ? 'err' : 'warn'}`}>{n}</span> : null);
 
-function Empty({ tab, result, hasData, noSchema }: { tab: string; result: ValidationResult; hasData: boolean; noSchema: boolean }) {
+function Empty({ checking, tab, result, hasData, noSchema }: { checking: boolean; tab: string; result: ValidationResult; hasData: boolean; noSchema: boolean }) {
 
   if (noSchema && !result.dataProblems.length) {
 
     return <div className="empty">There is no schema yet. Choose or create one to check the data.</div>;
+
+  }
+
+  if (checking) {
+
+    return <div className="empty">Checking…</div>;
 
   }
 

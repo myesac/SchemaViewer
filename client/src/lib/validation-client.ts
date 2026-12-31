@@ -8,6 +8,7 @@
 //
 //  Exported API:
 //   • ValidationRequest            → interface
+//   • Checked                      → type
 //   • createValidationClient()     → { validate, dispose }
 // ----------------------------------------------------------------------------------
 
@@ -29,14 +30,17 @@ export interface ValidationRequest {
   externals?:       Record<string, External>;   // only when changed since the last request
 }
 
+// What a result is about: the arguments of the check.
+export type Checked = Parameters<typeof validateAll>;
+
 interface Reply { id: number; result?: ValidationResult; error?: string }
 
 // ── Client ─────────────────────────────────────────────────
 //
-// Creates a validator. onResult receives the result of the newest request only.
+// Creates a validator. onResult receives the result of the newest request only, with what was checked.
 // @param makeWorker - starts the worker; replaced in tests
 //
-export function createValidationClient(onResult: (r: ValidationResult) => void, makeWorker: () => Worker = () => new ValidatorWorker()) {
+export function createValidationClient(onResult: (r: ValidationResult, of: Checked) => void, makeWorker: () => Worker = () => new ValidatorWorker()) {
 
   let worker: Worker | null = null;
   let nextId = 0;
@@ -45,15 +49,15 @@ export function createValidationClient(onResult: (r: ValidationResult) => void, 
   let version = 0;
 
   let started = false;
-  let last: Parameters<typeof validateAll> | null = null;      // the newest request
+  let last: Checked | null = null;      // the newest request
 
   // Never leaves the result of an earlier text on screen when a check fails.
-  const failed = (message: string) => onResult({
+  const failed = (message: string, of: Checked) => onResult({
     schemaProblems: [{ id: 'failed', severity: 'error', message: `Could not validate: ${message}`, path: '', offset: 0, length: 1 }],
     dataProblems: [], schemaUsable: false, dataValid: null, dataErrors: 0, entries: null, loadingRefs: false,
-  });
+  }, of);
 
-  const validateHere = (args: Parameters<typeof validateAll>) => {
+  const validateHere = (args: Checked) => {
 
     let result: ValidationResult;
 
@@ -63,11 +67,11 @@ export function createValidationClient(onResult: (r: ValidationResult) => void, 
 
     } catch (e) {
 
-      failed((e as Error).message); return;
+      failed((e as Error).message, args); return;
 
     }
 
-    onResult(result);
+    onResult(result, args);
 
   };
 
@@ -84,7 +88,7 @@ export function createValidationClient(onResult: (r: ValidationResult) => void, 
 
       worker.onmessage = (e: MessageEvent<Reply>) => {
 
-        if (e.data.id !== latest) {
+        if (e.data.id !== latest || !last) {
 
           return;
 
@@ -92,11 +96,11 @@ export function createValidationClient(onResult: (r: ValidationResult) => void, 
 
         if (e.data.result) {
 
-          onResult(e.data.result);
+          onResult(e.data.result, last);
 
         } else {
 
-          failed(e.data.error ?? 'unknown error');
+          failed(e.data.error ?? 'unknown error', last);
 
         }
 

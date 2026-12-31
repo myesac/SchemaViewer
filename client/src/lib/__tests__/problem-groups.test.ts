@@ -28,6 +28,13 @@ describe('groupProblems', () => {
 
   });
 
+  it('puts a cause in many entries before one that repeats in a single entry', () => {
+
+    const g = groups([{ id: 'A', region: 'x', risks: [{ level: 1 }, { level: 2 }, { level: 3 }] }, { id: 'B' }, { id: 'C' }], '[0]');
+    expect(g.map((x) => [x.names.length, x.problems.length])).toEqual([[2, 2], [1, 3]]);
+
+  });
+
   it('groups array items when the whole document is checked', () => {
 
     const g = groups({ region: 'x', risks: [{ level: 1 }, { level: 'ok' }, { level: 2 }] });

@@ -511,6 +511,7 @@ input {
 }
 
 .problem:hover .path,
+.problem.current .path,
 .problem:hover .rule {
     color: var(--text);
 }
@@ -3333,26 +3334,92 @@ button.small {
 }
 
 /* ── Results grouped by cause ──────────────────────────── */
-.pass-bar {
+/* The result above the panels. */
+.verdict {
     display: flex;
     align-items: center;
     gap: 12px;
+    min-height: 40px;
     padding: 6px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
 }
 
-.pass-bar .bar {
+.verdict > svg {
     flex: none;
-    width: 180px;
+    color: var(--muted);
+}
+
+.verdict > strong {
+    font-size: 14px;
+}
+
+.verdict.ok {
+    background: linear-gradient(var(--ok-soft), var(--ok-soft)) var(--panel);
+}
+
+.verdict.ok > svg {
+    color: var(--ok);
+}
+
+.verdict.bad {
+    background: linear-gradient(var(--err-soft), var(--err-soft)) var(--panel);
+}
+
+.verdict.bad > svg {
+    color: var(--err);
+}
+
+.verdict .link {
+    flex: none;
+    color: var(--text);
+}
+
+.verdict .first-cause {
+    min-width: 0;
+    margin-left: auto;
+}
+
+.first-cause span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.first-cause svg {
+    flex: none;
+}
+
+/* A share of the entries: those that match, or those with one cause. */
+.share {
+    flex: none;
+    width: 120px;
     height: 8px;
     overflow: hidden;
     border-radius: 99px;
     background: var(--err);
 }
 
-.pass-bar .bar i {
+.share i {
     display: block;
     height: 100%;
     background: var(--ok);
+}
+
+.problem-cause .share {
+    width: 60px;
+    height: 6px;
+    margin-left: auto;
+    background: var(--border-strong);
+}
+
+.problem-cause .share i {
+    background: var(--err);
+}
+
+.problem-cause .share + .who {
+    width: 300px;
+    margin-left: 0;
 }
 
 .problem-cause {

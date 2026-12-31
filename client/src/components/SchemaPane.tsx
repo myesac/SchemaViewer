@@ -23,6 +23,7 @@ import { count } from '../lib/text';
 import { JsonEditor } from './JsonEditor';
 import { MenuButton } from './MenuButton';
 import { Pane } from './Pane';
+import { SaveButton } from './SaveButton';
 import { Status } from './Status';
 
 // ── Component ──────────────────────────────────────────────
@@ -30,19 +31,20 @@ export function SchemaPane({ docs, schema, check, layout, nav, commands, onDraft
   docs: Documents; schema: Schema; check: Validation; layout: Layout; nav: Navigation; commands: Commands; onDraft(d: Draft): void;
 }) {
 
-  const { schemaErrors, schemaWarnings, result } = check;
+  const { schemaErrors, schemaWarnings, result, checking } = check;
   const { crumb, selectPath } = nav;
   // Promote stands out when there is something new and correct to release, and the open data agrees.
-  const canPromote = schema.usable && schemaErrors === 0 && result.dataValid !== false && (!docs.schema.released || docs.dirty.schema);
+  const canPromote = schema.usable && schemaErrors === 0 && !checking && result.dataValid !== false && (!docs.schema.released || docs.dirty.schema);
 
   return (
     <Pane title="Schema" dropHint="Drop to open schema" onDropFile={(f) => docs.dropFile('schema', f)} {...layout.paneProps('code')} head={
       <>
-        {!schema.none && <Status ok={schemaErrors === 0} warn={schemaWarnings} okText="Valid schema" badText={count(schemaErrors, 'error')} onClick={() => layout.setTab('schema')} />}
+        {!schema.none && !checking && <Status ok={schemaErrors === 0} warn={schemaWarnings} okText="Valid schema" badText={count(schemaErrors, 'error')} onClick={() => layout.setTab('schema')} />}
         <select className="draft-select" aria-label="JSON Schema draft" title="JSON Schema draft" value={docs.draft} onChange={(e) => onDraft(e.target.value as Draft)}>
           {DRAFTS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
         </select>
         <div className="pane-actions">
+          <SaveButton docs={docs} kind="schema" />
           <button className={canPromote ? 'primary' : 'promote-btn'} onClick={() => commands.run('promote')} disabled={!schema.usable} title={result.dataValid === false ? 'Add this schema to the ADF Registry. The open data does not match it yet' : 'Add this schema to the ADF Registry'}><Rocket size={13} /> Promote</button>
           <MenuButton compact label="More for the schema" icon={<MoreHorizontal size={16} />} sections={commands.menus.schema} />
         </div>

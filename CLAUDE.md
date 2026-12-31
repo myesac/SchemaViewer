@@ -34,6 +34,7 @@ ESLint enforces most of it; run `npm run lint:fix`.
 - The splash screen is in `client/index.html`, so it shows before the app is downloaded. Its pixel font has only the characters it uses: add a glyph before using a new one.
 
 ## Easy to get wrong
+- The check runs in a worker, so `result` can belong to an earlier text. Look at `current` or `checking` from `use-validation` before you act on it or call the data valid.
 - Autosave starts again whenever a value of the session changes. Objects in the session have to stay the same between renders (`useMemo`), or saving is delayed.
 - Preparing a very large schema can take many seconds. Do it in a worker (`validator.worker.ts`, `airline-check.worker.ts`, `optimiser.worker.ts`), never on the page.
 - ESLint adds blank lines around blocks, which separates an `eslint-disable-next-line` from its line. Put `eslint-disable-line` on the line itself.

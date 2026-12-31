@@ -21,12 +21,11 @@ import type { Validation } from '../hooks/use-validation';
 import { DATA_URI } from '../lib/monaco';
 import { otherVersion } from '../lib/registry';
 import type { SampleList } from '../lib/sample-lists';
-import { count } from '../lib/text';
 import { EntryForm } from './EntryForm';
 import { JsonEditor } from './JsonEditor';
 import { MenuButton } from './MenuButton';
 import { Pane } from './Pane';
-import { Status } from './Status';
+import { SaveButton } from './SaveButton';
 
 // ── Types ──────────────────────────────────────────────────
 interface Props {
@@ -53,7 +52,7 @@ export function DataPane({ docs, schema, schemaName, check, layout, nav, command
   const { result, list, lists } = check;
   const { data, setText, reloadPath } = docs;
   const { released } = docs.schema;
-  const { dataView, setDataView, theme, setTab } = layout;
+  const { dataView, setDataView, theme } = layout;
   const catalog = registry.file?.catalog;
   const problems = result.dataProblems;
 
@@ -82,11 +81,9 @@ export function DataPane({ docs, schema, schemaName, check, layout, nav, command
           <button aria-pressed={dataView === 'json'} className={dataView === 'json' ? 'on' : ''} onClick={() => setDataView('json')}>JSON</button>
           <button aria-pressed={dataView === 'form'} className={dataView === 'form' ? 'on' : ''} onClick={() => setDataView('form')}>Form</button>
         </div>
-        {!!data.text.trim() && result.schemaUsable && (!schema.none || result.dataErrors > 0) && (
-          <Status ok={result.dataValid === true} okText="Valid" badText={count(result.dataErrors, 'error')} onClick={() => setTab('data')} />
-        )}
         <div className="pane-actions">
           <button className="ghost" onClick={() => commands.run('open-data')} title="Open data file"><FolderOpen size={14} /> Open</button>
+          <SaveButton docs={docs} kind="data" />
           <MenuButton compact label="More for the data" icon={<MoreHorizontal size={16} />} sections={commands.menus.data} />
         </div>
       </>

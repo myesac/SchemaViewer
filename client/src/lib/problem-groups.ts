@@ -34,7 +34,7 @@ function placeOf(pointer: string): string {
 }
 
 //
-// @returns {ProblemGroup[]} - the most common cause first; equal ones in document order
+// @returns {ProblemGroup[]} - the cause that affects most entries first, then the one with most errors
 //
 export function groupProblems(problems: Problem[]): ProblemGroup[] {
 
@@ -62,6 +62,6 @@ export function groupProblems(problems: Problem[]): ProblemGroup[] {
 
   }
 
-  return [...groups.values()].map(({ seen: _, ...g }) => g).sort((a, b) => b.problems.length - a.problems.length);
+  return [...groups.values()].map(({ seen: _, ...g }) => g).sort((a, b) => b.names.length - a.names.length || b.problems.length - a.problems.length);
 
 }

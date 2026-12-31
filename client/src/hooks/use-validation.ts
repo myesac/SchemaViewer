@@ -15,11 +15,12 @@ import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { decodePointer } from '../lib/json-paths';
 import { configureJson } from '../lib/monaco';
 import { findSampleLists, guessList } from '../lib/sample-lists';
+import { groupProblems } from '../lib/problem-groups';
 import { nodeForPath } from '../lib/schema-model';
 import { typedPath } from '../lib/schema-paths';
 import type { Session } from '../lib/session';
 import { count } from '../lib/text';
-import { createValidationClient } from '../lib/validation-client';
+import { createValidationClient, type Checked } from '../lib/validation-client';
 import { parseJson, validateAll, type ValidationResult } from '../lib/validator';
 import type { Documents } from './use-documents';
 import { useExternals } from './use-externals';
@@ -33,6 +34,7 @@ export type Validation = ReturnType<typeof useValidation>;
 // Small schemas are checked at once; a larger one waits for the worker rather than block start-up.
 const SMALL_SCHEMA = 50_000;
 const CHECK_AFTER_MS = 150;           // after the last key press
+const SLOW_MS = 400;                   // a check this long is shown as being busy
 const SETTLE_MS = 1000;               // before the results panel changes size
 
 const PENDING: ValidationResult = { schemaProblems: [], dataProblems: [], schemaUsable: false, dataValid: null, dataErrors: 0, entries: null, loadingRefs: true };
@@ -43,9 +45,10 @@ export function useValidation(initial: Session, docs: Documents, schema: Schema,
   const { draft, chosenList } = docs;
   const schemaText = docs.schema.text, dataText = docs.data.text;
   const { value, parsed, syntaxOk, index, baseUri } = schema;
-  const [result, setResult] = useState<ValidationResult>(() => (initial.schemaText.length < SMALL_SCHEMA
-    ? validateAll(initial.schemaText, initial.dataText, initial.draft, undefined, undefined, initial.dataList) : PENDING));
-  const validator = useMemo(() => createValidationClient(setResult), []);
+  const [{ result, of }, setChecked] = useState<{ result: ValidationResult; of: Checked | null }>(() => (initial.schemaText.length < SMALL_SCHEMA
+    ? { result: validateAll(initial.schemaText, initial.dataText, initial.draft, undefined, undefined, initial.dataList), of: [initial.schemaText, initial.dataText, initial.draft, undefined, undefined, initial.dataList] }
+    : { result: PENDING, of: null }));
+  const validator = useMemo(() => createValidationClient((r, what) => setChecked({ result: r, of: what })), []);
 
   useEffect(() => () => validator.dispose(), [validator]);
   const externals = useExternals({ value: syntaxOk ? parsed : undefined, baseUri, workspace: folder.wsReady ? folder.workspace : null, files: folder.wsFiles, docPath: docs.schema.path });
@@ -75,6 +78,30 @@ export function useValidation(initial: Session, docs: Documents, schema: Schema,
     return () => clearTimeout(t);
 
   }, [validator, schemaText, dataText, draft, externals, baseUri, listId, hints]);
+
+  // The result stays on screen while the next check runs, but it is not the answer for what is open
+  // now. After a short edit that hardly shows; another document or a slow check has to say so.
+  const current = !!of && of[0] === schemaText && of[1] === dataText && of[2] === draft && (of[5] ?? '') === (listId ?? '');
+  const open = JSON.stringify([docs.schema.path, docs.schema.name, docs.data.path, docs.data.name, listId ?? '']);
+  const [answered, setAnswered] = useState(open);        // the documents of the last current result
+  const [slow, setSlow] = useState(false);
+  const checking = !current && (slow || answered !== open);
+
+  useEffect(() => {
+
+    if (current) {
+
+      setAnswered(open); setSlow(false); return;
+
+    }
+
+    const t = window.setTimeout(() => setSlow(true), SLOW_MS);
+    return () => window.clearTimeout(t);
+
+  }, [current, open]);
+
+  const groups = useMemo(() => groupProblems(result.dataProblems), [result.dataProblems]);
+  const listName = list?.label.replace(/^(Inner array|Each entry in): /, '').replace(/^Top-level array$/, 'the top-level array');
 
   // Problems mapped onto tree nodes, so the design view can flag them.
   const marks = useMemo(() => {
@@ -114,7 +141,7 @@ export function useValidation(initial: Session, docs: Documents, schema: Schema,
   }, [result, index, value]);
 
   const schemaErrors = result.schemaProblems.filter((p) => p.severity === 'error').length;
-  const spokenNow = schema.none ? '' : schemaErrors ? `Schema: ${count(schemaErrors, 'error')}` : result.dataErrors ? `Data: ${count(result.dataErrors, 'error')}`
+  const spokenNow = schema.none || !current ? '' : schemaErrors ? `Schema: ${count(schemaErrors, 'error')}` : result.dataErrors ? `Data: ${count(result.dataErrors, 'error')}`
     : result.dataValid ? 'The data is valid' : 'The schema is valid';
 
   // The results panel shrinks to one line when there is nothing to list. Waiting a moment keeps
@@ -134,6 +161,6 @@ export function useValidation(initial: Session, docs: Documents, schema: Schema,
 
   }, [clean, result, spokenNow]);
 
-  return { result, externals, lists, list, listId, marks, schemaErrors, schemaWarnings: result.schemaProblems.length - schemaErrors, compact, spoken };
+  return { result, current, checking, groups, listName, externals, lists, list, listId, marks, schemaErrors, schemaWarnings: result.schemaProblems.length - schemaErrors, compact, spoken };
 
 }

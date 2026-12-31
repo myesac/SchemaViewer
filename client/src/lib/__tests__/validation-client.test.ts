@@ -46,6 +46,18 @@ describe('validation client', () => {
 
   });
 
+  it('says what the result is about', () => {
+
+    const worker = { postMessage: vi.fn(), terminate: vi.fn() } as unknown as Worker;
+    const onResult = vi.fn();
+    const client = createValidationClient(onResult, () => worker);
+    client.validate('{}', '1', '2020-12', {}, undefined, 'a');
+    client.validate('{}', '2', '2020-12', {}, undefined, 'b');
+    worker.onmessage!({ data: { id: 1, result: {} } } as MessageEvent);
+    expect(onResult.mock.calls).toEqual([[{}, ['{}', '2', '2020-12', {}, undefined, 'b']]]);
+
+  });
+
   it('ignores an answer to an earlier request', () => {
 
     const { worker, results, client } = setUp();

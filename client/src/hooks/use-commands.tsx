@@ -124,7 +124,7 @@ export function useCommands({ docs, schema, layout, nav, hasErrors, ...on }: Inp
   const side = (id: string, label: string, t = id as typeof sideTab) => toggle(id, label, sideOpen && sideTab === t, () => layout.toggleSide(t));
 
   const menus = {
-    file:  [[item('open-folder'), item('open-data'), item('open'), item('new', { label: 'New schema…' })], [item('save-data-as'), item('save-as')]],
+    file:  [[item('open-folder'), item('open-data'), item('open'), item('new', { label: 'New schema…' })], [item('save'), item('save-data-as'), item('save-as')]],
     view:  [[toggle('design', 'Design view', designOpen), toggle('data', 'Data panel', dataOpen)], [side('files', 'Files'), side('inspector', 'Inspector'), side('help', 'Keyword help'), side('git', 'Git')]],
     tools: [[item('design')], [item('airlines'), item('infer'), item('sample'), item('sample-required')], [item('optimise'), item('migrate')], [item('registry'), item('promote')]],
     // The "…" menus in the panel headers.

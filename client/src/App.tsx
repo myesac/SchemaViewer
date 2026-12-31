@@ -32,6 +32,7 @@ import { Inspector } from './components/Inspector';
 import { ProblemsPanel } from './components/ProblemsPanel';
 import { PromoteDialog } from './components/PromoteDialog';
 import { RegistryPage } from './components/RegistryPage';
+import { ResultBanner } from './components/ResultBanner';
 import { SchemaOptimiser } from './components/SchemaOptimiser';
 import { SchemaPane } from './components/SchemaPane';
 import { Sidebar } from './components/Sidebar';
@@ -107,7 +108,7 @@ export default function App() {
   const schema = useSchema(docs.schema.text, docs.draft, docs.schema.path);
   const check = useValidation(initial, docs, schema, folder);
   const nav = useNavigation({ docs, schema, check, layout, files: wsFiles, notify });
-  const { result, list, listId } = check;
+  const { result, listId } = check;
   const air = useAirlines({ active: page === 'airlines', docs, schema, check, folder, messages });
   const [airlinesOpen, setAirlinesOpen] = useState(!!air.main);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -261,7 +262,7 @@ export default function App() {
       <Toolbar page={page} airlines={airlinesOpen} registryDirty={registryDirty} active={layout.active} sideOpen={layout.sideOpen} theme={theme} menus={commands.menus}
         data={{ name: dataName, path: docs.data.path, dirty: docs.dirty.data }}
         schema={{ name: schema.none ? 'No schema' : schemaName, path: docs.schema.path ?? released?.path, dirty: docs.dirty.schema }}
-        onPage={(to) => (to === 'registry' ? openRegistry() : setPage(to))} onSave={() => commands.run('save')} onFocus={nav.focusPanel}
+        onPage={(to) => (to === 'registry' ? openRegistry() : setPage(to))} onFocus={nav.focusPanel}
         onToggleSide={() => layout.setSideOpen(!layout.sideOpen)} onToggleTheme={layout.toggleTheme} onPalette={() => setPaletteOpen(true)} />
 
       {workspace && wsNeedsAccess && (
@@ -295,6 +296,7 @@ export default function App() {
         confirm={async (title, message, confirmLabel) => await askUser({ title, message, confirmLabel, danger: true }) === 'confirm'} />}
       <div className="body" style={page === 'work' ? undefined : { display: 'none' }}>
         <main className="work" ref={workRef}>
+          {hasData && (!schema.none || result.dataErrors > 0) && <ResultBanner result={result} checking={check.checking} groups={check.groups} listName={check.listName} onCauses={() => layout.setTab('data')} onProblem={nav.revealData} />}
           {narrow && (
             <div className="pane-tabs" role="tablist" aria-label="Panels">
               {paneTabs.map(([k, label, changed, name]) => (
@@ -311,8 +313,8 @@ export default function App() {
           </div>
           {!check.compact && <Splitter dir="v" label="Resize the results" onDrag={resizeResults} />}
           <div style={{ height: check.compact ? undefined : problemsH }} className={`problems-wrap ${check.compact ? 'compact' : ''}`}>
-            <ProblemsPanel result={result} tab={layout.tab} onTab={layout.setTab} hasData={hasData} noSchema={schema.none} compact={check.compact} current={nav.currentError}
-              listName={list?.label.replace(/^(Inner array|Each entry in): /, '').replace(/^Top-level array$/, 'the top-level array')}
+            <ProblemsPanel result={result} checking={check.checking} tab={layout.tab} onTab={layout.setTab} hasData={hasData} noSchema={schema.none} compact={check.compact} current={nav.currentError}
+              groups={check.groups}
               onSchemaProblem={nav.revealSchema} onDataProblem={nav.revealData} onShowRule={nav.showRule} onExplain={nav.openHelp} onForget={nav.forgetError} />
           </div>
         </main>
@@ -360,9 +362,11 @@ export default function App() {
         }} />}
       {dialog === 'promote' && <PromoteDialog reg={registry} suggest={suggestRegistry} doc={docs.schema} schemaText={docs.schema.text} schemaValue={schema.value}
         valid={schema.syntaxOk && check.schemaErrors === 0 && result.schemaUsable}
-        data={!hasData || result.dataValid === null ? null : { ok: result.dataValid, text: result.entries
-          ? `${result.entries.total - result.entries.invalid} of ${result.entries.total} entries in the open data are valid`
-          : result.dataValid ? 'The open data is valid' : `The open data has ${count(result.dataErrors, 'error')}` }}
+        checking={!check.current || (hasData && result.loadingRefs)}
+        data={!hasData || result.dataValid === null ? null : { ok: result.dataValid,
+          fails: result.entries ? `${result.entries.invalid} of ${result.entries.total} entries do not match` : 'the open data does not match', text: result.entries
+            ? `${result.entries.total - result.entries.invalid} of ${result.entries.total} entries in the open data are valid`
+            : result.dataValid ? 'The open data is valid' : `The open data has ${count(result.dataErrors, 'error')}` }}
         release={air.release} onPromoted={(id, name) => {
 
           rememberList(`registry:${id}`, listId); air.onReleased(name);

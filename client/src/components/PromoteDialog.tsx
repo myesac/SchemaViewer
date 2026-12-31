@@ -33,7 +33,8 @@ interface Props {
   schemaText:  string;
   schemaValue: unknown;
   valid:       boolean;                                   // the schema has no errors
-  data:        { ok: boolean; text: string } | null;      // how the open data compares with it
+  checking:    boolean;                                   // the last check is not finished
+  data:        { ok: boolean; text: string; fails: string } | null;      // how the open data compares with it
   release?:    Release;                                   // the airline files that go with the schema
   onPromoted(schemaId: string, name: string): void;
   onOpenRegistry(): void;
@@ -58,7 +59,7 @@ export function PromoteDialog(p: Props) {
 
 }
 
-function Form({ reg, file, doc, schemaText, schemaValue, valid, data, release, onPromoted, onOpenRegistry, onClose }: Props & { file: CatalogFile }) {
+function Form({ reg, file, doc, schemaText, schemaValue, valid, checking, data, release, onPromoted, onOpenRegistry, onClose }: Props & { file: CatalogFile }) {
 
   const { catalog } = file;
   const info = (schemaValue && typeof schemaValue === 'object' ? schemaValue : {}) as { title?: unknown; description?: unknown };
@@ -82,6 +83,7 @@ function Form({ reg, file, doc, schemaText, schemaValue, valid, data, release, o
   const [owner, setOwner] = useState('');
   const [subscribers, setSubscribers] = useState(existing?.subscribers ?? []);
   const [replace, setReplace] = useState(false);
+  const [accepted, setAccepted] = useState(false);              // releasing it although the data does not match
   const [exists, setExists] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -167,6 +169,8 @@ function Form({ reg, file, doc, schemaText, schemaValue, valid, data, release, o
 
   }
 
+  // The airline files are checked by themselves, and have to match.
+  const mismatch = !release && data && !data.ok ? data.fails : '';
   const older = highest && compareVersions(version, highest) < 0;
 
   return (
@@ -248,11 +252,12 @@ function Form({ reg, file, doc, schemaText, schemaValue, valid, data, release, o
 
       {errors.map((m) => <div key={m} className="reg-issue error"><CircleX size={14} /> {m}</div>)}
       <p className="hint">Saves the schema to <code>{reg.ws?.name}/{path}</code> and adds it to <code>{file.path}</code>.{release && <> The airline files go in <code>examples</code> beside it.</>} Your working file is not changed.</p>
+      {mismatch && <label className="check release-anyway"><input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />Release it although {mismatch}</label>}
       {exists && <label className="check"><input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />That file already exists: replace it</label>}
       {error && <div className="err-text">{error}</div>}
       <div className="actions">
         <button type="button" onClick={onClose}>Cancel</button>
-        <button className="primary" disabled={!valid || busy || errors.length > 0 || (exists && !replace)}><Rocket size={14} /> {busy ? 'Promoting…' : 'Promote'}</button>
+        <button className="primary" disabled={!valid || checking || busy || errors.length > 0 || (exists && !replace) || (!!mismatch && !accepted)}><Rocket size={14} /> {busy ? 'Promoting…' : checking ? 'Checking…' : 'Promote'}</button>
       </div>
     </form>
   );
