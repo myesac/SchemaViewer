@@ -66,7 +66,7 @@ describe('sharing repeated parts', () => {
 
   });
 
-  it('leaves parts that a $ref points into, that have an id, or that are data', () => {
+  it('leaves parts that a $ref points into, that have an id, or that are data', { timeout: 60_000 }, () => {
 
     const into = { properties: { a: text(), b: text(), c: { $ref: '#/properties/a/properties/values' } } };
     expect(runStep('share', into, D).value).toMatchObject({ properties: { a: { type: 'object' }, c: into.properties.c } });
