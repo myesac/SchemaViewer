@@ -80,7 +80,7 @@ describe('correcting several files', () => {
 
     const { causes } = await checkDataFiles({ files, schema });
     const region = causes.find((c) => c.message.includes('region'))!;
-    expect(region).toMatchObject({ places: 3, fix: { what: 'region', input: { kind: 'text' }, rows: [
+    expect(region).toMatchObject({ fix: { what: 'region', input: { kind: 'text' }, rows: [
       { file: 'a/bad.json', place: '/region' }, { file: 'b/list.json', place: '/airlines/BAW/region', name: 'BAW' }, { file: 'b/list.json', name: 'KLM' }] } });
     expect(causes.find((c) => c.message === 'Not valid JSON')!.fix).toBeNull();
     const text = applyFixes(files[2].text, region.fix!.rows.filter((r) => r.file === 'b/list.json').map((r) => ({ place: r.place, value: 'EU' })));

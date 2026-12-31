@@ -156,10 +156,19 @@ export function useCheckFiles({ workspace, files: inFolder, registry, docs, mess
 
   const fix = async (list: Change[]) => {
 
-    const changes = [...new Set(list.map((c) => c.file!))].map((path): TextChange => {
+    const byFile = new Map<string, Change[]>();
+
+    for (const c of list) {
+
+      const mine = byFile.get(c.file!);
+      mine ? mine.push(c) : byFile.set(c.file!, [c]);
+
+    }
+
+    const changes = [...byFile].map(([path, mine]): TextChange => {
 
       const before = done!.texts.get(path)!;
-      return { path, before, after: applyFixes(before, list.filter((c) => c.file === path)) };
+      return { path, before, after: applyFixes(before, mine) };
 
     });
     const ok = await write(changes);

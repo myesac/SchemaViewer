@@ -178,7 +178,7 @@ function Results({ several: s, done, onOpen }: Props & { done: NonNullable<Check
           </tbody>
         </table>
       </section>
-      {fixing?.fix && <FixAllDialog fix={fixing.fix} message={fixing.message} unlisted={fixing.places > fixing.fix.rows.length} fileLabel={label} busy={s.busy} onClose={() => s.busy || setFixing(null)}
+      {fixing?.fix && <FixAllDialog fix={fixing.fix} message={fixing.message} fileLabel={label} busy={s.busy} onClose={() => s.busy || setFixing(null)}
         onApply={async (changes) => {
 
           if (await s.fix(changes)) {

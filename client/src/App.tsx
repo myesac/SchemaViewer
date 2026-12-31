@@ -61,6 +61,7 @@ import { draftLabel, type Draft } from './lib/drafts';
 import { migrate } from './lib/migrate';
 import { applyFixes, fixFor, type Fix } from './lib/fix-all';
 import { saveLocalFile } from './lib/files';
+import { groupProblems } from './lib/problem-groups';
 import { csvName, resultsCsv } from './lib/results-csv';
 import { usagesOf } from './lib/refs';
 import { checkCatalog, needsAttention } from './lib/registry';
@@ -125,6 +126,7 @@ export default function App() {
   const registryTodo = useMemo(() => (catalog ? needsAttention(checkCatalog(catalog, registry.missing)).length : 0), [catalog, registry.missing]);
   const air = useAirlines({ active: page === 'airlines', docs, schema, check, folder, messages });
   const several = useCheckFiles({ workspace, files: wsFiles, registry, docs, messages });
+  const [startVisit, setStartVisit] = useState(0);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [migrating, setMigrating] = useState<{ to: Draft; switchOnly: boolean } | null>(null);
   const [diff, setDiff] = useState<{ title: string; left: Side; right: Side } | null>(null);
@@ -201,6 +203,13 @@ export default function App() {
 
   };
 
+  // From the app name: also leaves a task that was started on that page.
+  const openStart = () => {
+
+    setStartVisit((n) => n + 1); setPage('start');
+
+  };
+
   const openSeveral = () => {
 
     if (!isFolderAccessSupported()) {
@@ -263,7 +272,7 @@ export default function App() {
   });
 
   const [comparing, setComparing] = useState(false);
-  const [fixing, setFixing] = useState<{ fix: Fix; message: string } | null>(null);
+  const [fixing, setFixing] = useState<{ fix: Fix; message: string; text: string } | null>(null);
   const canExport = check.current && result.dataProblems.length > 0;
 
   const exportErrors = () => messages.attempt(async () => {
@@ -317,7 +326,7 @@ export default function App() {
       <Toolbar page={page} registryDirty={registryDirty} active={layout.active} sideOpen={layout.sideOpen} theme={theme} menus={commands.menus}
         data={{ name: dataName, path: docs.data.path, dirty: docs.dirty.data }}
         schema={{ name: schema.none ? 'No schema' : schemaName, path: docs.schema.path ?? released?.path, dirty: docs.dirty.schema }}
-        onPage={(to) => (to === 'registry' ? openRegistry() : to === 'airlines' ? openAirlines() : setPage(to))} onFocus={nav.focusPanel}
+        onPage={(to) => (to === 'start' ? openStart() : to === 'registry' ? openRegistry() : to === 'airlines' ? openAirlines() : setPage(to))} onFocus={nav.focusPanel}
         onToggleSide={() => layout.setSideOpen(!layout.sideOpen)} onToggleTheme={layout.toggleTheme} onPalette={() => setPaletteOpen(true)} />
 
       {workspace && wsNeedsAccess && (
@@ -329,7 +338,7 @@ export default function App() {
       )}
 
       {page === 'start' && (
-        <StartPage {...folderProps} registry={registry} registryTodo={registryTodo} recent={recent} onRecent={docs.openRecent} onClearRecent={clearRecent} current={nothingOpen(session) ? '' : dataPath ? fileName(dataPath) : schema.none ? 'your data' : schemaName}
+        <StartPage key={startVisit} {...folderProps} registry={registry} registryTodo={registryTodo} recent={recent} onRecent={docs.openRecent} onClearRecent={clearRecent} current={nothingOpen(session) ? '' : dataPath ? fileName(dataPath) : schema.none ? 'your data' : schemaName}
           onCheck={docs.startCheck} onCreate={docs.startCreate} onSingleFile={async (create) => {
 
             await docs.openFile('data');
@@ -373,12 +382,14 @@ export default function App() {
           <div style={{ height: check.compact ? undefined : problemsH }} className={`problems-wrap ${check.compact ? 'compact' : ''}`}>
             <ProblemsPanel result={result} checking={check.checking} tab={layout.tab} onTab={layout.setTab} hasData={hasData} noSchema={schema.none} compact={check.compact} current={nav.currentError}
               groups={check.groups}
-              onSchemaProblem={nav.revealSchema} onDataProblem={nav.revealData} onShowRule={nav.showRule} onExplain={nav.openHelp} onForget={nav.forgetError} canExport={canExport} onExport={exportErrors} onCompare={() => setComparing(true)} onFixAll={(g) => {
+              onSchemaProblem={nav.revealSchema} onDataProblem={nav.revealData} onShowRule={nav.showRule} onExplain={nav.openHelp} onForget={nav.forgetError} canExport={canExport} onExport={exportErrors} onCompare={() => setComparing(true)} onFixAll={(g) => messages.attempt(async () => {
 
-                const fix = fixFor(g, schema.value, parseJson(docs.data.text).value);
-                fix ? setFixing({ fix, message: g.message }) : notify('This cannot be corrected in one go', 'err');
+                // The list can hold only the first errors; this needs all of them.
+                const { text } = docs.data, all = groupProblems(await check.allProblems()).find((x) => x.key === g.key);
+                const fix = all && fixFor(all, schema.value, parseJson(text).value);
+                fix ? setFixing({ fix, message: g.message, text }) : notify('This cannot be corrected in one go', 'err');
 
-              }} />
+              })} />
           </div>
         </main>
         {layout.sideOpen && <Sidebar tab={layout.sideTab} onTab={layout.setSideTab} onClose={() => layout.setSideOpen(false)} panels={{
@@ -453,10 +464,18 @@ export default function App() {
           setComparing(false); nav.revealData(p);
 
         }} />}
-      {fixing && <FixAllDialog {...fixing} unlisted={result.dataErrors > result.dataProblems.length} onClose={() => setFixing(null)}
+      {fixing && <FixAllDialog fix={fixing.fix} message={fixing.message} onClose={() => setFixing(null)}
         onApply={(changes) => {
 
-          history.change(applyFixes(docs.data.text, changes)); setFixing(null);
+          setFixing(null);
+
+          if (docs.data.text !== fixing.text) {
+
+            notify('The data has changed in the meantime, so nothing was done. Try again.', 'err'); return;
+
+          }
+
+          history.change(applyFixes(fixing.text, changes));
           notify(`Changed ${count(changes.length, 'place')}. Save to keep it, or press Ctrl+Z in the data to go back.`);
 
         }} />}

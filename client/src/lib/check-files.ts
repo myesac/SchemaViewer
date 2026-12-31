@@ -37,8 +37,7 @@ export interface FileResult {
 }
 
 export interface FileCause extends Omit<ProblemGroup, 'problems'> {      // the names are the paths of the files
-  fix:    Fix | null;                  // its first MAX_PLACES places; null = cannot be corrected in one go
-  places: number;                      // how many there are
+  fix: Fix | null;                     // null = cannot be corrected in one go
 }
 
 export interface FilesCheck {
@@ -46,9 +45,6 @@ export interface FilesCheck {
   causes: FileCause[];
   csv:    string;
 }
-
-// The most rows a table for corrections has.
-const MAX_PLACES = 1_000;
 
 // ── Checking ───────────────────────────────────────────────
 //
@@ -66,7 +62,7 @@ export async function checkDataFiles({ files, schema: s, listId }: FilesToCheck,
 
   const { value } = parseJson(s.text);
   const results: FileResult[] = [], problems: Problem[] = [], rows: Row[] = [];
-  const fixes = new Map<string, { fix: Fix | null; places: number }>();      // by the key of the cause
+  const fixes = new Map<string, Fix | null>();      // by the key of the cause
 
   for (const [i, { path, text }] of files.entries()) {
 
@@ -102,20 +98,19 @@ export async function checkDataFiles({ files, schema: s, listId }: FilesToCheck,
 
       for (const g of groupProblems(r.dataProblems)) {
 
-        let f = fixes.get(g.key);
+        let fix = fixes.get(g.key);
 
-        if (!f) {
+        if (fix === undefined) {
 
-          const fix = fixFor(g, value, data);
-          fixes.set(g.key, f = { fix: fix && { ...fix, rows: [] }, places: 0 });
+          fix = fixFor(g, value, data);
+          fix = fix && { ...fix, rows: [] };
+          fixes.set(g.key, fix);
 
         }
 
-        if (f.fix) {
+        for (const x of fix ? rowsFor(g, data) : []) {
 
-          const found = rowsFor(g, data);
-          f.places += found.length;
-          f.fix.rows.push(...found.slice(0, MAX_PLACES - f.fix.rows.length).map((x) => ({ ...x, file: path, codes: [...x.codes, fileName(path).replace(/\.json$/i, '')] })));
+          fix!.rows.push({ ...x, file: path, codes: [...x.codes, fileName(path).replace(/\.json$/i, '')] });
 
         }
 
@@ -125,6 +120,6 @@ export async function checkDataFiles({ files, schema: s, listId }: FilesToCheck,
 
   }
 
-  return { files: results, causes: groupProblems(problems).map(({ problems: _, ...c }) => ({ ...c, ...(fixes.get(c.key) ?? { fix: null, places: 0 }) })), csv: toCsv([['File', 'Entry', 'Place', 'Problem', 'Value found', 'Line'], ...rows]) };
+  return { files: results, causes: groupProblems(problems).map(({ problems: _, ...c }) => ({ ...c, fix: fixes.get(c.key) ?? null })), csv: toCsv([['File', 'Entry', 'Place', 'Problem', 'Value found', 'Line'], ...rows]) };
 
 }

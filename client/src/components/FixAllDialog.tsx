@@ -20,6 +20,8 @@ import { Names } from './Names';
 // ── Helpers ────────────────────────────────────────────────
 const HINTS: Record<FixInput['kind'], string> = { choice: '', number: 'number', text: 'text', json: 'JSON or text' };
 
+const ROWS_AT_ONCE = 500;
+
 const short = (v: unknown) => {
 
   const s = v === undefined ? 'none' : JSON.stringify(v);
@@ -95,14 +97,13 @@ function PasteBox({ fix, onValues }: { fix: Fix; onValues(v: Pasted['values'], b
 interface Props {
   fix:       Fix;
   message:   string;
-  unlisted:  boolean;                          // there are more errors than are listed, so there can be more places
   fileLabel?(path: string): string;            // set when the places are in several files, which are then saved
   busy?:     string;
   onApply(changes: Change[]): void;
   onClose(): void;
 }
 
-export function FixAllDialog({ fix, message, unlisted, fileLabel, busy, onApply, onClose }: Props) {
+export function FixAllDialog({ fix, message, fileLabel, busy, onApply, onClose }: Props) {
 
   const { rows, input, remove, what } = fix;
   const [values, setValues] = useState(() => rows.map((r) => (r.now === undefined ? fix.suggest : '')));      // never replaces a value unasked
@@ -111,6 +112,7 @@ export function FixAllDialog({ fix, message, unlisted, fileLabel, busy, onApply,
   const [pasting, setPasting] = useState(false);
   const canPaste = rows.some((r) => r.codes.length);
   const [confirming, setConfirming] = useState(false);
+  const [shown, setShown] = useState(ROWS_AT_ONCE);          // more rows would make the page slow
   const read = useMemo(() => values.map((v) => readInput(v, input)), [values, input]);
   const all = readInput(forAll, input);
   const wrong = remove ? 0 : read.filter((r) => r && 'error' in r).length;
@@ -123,7 +125,9 @@ export function FixAllDialog({ fix, message, unlisted, fileLabel, busy, onApply,
 
   const title = remove ? `Remove “${what}”` : `Set “${what}”`;
   const whereOf = (r: FixRow) => (fileLabel ? `${fileLabel(r.file!)}, ${r.name}` : r.name);
-  const files = [...new Set(changes.map((c) => c.file ?? ''))];
+  const perFile = new Map<string, number>();
+  changes.forEach((c) => perFile.set(c.file ?? '', (perFile.get(c.file ?? '') ?? 0) + 1));
+  const files = [...perFile.keys()];
 
   if (confirming && fileLabel) {
 
@@ -134,7 +138,7 @@ export function FixAllDialog({ fix, message, unlisted, fileLabel, busy, onApply,
           <div className="fix-table">
             <table>
               <thead><tr><th>File</th><th>Changes</th></tr></thead>
-              <tbody>{files.map((f) => <tr key={f}><th scope="row" title={f}>{fileLabel(f)}</th><td>{count(changes.filter((c) => c.file === f).length, 'place')}</td></tr>)}</tbody>
+              <tbody>{files.map((f) => <tr key={f}><th scope="row" title={f}>{fileLabel(f)}</th><td>{count(perFile.get(f)!, 'place')}</td></tr>)}</tbody>
             </table>
           </div>
           <div className="actions">
@@ -150,7 +154,7 @@ export function FixAllDialog({ fix, message, unlisted, fileLabel, busy, onApply,
   return (
     <Modal wide title={title} onClose={onClose}>
       <div className="tool-body fix-all">
-        <p>{message}: {count(rows.length, 'place')}. {remove ? 'Untick the ones to leave as they are.' : 'Rows without a new value stay as they are.'}{unlisted && ' There are more errors than are listed, so do this again afterwards.'}</p>
+        <p>{message}: {count(rows.length, 'place')}. {remove ? 'Untick the ones to leave as they are.' : 'Rows without a new value stay as they are.'}{rows.length > shown && ` The table shows the first ${shown.toLocaleString()}, but ${remove ? 'the tick box at the top is' : canPaste ? '“Use for all” and “Paste from Excel” are' : '“Use for all” is'} for all ${rows.length.toLocaleString()}.`}</p>
         {!remove && (
           <div className="fix-for-all">
             <ValueInput input={input} label={`${what} for all`} value={forAll} bad={all && 'error' in all ? all.error : undefined} onChange={setForAll} />
@@ -166,6 +170,14 @@ export function FixAllDialog({ fix, message, unlisted, fileLabel, busy, onApply,
               {rows.map((r, i) => {
 
                 const v = read[i];
+
+                // A value that cannot be used is always shown, as it has to be corrected.
+                if (i >= shown && !(!remove && v && 'error' in v)) {
+
+                  return null;
+
+                }
+
                 return (
                   <tr key={`${r.file ?? ''} ${r.place}`}>
                     {remove && <td><input type="checkbox" aria-label={`Remove from ${whereOf(r)}`} checked={ticked[i]} onChange={(e) => setTicked(ticked.map((x, j) => (j === i ? e.target.checked : x)))} /></td>}
@@ -179,6 +191,7 @@ export function FixAllDialog({ fix, message, unlisted, fileLabel, busy, onApply,
               })}
             </tbody>
           </table>
+          {rows.length > shown && <button className="ghost" onClick={() => setShown(shown + ROWS_AT_ONCE)}>Show {Math.min(ROWS_AT_ONCE, rows.length - shown)} more</button>}
         </div>
         <div className="actions">
           {wrong > 0 && <span className="err-text" role="status">{count(wrong, 'value')} cannot be used. Point at it to see why.</span>}
