@@ -37,6 +37,9 @@ export type CheckFiles = ReturnType<typeof useCheckFiles>;
 
 export interface PickedSchema { id: string; name: string; value: SchemaChoice }
 
+// A correction that was saved in the files.
+interface Correction { changes: TextChange[]; places: number; note: string; pushed: boolean }
+
 interface Input { workspace: Workspace | null; files: WorkspaceFile[]; registry: RegistryState; docs: Documents; messages: ReturnType<typeof useMessages> }
 
 // ── Hook ───────────────────────────────────────────────────
@@ -50,11 +53,11 @@ export function useCheckFiles({ workspace, files: inFolder, registry, docs, mess
   const running = useRef<AbortController | null>(null);     // the check that can be cancelled
   const [canCancel, setCanCancel] = useState(false);
   const [done, setDone] = useState<(FilesCheck & { schema: PickedSchema; texts: Map<string, string>; at: number; before: LastResults | null; since: Since | null }) | null>(null);
-  const [saved, setSaved] = useState<{ changes: TextChange[]; places: number } | null>(null);      // the last correction, to put back
+  const [fixes, setFixes] = useState<Correction[]>([]);     // the last one can be put back
 
   if (of !== workspace) {
 
-    setOf(workspace); setPicked(null); setSchema(undefined); setDone(null); setSaved(null);
+    setOf(workspace); setPicked(null); setSchema(undefined); setDone(null); setFixes([]);
 
   }
 
@@ -161,7 +164,8 @@ export function useCheckFiles({ workspace, files: inFolder, registry, docs, mess
 
   };
 
-  const fix = async (list: Change[]) => {
+  // @param note - what is corrected, for the commit message
+  const fix = async (list: Change[], note: string) => {
 
     const byFile = new Map<string, Change[]>();
 
@@ -182,7 +186,7 @@ export function useCheckFiles({ workspace, files: inFolder, registry, docs, mess
 
     if (ok) {
 
-      setSaved({ changes, places: list.length });
+      setFixes([...fixes, { changes, places: list.length, note, pushed: false }]);
 
     }
 
@@ -192,17 +196,36 @@ export function useCheckFiles({ workspace, files: inFolder, registry, docs, mess
 
   const putBack = async () => {
 
-    if (saved && await write(saved.changes.map((c) => ({ path: c.path, before: c.after, after: c.before })))) {
+    const last = fixes.at(-1);
+    const changes = last?.changes.map((c): TextChange => ({ path: c.path, before: c.after, after: c.before })) ?? [];
 
-      notify(`${count(saved.changes.length, 'file')} put back`); setSaved(null);
+    if (last && await write(changes)) {
+
+      // What was pushed already needs another commit to undo it.
+      setFixes([...fixes.slice(0, -1), ...(last.pushed ? [{ ...last, changes, note: `undo “${last.note}”`, pushed: false }] : [])]);
+      notify(`${count(changes.length, 'file')} put back`);
 
     }
 
   };
 
+  // The files to commit after a correction; other changes in the folder are left alone.
+  const toCommit = useMemo(() => {
+
+    const open = fixes.filter((f) => !f.pushed);
+    return { paths: [...new Set(open.flatMap((f) => f.changes.map((c) => c.path)))], message: `Correct data: ${[...new Set(open.map((f) => f.note))].join(', ')}` };
+
+  }, [fixes]);
+
+  const pushed = () => {
+
+    setFixes((all) => all.map((f) => ({ ...f, pushed: true }))); notify('Pushed to GitHub');
+
+  };
+
   const chooseOthers = () => {
 
-    setDone(null); setSaved(null);
+    setDone(null); setFixes([]);
 
   };
 
@@ -227,6 +250,6 @@ export function useCheckFiles({ workspace, files: inFolder, registry, docs, mess
 
   });
 
-  return { picked, setPicked, asLast: !ticked && picked.length > 0, schemas, schema, setSchema, busy, cancel: canCancel ? () => running.current?.abort() : undefined, done, run, again: chooseOthers, exportCsv, forget, saved, fix, putBack };
+  return { picked, setPicked, asLast: !ticked && picked.length > 0, schemas, schema, setSchema, busy, cancel: canCancel ? () => running.current?.abort() : undefined, done, run, again: chooseOthers, exportCsv, forget, saved: fixes.at(-1), toCommit, pushed, fix, putBack };
 
 }

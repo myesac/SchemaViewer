@@ -3,7 +3,7 @@
 //  Author:  Mark Casey
 //
 //  Purpose: Offers to commit and push files that were just saved in the registry
-//           folder. Nothing is sent until the user presses the button.
+//           folder or by correcting several files. Nothing is sent until the user presses the button.
 //
 //  Exported API:
 //   • CommitBox()                  → function
@@ -20,8 +20,10 @@ import type { Workspace } from '../lib/workspace';
 //
 // @param paths     - the files to commit; other changes in the folder are left alone
 // @param suggested - the commit message to start with
+// @param quiet     - shows nothing when the folder is not a git repository
+// @param wait      - something else is busy with the files
 //
-export function CommitBox({ ws, paths, suggested }: { ws: Workspace; paths: string[]; suggested: string }) {
+export function CommitBox({ ws, paths, suggested, quiet, wait, onPushed }: { ws: Workspace; paths: string[]; suggested: string; quiet?: boolean; wait?: boolean; onPushed?(): void }) {
 
   const repo = useMemo(() => new GitRepo(ws.root), [ws]);
   const [target, setTarget] = useState<string | null>();        // undefined while checking, null = not a git folder
@@ -68,7 +70,7 @@ export function CommitBox({ ws, paths, suggested }: { ws: Workspace; paths: stri
       committed = true;
       setBusy('Pushing…');
       await repo.push(s, (t) => setBusy(`Pushing… ${t}`));
-      setDone(true);
+      setDone(true); onPushed?.();
 
     } catch (e) {
 
@@ -90,7 +92,7 @@ export function CommitBox({ ws, paths, suggested }: { ws: Workspace; paths: stri
 
   if (target === null) {
 
-    return <p className="hint">“{ws.name}” is not a git repository, so there is nothing to push.</p>;
+    return quiet ? null : <p className="hint">“{ws.name}” is not a git repository, so there is nothing to push.</p>;
 
   }
 
@@ -103,7 +105,7 @@ export function CommitBox({ ws, paths, suggested }: { ws: Workspace; paths: stri
   return (
     <div className="commit-box">
       <label>Commit message<input value={message} onChange={(e) => setMessage(e.target.value)} disabled={!!busy} /></label>
-      <button type="button" className="primary" disabled={!!busy || !message.trim()} onClick={() => send()}><ArrowUpFromLine size={14} /> {busy || 'Commit & push'}</button>
+      <button type="button" className="primary" disabled={!!busy || wait || !message.trim()} onClick={() => send()}><ArrowUpFromLine size={14} /> {busy || 'Commit & push'}</button>
       <p className="hint">Sends {paths.length > 3 ? `${paths.length} files` : paths.join(' and ')} to {target}. Until then the change is only on your computer.</p>
       {error && <div className="err-text">{error}</div>}
       {editSettings && <GitSettingsDialog initial={settings} onClose={() => setEditSettings(false)}

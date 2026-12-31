@@ -18,6 +18,7 @@ import type { Since } from '../lib/last-results';
 import { count, fileName } from '../lib/text';
 import type { FileCause, FileResult } from '../lib/check-files';
 import { MAX_FILES, type WorkspaceFile } from '../lib/workspace';
+import { CommitBox } from './CommitBox';
 import { ChangeParts } from './ChangeParts';
 import { FixAllDialog } from './FixAllDialog';
 import { Names } from './Names';
@@ -168,7 +169,7 @@ function SinceLast({ since, label, onOpen, onForget }: { since: Since; label(pat
 
 }
 
-function Results({ several: s, done, onOpen }: Props & { done: NonNullable<CheckFiles['done']> }) {
+function Results({ several: s, workspace, done, onOpen }: Props & { done: NonNullable<CheckFiles['done']> }) {
 
   const { files, causes, schema } = done;
   const [fixing, setFixing] = useState<FileCause | null>(null);
@@ -191,6 +192,7 @@ function Results({ several: s, done, onOpen }: Props & { done: NonNullable<Check
         {wrong.length > 0 && <button disabled={!!s.busy} onClick={s.exportCsv}><Download size={14} /> Export CSV</button>}
       </div>
       {s.saved && <p className="files-saved" role="status">Changed {count(s.saved.places, 'place')} in {count(s.saved.changes.length, 'file')} and saved {s.saved.changes.length === 1 ? 'it' : 'them'}. <button disabled={!!s.busy} onClick={s.putBack}><Undo2 size={14} /> Put {s.saved.changes.length === 1 ? 'the file' : 'the files'} back</button></p>}
+      {s.toCommit.paths.length > 0 && <CommitBox ws={workspace!} paths={s.toCommit.paths} suggested={s.toCommit.message} quiet wait={!!s.busy} onPushed={s.pushed} />}
       {done.since && <SinceLast since={done.since} label={label} onOpen={(path) => onOpen(path, schema)} onForget={s.forget} />}
       {causes.length > 0 && (
         <section className="files-part" aria-labelledby="files-causes">
@@ -223,7 +225,7 @@ function Results({ several: s, done, onOpen }: Props & { done: NonNullable<Check
       {fixing?.fix && <FixAllDialog fix={fixing.fix} message={fixing.message} fileLabel={label} busy={s.busy} onClose={() => s.busy || setFixing(null)}
         onApply={async (changes) => {
 
-          if (await s.fix(changes)) {
+          if (await s.fix(changes, `${fixing.fix!.remove ? 'remove' : 'set'} ${fixing.fix!.what}`)) {
 
             setFixing(null);
 
