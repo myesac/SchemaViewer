@@ -43,6 +43,7 @@ import { Toolbar } from './components/Toolbar';
 import { useAirlines } from './hooks/use-airlines';
 import { useAutosave } from './hooks/use-autosave';
 import { useCommands } from './hooks/use-commands';
+import { useDataHistory } from './hooks/use-data-history';
 import { useDocuments } from './hooks/use-documents';
 import { useLayout, type PaneKey } from './hooks/use-layout';
 import { useMessages } from './hooks/use-messages';
@@ -257,6 +258,8 @@ export default function App() {
 
   });
 
+  const setData = (text: string) => docs.setText('data', text);
+  const history = useDataHistory(docs.data.text, setData);
   const commands = useCommands({ canExport, exportErrors, docs, schema, layout, nav, hasErrors: result.dataProblems.length > 0, openFolder: folder.openFolder, openPalette: () => setPaletteOpen(true),
     openRegistry, openAirlines, compareWithSaved, makeSample, changeDraft, askMigrate: () => setMigrating({ to: docs.draft === '2020-12' ? 'draft-07' : '2020-12', switchOnly: false }) });
 
@@ -339,7 +342,7 @@ export default function App() {
           <div className="panes">
             <DesignPane {...common} marks={check.marks} />
             {splitterAfter('design')}
-            <DataPane {...common} schemaName={schemaName} check={check} registry={registry} folderName={workspace?.name} onOpenRegistry={() => openRegistry()} />
+            <DataPane {...common} history={history} schemaName={schemaName} check={check} registry={registry} folderName={workspace?.name} onOpenRegistry={() => openRegistry()} />
             {splitterAfter('data')}
             <SchemaPane {...common} check={check} onDraft={changeDraft} />
           </div>

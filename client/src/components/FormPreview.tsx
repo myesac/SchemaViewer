@@ -10,7 +10,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, Plus, Redo2, Trash2, Undo2, X } from 'lucide-react';
 import { COMBINATORS, isObj, jsonType, typesOf, type Obj } from '../lib/schema-model';
 import { flatten, generateSample } from '../lib/sample';
 import { nameOf, placesOf, placeOfProblem, placesAbove, renumber, type Places } from '../lib/form-places';
@@ -29,13 +29,15 @@ interface Props {
   target:     Problem | null;          // the error to go to
   onTargetShown(): void;
   onChange(v: unknown): void;
+  undo?: () => void;                   // not set when there is nothing to undo
+  redo?: () => void;
 }
 
 //
 // A live form generated from the schema; edits write straight back into the data.
 // Sections are closed, except those with errors.
 //
-export function FormPreview({ root, value, valid, problems, current, onlyErrors, onOnlyErrors, target, onTargetShown, onChange }: Props) {
+export function FormPreview({ root, value, valid, problems, current, onlyErrors, onOnlyErrors, target, onTargetShown, onChange, undo, redo }: Props) {
 
   const places = useMemo(() => placesOf(problems), [problems]);
   const [all, setAll] = useState<boolean | null>(null);                                    // after "Open all" or "Close all"
@@ -117,12 +119,12 @@ export function FormPreview({ root, value, valid, problems, current, onlyErrors,
 
         }} /> Only fields with errors</label>
         <span className="hint" role="status">{problems.length ? count(problems.length, 'error') : onlyErrors && current ? 'No errors left' : ''}</span>
-        {hasSections && (
-          <div className="form-bar-end">
-            <button className="ghost small" onClick={() => start(true, seen)}>Open all</button>
-            <button className="ghost small" onClick={() => start(false, seen)}>Close all</button>
-          </div>
-        )}
+        <div className="form-bar-end">
+          <button className="icon" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!undo} onClick={undo}><Undo2 size={14} /></button>
+          <button className="icon" title="Redo (Ctrl+Y)" aria-label="Redo" disabled={!redo} onClick={redo}><Redo2 size={14} /></button>
+          {hasSections && <><button className="ghost small" onClick={() => start(true, seen)}>Open all</button>
+            <button className="ghost small" onClick={() => start(false, seen)}>Close all</button></>}
+        </div>
       </div>
       <div className="form-preview" ref={box}>
         {onlyErrors && !seen.size

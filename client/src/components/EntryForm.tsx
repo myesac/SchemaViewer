@@ -10,7 +10,8 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { DataHistory } from '../hooks/use-data-history';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { FormPreview } from './FormPreview';
 import { listEntries } from '../lib/sample-lists';
@@ -27,10 +28,36 @@ const keyOf = (path: string[]) => JSON.stringify(path);
 // @param wrongEntries - the names of the entries with errors; problems may hold only the first errors
 // @param target       - the error to go to; onTargetShown() says it is done
 //
-export function EntryForm({ schema, text, listId, problems, current, wrongEntries, target, onTargetShown, onChange }: {
+export function EntryForm({ schema, text, listId, problems, current, wrongEntries, target, onTargetShown, history }: {
   schema: unknown; text: string; listId: string; problems: Problem[]; current: boolean; wrongEntries: string[] | undefined;
-  target: Problem | null; onTargetShown(): void; onChange(text: string): void;
+  target: Problem | null; onTargetShown(): void; history: DataHistory;
 }) {
+
+  const { change: onChange, undo, redo } = history;
+  const box = useRef<HTMLDivElement>(null);
+
+  // Runs after every render, so the keys always see the current state.
+  useEffect(() => {
+
+    const onKey = (e: KeyboardEvent) => {
+
+      const key = e.key.toLowerCase(), t = e.target as Element;
+      const run = key === 'z' && !e.shiftKey ? undo : key === 'y' || key === 'z' ? redo : undefined;
+
+      // After a field was removed nothing has the focus, but the form is still what is worked on.
+      if ((key === 'z' || key === 'y') && (e.ctrlKey || e.metaKey) && !e.altKey && box.current?.offsetParent && (t === document.body || box.current.contains(t))) {
+
+        // Also with nothing to undo here: the browser would undo in one field only.
+        e.preventDefault(); run?.();
+
+      }
+
+    };
+
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+
+  });
 
   const parsed = useMemo(() => parseJson(text), [text]);
   const valid = !parsed.errors.length || !text.trim();
@@ -42,7 +69,7 @@ export function EntryForm({ schema, text, listId, problems, current, wrongEntrie
   const entry = entries.at(at);
   const name = entry?.name;
   const own = useMemo(() => problems.filter((p) => p.entry === name), [problems, name]);
-  const filter = { current, onlyErrors, onOnlyErrors: setOnlyErrors, target: target && target.entry === name ? target : null, onTargetShown };
+  const filter = { current, onlyErrors, onOnlyErrors: setOnlyErrors, target: target && target.entry === name ? target : null, onTargetShown, undo, redo };
 
   // An error in another entry: go to that entry first.
   useEffect(() => {
@@ -60,7 +87,7 @@ export function EntryForm({ schema, text, listId, problems, current, wrongEntrie
 
   if (!entry) {
 
-    return <FormPreview root={schema} value={parsed.value} valid={valid} problems={problems} {...filter} onChange={(v) => onChange(v === undefined ? '' : JSON.stringify(v, null, 2))} />;
+    return <div className="form-wrap" ref={box}><FormPreview root={schema} value={parsed.value} valid={valid} problems={problems} {...filter} onChange={(v) => onChange(v === undefined ? '' : JSON.stringify(v, null, 2))} /></div>;
 
   }
 
@@ -71,7 +98,7 @@ export function EntryForm({ schema, text, listId, problems, current, wrongEntrie
   const unlisted = wrong.has(entry.name) && !own.length;
 
   return (
-    <>
+    <div className="form-wrap" ref={box}>
       <div className="entry-bar">
         <label>Entry
           <select value={at} onChange={(e) => go(Number(e.target.value))}>
@@ -96,7 +123,7 @@ export function EntryForm({ schema, text, listId, problems, current, wrongEntrie
           }
 
         }} />
-    </>
+    </div>
   );
 
 }

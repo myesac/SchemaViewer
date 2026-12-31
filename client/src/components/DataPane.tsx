@@ -12,6 +12,7 @@
 // ── Imports ─────────────────────────────────────────────
 import { ChevronLeft, ChevronRight, FolderOpen, MoreHorizontal } from 'lucide-react';
 import type { Commands } from '../hooks/use-commands';
+import type { DataHistory } from '../hooks/use-data-history';
 import type { Documents } from '../hooks/use-documents';
 import type { Layout } from '../hooks/use-layout';
 import type { Navigation } from '../hooks/use-navigation';
@@ -33,6 +34,7 @@ interface Props {
   schema:     Schema;
   schemaName: string;
   check:      Validation;
+  history:    DataHistory;
   layout:     Layout;
   nav:        Navigation;
   commands:   Commands;
@@ -47,7 +49,7 @@ const listOption = ({ label, samples }: SampleList) =>
   `${label.startsWith('Each') ? label.replace(/^E/, 'e') : `each item in: ${label.replace(/^Inner array: /, '')}`} (${samples.length})`;
 
 // ── Component ──────────────────────────────────────────────
-export function DataPane({ docs, schema, schemaName, check, layout, nav, commands, registry, folderName, onOpenRegistry }: Props) {
+export function DataPane({ docs, schema, schemaName, check, history, layout, nav, commands, registry, folderName, onOpenRegistry }: Props) {
 
   const { result, list, lists } = check;
   const { data, setText, reloadPath } = docs;
@@ -118,7 +120,7 @@ export function DataPane({ docs, schema, schemaName, check, layout, nav, command
         )}
       </div>
       {reloadPath && !data.text && <div className="banner">{folderName ?? 'The folder'} needs to be reconnected to load {reloadPath} again.</div>}
-      {dataView === 'form' && <EntryForm key={`${data.path ?? ''} ${docs.schema.path ?? schemaName}`} current={check.current} wrongEntries={result.entries?.wrong} target={nav.formTarget} onTargetShown={nav.formTargetShown} schema={schema.value} text={data.text} listId={list?.id ?? ''} problems={problems} onChange={(t) => setText('data', t)} />}
+      {dataView === 'form' && <EntryForm key={`${data.path ?? ''} ${docs.schema.path ?? schemaName}`} current={check.current} wrongEntries={result.entries?.wrong} target={nav.formTarget} onTargetShown={nav.formTargetShown} schema={schema.value} text={data.text} listId={list?.id ?? ''} problems={problems} history={history} />}
       <div className={dataView === 'form' ? 'hidden-editor' : 'editor-wrap'}>
         <JsonEditor ref={nav.editors.data} label="Data JSON" uri={DATA_URI} value={data.text} onChange={(t) => setText('data', t)} problems={problems} theme={theme}
           placeholder="Paste or drop a JSON document here to validate it…" />
