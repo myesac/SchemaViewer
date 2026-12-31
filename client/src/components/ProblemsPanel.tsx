@@ -113,15 +113,17 @@ export function ProblemsPanel({ result, tab, onTab, onSchemaProblem, onDataProbl
   return (
     <div className="problems">
       <div className="problems-tabs">
-        <button className={tab === 'schema' ? 'active' : ''} onClick={() => onTab('schema')}>
-          Schema problems <Count n={result.schemaProblems.length} err={errs(result.schemaProblems) > 0} />
-        </button>
-        <button className={tab === 'data' ? 'active' : ''} onClick={() => onTab('data')}>
-          Data validation <Count n={result.dataErrors} err />
-        </button>
+        <div className="problems-tablist" role="tablist" aria-label="Results">
+          <button role="tab" aria-selected={tab === 'schema'} className={tab === 'schema' ? 'active' : ''} onClick={() => onTab('schema')}>
+            Schema problems <Count n={result.schemaProblems.length} err={errs(result.schemaProblems) > 0} />
+          </button>
+          <button role="tab" aria-selected={tab === 'data'} className={tab === 'data' ? 'active' : ''} onClick={() => onTab('data')}>
+            Data validation <Count n={result.dataErrors} err />
+          </button>
+        </div>
         {compact && list.length === 0 && <Empty tab={tab} result={result} hasData={hasData} noSchema={noSchema} />}
       </div>
-      {!compact && <div className="problems-list" ref={box}>
+      {!compact && <div className="problems-list" role="tabpanel" aria-label={tab === 'schema' ? 'Schema problems' : 'Data validation'} ref={box}>
         {tab === 'data' && entries && entries.invalid > 0 && (
           <div className="pass-bar">
             <div className="bar" aria-hidden="true"><i style={{ width: `${((entries.total - entries.invalid) / entries.total) * 100}%` }} /></div>

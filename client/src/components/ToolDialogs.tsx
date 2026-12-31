@@ -54,8 +54,8 @@ export function InferDialog({ dataText, draft, onApply, onClose }: {
         <div className="tool-cols">
           <div className="tool-opts">
             <div className="seg">
-              <button className={source === 'data' ? 'on' : ''} onClick={() => setSource('data')} disabled={!dataText.trim()}>Use Data pane</button>
-              <button className={source === 'paste' ? 'on' : ''} onClick={() => setSource('paste')}>Paste JSON</button>
+              <button aria-pressed={source === 'data'} className={source === 'data' ? 'on' : ''} onClick={() => setSource('data')} disabled={!dataText.trim()}>Use Data pane</button>
+              <button aria-pressed={source === 'paste'} className={source === 'paste' ? 'on' : ''} onClick={() => setSource('paste')}>Paste JSON</button>
             </div>
             {source === 'paste' && <textarea className="mono" rows={7} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder='{ "name": "Ada", "age": 36 }' autoFocus />}
             {text.trim() && parsed.errors.length > 0 && <div className="err-text">The JSON has a syntax error on line {text.slice(0, parsed.errors[0].offset).split('\n').length}.</div>}
@@ -119,7 +119,7 @@ export function MigrateDialog({ value, from, initialTo, onApply, onSwitchOnly, o
         <div className="migrate-head">
           <span className="badge-lg">{draftLabel(from)}</span><ArrowRight size={16} />
           <div className="seg">
-            {DRAFTS.filter((d) => d.id !== from).map((d) => <button key={d.id} className={to === d.id ? 'on' : ''} onClick={() => setTo(d.id)}>{d.label}</button>)}
+            {DRAFTS.filter((d) => d.id !== from).map((d) => <button key={d.id} aria-pressed={to === d.id} className={to === d.id ? 'on' : ''} onClick={() => setTo(d.id)}>{d.label}</button>)}
           </div>
         </div>
         <div className="notes">

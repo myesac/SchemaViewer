@@ -130,7 +130,7 @@ function InspectorBody({ node, value, draft, apply, onHelp, onGoToRef, onShowInC
         ))}
         {ref && <TextField value={ref} mono onCommit={(v) => set('$ref')(v || undefined)} readOnly={readOnly} placeholder="#/$defs/name or URI" />}
         {ref && draft === 'draft-07' && Object.keys(s).length > 1 && <div className="callout warn">In Draft-07, keywords next to $ref are ignored. Use allOf to combine them.</div>}
-        {comb && <div className="callout">Combines {(s[comb] as unknown[]).length} options with <code>{comb}</code>. Edit them in the tree.
+        {comb && <div className="callout"><span>Combines {count((s[comb] as unknown[]).length, 'option')} with <code>{comb}</code>. Edit them in the tree.</span>
           {!readOnly && <button className="small" onClick={() => apply((t, v) => addBranch(t, v, [...path, comb]))}><Plus size={12} /> Add option</button>}</div>}
         {!readOnly && !comb && (
           <div className="btn-row">
@@ -585,7 +585,7 @@ function SchemaSwitch({ value, onCommit, readOnly }: { value: unknown; onCommit(
   return (
     <div className="seg">
       {([['allow', 'Allowed'], ['deny', 'Not allowed'], ['schema', 'Must match…']] as const).map(([m, l]) => (
-        <button key={m} type="button" className={mode === m ? 'on' : ''} disabled={readOnly}
+        <button key={m} type="button" aria-pressed={mode === m} className={mode === m ? 'on' : ''} disabled={readOnly}
           onClick={() => onCommit(m === 'allow' ? undefined : m === 'deny' ? false : isObj(value) ? value : { type: 'string' })}>{l}</button>
       ))}
     </div>

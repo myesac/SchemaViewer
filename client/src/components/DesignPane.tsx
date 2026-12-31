@@ -31,9 +31,9 @@ export function DesignPane({ docs, schema, layout, nav, commands, marks }: {
   return (
     <Pane title="Design" dropHint="Drop to open schema" onDropFile={(f) => docs.dropFile('schema', f)} {...layout.paneProps('design')} head={
       <>
-        <div className="seg mini">
-          <button className={designView === 'tree' ? 'on' : ''} onClick={() => setDesignView('tree')} title="Indented tree"><ListTree size={12} /> Tree</button>
-          <button className={designView === 'diagram' ? 'on' : ''} onClick={() => setDesignView('diagram')} title="Boxes and arrows"><Workflow size={12} /> Diagram</button>
+        <div className="seg mini" role="group" aria-label="Show the design as">
+          <button aria-pressed={designView === 'tree'} className={designView === 'tree' ? 'on' : ''} onClick={() => setDesignView('tree')} title="Indented tree"><ListTree size={12} /> Tree</button>
+          <button aria-pressed={designView === 'diagram'} className={designView === 'diagram' ? 'on' : ''} onClick={() => setDesignView('diagram')} title="Boxes and arrows"><Workflow size={12} /> Diagram</button>
         </div>
         {schema.syntaxOk && (
           <div className="pane-actions">

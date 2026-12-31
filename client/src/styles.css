@@ -425,6 +425,11 @@ input {
     border-bottom: 1px solid var(--border);
 }
 
+.problems-tablist {
+    display: flex;
+    gap: 2px;
+}
+
 .problems-tabs button {
     background: none;
     border: none;

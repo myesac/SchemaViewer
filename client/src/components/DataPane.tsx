@@ -78,9 +78,9 @@ export function DataPane({ docs, schema, schemaName, check, layout, nav, command
   return (
     <Pane title="Data" dropHint="Drop to validate this file" onDropFile={(f) => docs.dropFile('data', f)} {...layout.paneProps('data')} head={
       <>
-        <div className="seg mini">
-          <button className={dataView === 'json' ? 'on' : ''} onClick={() => setDataView('json')}>JSON</button>
-          <button className={dataView === 'form' ? 'on' : ''} onClick={() => setDataView('form')}>Form</button>
+        <div className="seg mini" role="group" aria-label="Show the data as">
+          <button aria-pressed={dataView === 'json'} className={dataView === 'json' ? 'on' : ''} onClick={() => setDataView('json')}>JSON</button>
+          <button aria-pressed={dataView === 'form'} className={dataView === 'form' ? 'on' : ''} onClick={() => setDataView('form')}>Form</button>
         </div>
         {!!data.text.trim() && result.schemaUsable && (!schema.none || result.dataErrors > 0) && (
           <Status ok={result.dataValid === true} okText="Valid" badText={count(result.dataErrors, 'error')} onClick={() => setTab('data')} />

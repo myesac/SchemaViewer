@@ -9,7 +9,7 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react';
 import { COMBINATORS, isObj, jsonType, typesOf, type Obj } from '../lib/schema-model';
 import { flatten, generateSample } from '../lib/sample';
@@ -55,12 +55,18 @@ export function FormPreview({ root, value, valid, onChange, problems }: Props) {
 interface Ctx { root: unknown; errors: Map<string, string[]> }
 interface FieldProps { ctx: Ctx; schema: unknown; value: unknown; path: (string | number)[]; onChange(v: unknown): void; label?: string; required?: boolean; depth: number; onRemove?(): void }
 
+// What ties an input to its label, description and errors, for screen readers.
+interface Named { id?: string; 'aria-label'?: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean }
+
+// A field without a label of its own, such as an item of a list, is named after its place: "languages 0".
+const placeName = (path: (string | number)[]) => (path.length ? path.slice(typeof path.at(-1) === 'number' ? -2 : -1).join(' ') : 'Data');
+
 const INPUT_TYPES: Record<string, string> = { email: 'email', uri: 'url', date: 'date', time: 'time', 'date-time': 'text' };
 
-function Errors({ ctx, path }: { ctx: Ctx; path: (string | number)[] }) {
+function Errors({ ctx, path, id }: { ctx: Ctx; path: (string | number)[]; id?: string }) {
 
   const e = ctx.errors.get(encodePointer(path));
-  return e ? <div className="ferrs">{e.map((m, i) => <div key={i}>{m}</div>)}</div> : null;
+  return e ? <div className="ferrs" id={id}>{e.map((m, i) => <div key={i}>{m}</div>)}</div> : null;
 
 }
 
@@ -105,10 +111,12 @@ function FieldFor(p: FieldProps) {
     const idx = s.enum.findIndex((e) => JSON.stringify(e) === JSON.stringify(value));
     return (
       <Shell {...shell}>
-        <select value={idx} onChange={(e) => onChange((s.enum as unknown[])[Number(e.target.value)])}>
-          {idx < 0 && <option value={-1}>— choose —</option>}
-          {(s.enum as unknown[]).map((v, i) => <option key={i} value={i}>{typeof v === 'string' ? v : JSON.stringify(v)}</option>)}
-        </select>
+        {(named) => (
+          <select {...named} value={idx} onChange={(e) => onChange((s.enum as unknown[])[Number(e.target.value)])}>
+            {idx < 0 && <option value={-1}>— choose —</option>}
+            {(s.enum as unknown[]).map((v, i) => <option key={i} value={i}>{typeof v === 'string' ? v : JSON.stringify(v)}</option>)}
+          </select>
+        )}
       </Shell>
     );
 
@@ -127,7 +135,7 @@ function FieldFor(p: FieldProps) {
   }
 
   const nullToggle = nullable && (
-    <label className="fnull"><input type="checkbox" checked={value === null}
+    <label className="fnull"><input type="checkbox" aria-label={`${title ?? placeName(p.path)}: null`} checked={value === null}
       onChange={(e) => onChange(e.target.checked ? null : generateSample(ctx.root, { ...s, type: types.find((t) => t !== 'null') }, { mode: 'required' }))} /> null</label>
   );
 
@@ -136,13 +144,15 @@ function FieldFor(p: FieldProps) {
     case 'object': return <ObjectField {...shell} s={s} extra={nullToggle} />;
     case 'array': return <ArrayField {...shell} s={s} extra={nullToggle} />;
     case 'boolean':
-      return <Shell {...shell} extra={nullToggle}><label className="fbool"><input type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} /> {value === true ? 'true' : 'false'}</label></Shell>;
+      return <Shell {...shell} extra={nullToggle}>{(named) => <label className="fbool"><input {...named} type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} /> {value === true ? 'true' : 'false'}</label>}</Shell>;
     case 'integer': case 'number':
       return (
         <Shell {...shell} extra={nullToggle}>
-          <input type="number" value={typeof value === 'number' ? value : ''} step={type === 'integer' ? 1 : 'any'}
-            min={typeof s.minimum === 'number' ? s.minimum : undefined} max={typeof s.maximum === 'number' ? s.maximum : undefined}
-            onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))} />
+          {(named) => (
+            <input {...named} type="number" value={typeof value === 'number' ? value : ''} step={type === 'integer' ? 1 : 'any'}
+              min={typeof s.minimum === 'number' ? s.minimum : undefined} max={typeof s.maximum === 'number' ? s.maximum : undefined}
+              onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))} />
+          )}
         </Shell>
       );
 
@@ -153,34 +163,46 @@ function FieldFor(p: FieldProps) {
       const v = typeof value === 'string' ? value : '';
       return (
         <Shell {...shell} extra={nullToggle}>
-          {long ? <textarea value={v} rows={3} onChange={(e) => onChange(e.target.value)} />
-            : <input type={INPUT_TYPES[fmt] ?? 'text'} value={v} placeholder={fmt || (typeof s.pattern === 'string' ? s.pattern : '')}
-              maxLength={typeof s.maxLength === 'number' ? s.maxLength : undefined} onChange={(e) => onChange(e.target.value)} />}
+          {(named) => (long ? <textarea {...named} value={v} rows={3} onChange={(e) => onChange(e.target.value)} />
+            : <input {...named} type={INPUT_TYPES[fmt] ?? 'text'} value={v} placeholder={fmt || (typeof s.pattern === 'string' ? s.pattern : '')}
+              maxLength={typeof s.maxLength === 'number' ? s.maxLength : undefined} onChange={(e) => onChange(e.target.value)} />)}
         </Shell>
       );
 
     }
 
     default:
-      return <Shell {...shell}><JsonInput value={value} onChange={onChange} /></Shell>;
+      return <Shell {...shell}>{(named) => <JsonInput named={named} value={value} onChange={onChange} />}</Shell>;
   }
 
 }
 
-function Shell({ label, desc, required, children, ctx, path, extra, onRemove }: FieldProps & { desc?: string; children: React.ReactNode; extra?: React.ReactNode }) {
+//
+// The label, description and errors around a field.
+// @param children - a function for a field with one input, which gets what names that input;
+//                   otherwise the content, which becomes a named group
+//
+function Shell({ label, desc, required, children, ctx, path, extra, onRemove }: FieldProps & { desc?: string; children: React.ReactNode | ((named: Named) => React.ReactNode); extra?: React.ReactNode }) {
+
+  const id = useId();
+  const single = typeof children === 'function';
+  const wrong = ctx.errors.has(encodePointer(path));
+  const about = [desc && `${id}d`, wrong && `${id}e`].filter(Boolean).join(' ') || undefined;
+  const name = <>{label}{required && <span className="freq" aria-hidden="true">*</span>}{required && <span className="sr-only"> (required)</span>}</>;
+  const group = single || label === undefined ? {} : { role: 'group', 'aria-labelledby': `${id}n`, 'aria-describedby': about };
 
   return (
-    <div className="ffield">
+    <div className="ffield" {...group}>
       {label !== undefined && (
         <div className="flabel-row">
-          <span className="fname">{label}{required && <span className="freq">*</span>}</span>
+          {single ? <label className="fname" htmlFor={id}>{name}</label> : <span className="fname" id={`${id}n`}>{name}</span>}
           {extra}
-          {onRemove && <button className="icon" title="Remove" onClick={onRemove}><X size={12} /></button>}
+          {onRemove && <button className="icon" title="Remove" aria-label={`Remove ${label}`} onClick={onRemove}><X size={12} /></button>}
         </div>
       )}
-      {desc && <div className="fdesc">{desc}</div>}
-      {children}
-      <Errors ctx={ctx} path={path} />
+      {desc && <div className="fdesc" id={`${id}d`}>{desc}</div>}
+      {single ? children({ id, 'aria-label': label === undefined ? placeName(path) : undefined, 'aria-describedby': about, 'aria-invalid': wrong || undefined }) : children}
+      <Errors ctx={ctx} path={path} id={`${id}e`} />
     </div>
   );
 
@@ -223,8 +245,8 @@ function ObjectField(p: FieldProps & { s: Obj; desc?: string; extra?: React.Reac
       {extras.map((k) => (
         <div key={k} className="ffield">
           <div className="flabel-row"><span className="fname muted">{k}</span><span className="hint">not in schema</span>
-            <button className="icon" title="Remove" onClick={() => set(k, undefined)}><X size={12} /></button></div>
-          <JsonInput value={obj[k]} onChange={(v) => set(k, v)} />
+            <button className="icon" title="Remove" aria-label={`Remove ${k}`} onClick={() => set(k, undefined)}><X size={12} /></button></div>
+          <JsonInput named={{ 'aria-label': `${k} (not in schema)` }} value={obj[k]} onChange={(v) => set(k, v)} />
           <Errors ctx={ctx} path={[...path, k]} />
         </div>
       ))}
@@ -270,9 +292,9 @@ function ArrayField(p: FieldProps & { s: Obj; desc?: string; extra?: React.React
             <div className="fitem-head">
               <span className="findex">{i}</span>
               <span className="row-fill" />
-              <button className="icon" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={12} /></button>
-              <button className="icon" disabled={i === arr.length - 1} onClick={() => move(i, 1)}><ArrowDown size={12} /></button>
-              <button className="icon danger" onClick={() => onChange(arr.filter((_, j) => j !== i))}><Trash2 size={12} /></button>
+              <button className="icon" title="Move up" aria-label={`Move ${placeName([...path, i])} up`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={12} /></button>
+              <button className="icon" title="Move down" aria-label={`Move ${placeName([...path, i])} down`} disabled={i === arr.length - 1} onClick={() => move(i, 1)}><ArrowDown size={12} /></button>
+              <button className="icon danger" title="Remove" aria-label={`Remove ${placeName([...path, i])}`} onClick={() => onChange(arr.filter((_, j) => j !== i))}><Trash2 size={12} /></button>
             </div>
             <FieldFor ctx={ctx} schema={schemaAt(i)} value={v} path={[...path, i]} depth={depth + 1} onChange={(nv) => {
 
@@ -347,22 +369,24 @@ function Choice(p: FieldProps & { s: Obj; comb: string; desc?: string }) {
 
   return (
     <Shell {...p}>
-      <div className="fchoice">
-        <select value={chosen} onChange={(e) => {
+      {(named) => (
+        <div className="fchoice">
+          <select {...named} onChange={(e) => {
 
-          const i = Number(e.target.value); setPicked(i); onChange(generateSample(ctx.root, merged(i), { mode: 'required' }));
+            const i = Number(e.target.value); setPicked(i); onChange(generateSample(ctx.root, merged(i), { mode: 'required' }));
 
-        }}>
-          {branches.map((_, i) => <option key={i} value={i}>{label(i)}</option>)}
-        </select>
-        <FieldFor ctx={ctx} schema={merged(chosen)} value={value} path={p.path} depth={p.depth + 1} onChange={onChange} />
-      </div>
+          }} value={chosen}>
+            {branches.map((_, i) => <option key={i} value={i}>{label(i)}</option>)}
+          </select>
+          <FieldFor ctx={ctx} schema={merged(chosen)} value={value} path={p.path} depth={p.depth + 1} onChange={onChange} />
+        </div>
+      )}
     </Shell>
   );
 
 }
 
-function JsonInput({ value, onChange }: { value: unknown; onChange(v: unknown): void }) {
+function JsonInput({ named, value, onChange }: { named: Named; value: unknown; onChange(v: unknown): void }) {
 
   const asText = (v: unknown) => (v === undefined ? '' : JSON.stringify(v));
   const [text, setText] = useState(asText(value));
@@ -384,7 +408,7 @@ function JsonInput({ value, onChange }: { value: unknown; onChange(v: unknown): 
 
   }, [value]);
 
-  return <input className={`mono ${bad ? 'bad' : ''}`} value={text} onChange={(e) => {
+  return <input {...named} aria-invalid={bad || named['aria-invalid']} className={`mono ${bad ? 'bad' : ''}`} value={text} onChange={(e) => {
 
     setText(e.target.value);
 

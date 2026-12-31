@@ -142,9 +142,9 @@ export function DiffDialog(p: Props) {
           <ArrowRight size={15} />
           <span className="diff-side">{p.right.label}</span>
           <div className="spacer" />
-          <div className="seg mini">
-            <button className={!inline ? 'on' : ''} onClick={() => setInline(false)}>Side by side</button>
-            <button className={inline ? 'on' : ''} onClick={() => setInline(true)}>Inline</button>
+          <div className="seg mini" role="group" aria-label="Show the differences">
+            <button aria-pressed={!inline} className={!inline ? 'on' : ''} onClick={() => setInline(false)}>Side by side</button>
+            <button aria-pressed={inline} className={inline ? 'on' : ''} onClick={() => setInline(true)}>Inline</button>
           </div>
           {p.action && <button className="primary" onClick={p.action.run}>{p.action.label}</button>}
         </div>
