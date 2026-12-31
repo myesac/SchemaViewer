@@ -107,6 +107,8 @@ export function useSchemaFolder(folder: ReturnType<typeof useWorkspace>, registr
     from: useMemo(() => (shown && shown.inside === null ? { ws: shown.ws, label: shown.label } : undefined), [shown]),
     waiting,                           // a folder the browser needs the user's OK for
     choose:  chosen.openFolder,
+    // Back to the usual folder, when the user chose one.
+    forget:  mine ? () => attempt(chosen.forgetFolder) : undefined,
     useData: canUseData ? () => attempt(() => chosen.switchFolder(new Workspace(workspace.root))) : undefined,
     refresh: () => setRefreshed((n) => n + 1),
   };

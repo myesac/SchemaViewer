@@ -52,8 +52,8 @@ export function RegistryGate({ reg, suggest, children }: { reg: RegistryState; s
   return (
     <div className="gate">
       {reg.error && <div className="err-text">{reg.error}</div>}
-      {reg.ws && !reg.error && <p>There is no <code>registry/catalog.json</code> in “{reg.ws.name}”.</p>}
-      <p>Choose the folder that contains the <code>registry</code> folder, usually <code>adf-schemas</code>. It is remembered separately from your data folder.</p>
+      {reg.ws && !reg.error && <p>There is no <code>{reg.name ? `${reg.name}/` : ''}catalog.json</code> in “{reg.ws.name}”.</p>}
+      <p>Choose the root folder: the one that contains {reg.name ? <>the <code>{reg.name}</code> folder</> : 'the catalog'}, usually <code>adf-schemas</code>. It is remembered separately from your data folder. To use a registry folder with another name, open the settings (the cog at the top).</p>
       <div className="btn-row">
         {suggest && <button className="primary" autoFocus onClick={() => reg.use(suggest)}><FolderOpen size={14} /> Use “{suggest.name}”</button>}
         <button className={suggest ? '' : 'primary'} onClick={reg.choose}><FolderOpen size={14} /> Choose folder…</button>

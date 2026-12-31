@@ -13,7 +13,7 @@
 // ── Imports ─────────────────────────────────────────────
 import { useEffect } from 'react';
 import {
-  ArrowRightLeft, BookOpen, ChevronLeft, ChevronRight, Download, FilePlus2, Files, FlaskConical, FolderOpen, Gauge, GitBranch, GitCompare, Library, ListTree, Moon, Network,
+  ArrowRightLeft, BookOpen, ChevronLeft, ChevronRight, Download, FilePlus2, Files, FlaskConical, FolderCog, FolderOpen, Gauge, GitBranch, GitCompare, KeyRound, Library, ListTree, Moon, Network,
   PackagePlus, PanelRight, ListChecks, Plane, Plus, Rocket, Save, SlidersHorizontal, Sun, WandSparkles, Workflow,
 } from 'lucide-react';
 import type { Command } from '../components/CommandPalette';
@@ -101,6 +101,8 @@ export function useCommands({ docs, schema, layout, nav, hasErrors, canExport, .
     { id: 'migrate', group: 'Tools', label: 'Migrate to another draft…', icon: icon(ArrowRightLeft), disabled: !schema.usable, run: on.askMigrate },
     { id: 'registry', group: 'Tools', label: 'ADF Registry', icon: icon(Library), run: () => on.openRegistry() },
     { id: 'promote', group: 'Tools', label: 'Promote schema to the registry…', icon: icon(Rocket), disabled: !schema.usable, run: () => on.openRegistry('promote') },
+    { id: 'settings', group: 'Settings', label: 'Folders and repository…', icon: icon(FolderCog), run: () => layout.setDialog('settings') },
+    { id: 'git-settings', group: 'Settings', label: 'Git access token and name…', icon: icon(KeyRound), run: () => layout.setDialog('git-settings') },
     ...DRAFTS.filter((d) => d.id !== draft).map((d): Command => ({ id: `draft-${d.id}`, group: 'Draft', label: `Switch to ${d.label}`, icon: icon(ArrowRightLeft), run: () => on.changeDraft(d.id) })),
   ];
 
@@ -135,6 +137,7 @@ export function useCommands({ docs, schema, layout, nav, hasErrors, canExport, .
     file:  [[item('open-folder'), item('open-data'), item('open')], [item('check')], [item('infer'), item('airlines'), item('new')], [item('save'), item('save-data-as'), item('save-as')]],
     view:  [[toggle('data', 'Data panel', dataOpen)], [side('files', 'Files'), side('inspector', 'Inspector'), side('help', 'Keyword help'), side('git', 'Git')]],
     tools: [[toggle('design', 'Design view', designOpen)], [item('sample'), item('sample-required')], [item('optimise'), item('migrate')]],
+    settings: [[item('settings'), item('git-settings')]],
     // The "…" menus in the panel headers.
     data:   [[item('format-data', { label: 'Format' })], [item('data', { label: 'Hide the Data panel' })]],
     schema: [[item('format', { label: 'Format' }), item('download', { label: 'Download' }), item('compare')]],

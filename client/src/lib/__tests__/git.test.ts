@@ -12,7 +12,7 @@ import * as git from 'isomorphic-git';
 import { GitRepo, isRepoRoot, repoUrl, type GitSettings } from '../git/git';
 import { fakeFolder } from './fake-folder';
 
-const me: GitSettings = { token: '', name: 'Tester', email: 'tester@example.com', root: 'https://github.com/tester/' };
+const me: GitSettings = { token: '', name: 'Tester', email: 'tester@example.com', root: 'https://github.com/tester/', repo: 'adf-schemas.git' };
 
 async function repo(files: Record<string, string>) {
 

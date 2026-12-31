@@ -3586,6 +3586,78 @@ button.small {
     visibility: hidden;
 }
 
+/* ── Settings ─────────────────────────────────────────── */
+.settings {
+    display: grid;
+    gap: 4px;
+    padding: 0 16px 16px;
+    overflow: auto;
+}
+
+.settings-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 14px;
+    padding: 10px 0;
+    border-top: 1px solid var(--border);
+}
+
+.settings-row > div:first-child,
+.settings-where {
+    display: grid;
+    gap: 3px;
+    justify-items: start;
+}
+
+.settings-where code {
+    overflow-wrap: anywhere;
+}
+
+.settings-note {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--warn);
+}
+
+.settings-note.ok {
+    color: var(--ok);
+}
+
+.settings-note svg {
+    flex: none;
+}
+
+/* The folders in the root folder. */
+.settings-inside {
+    display: grid;
+    justify-items: start;
+    margin-left: 6px;
+    padding: 0 0 8px 14px;
+    border-left: 2px solid var(--border-strong);
+}
+
+.settings-inside .settings-row {
+    width: 100%;
+}
+
+.settings-repo {
+    gap: 6px;
+    padding: 12px 0;
+    border-top: 1px solid var(--border);
+}
+
+.settings-repo strong {
+    font-size: 14px;
+    color: var(--text);
+}
+
+.settings-repo p {
+    margin: 0;
+}
+
 /* ── Check data files ────────────────────────────────── */
 .start-in.check-files {
     justify-items: stretch;

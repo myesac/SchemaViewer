@@ -30,6 +30,7 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
+import { REGISTRY_FOLDER } from './config';
 import { isObj } from './schema-model';
 import type { Workspace } from './workspace';
 
@@ -107,7 +108,6 @@ export interface Promotion {
 export interface Example { path: string; content: string }
 
 // ── Constants ──────────────────────────────────────────────
-const CATALOG_PATH = 'registry/catalog.json';
 const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}/;
 
@@ -225,16 +225,18 @@ export function parseCatalog(value: unknown): Catalog | null {
 }
 
 //
-// Reads the catalog from the registry folder, or from a folder directly inside it.
+// Reads the catalog from the root folder, or from a folder directly inside it.
+// @param name - the folder the catalog is in; '' = the root folder itself
 // @returns {Promise<CatalogFile | null>} - null if there is no schema catalog
 //
-export async function loadCatalog(ws: Workspace): Promise<CatalogFile | null> {
+export async function loadCatalog(ws: Workspace, name = REGISTRY_FOLDER): Promise<CatalogFile | null> {
 
-  const roots = ['', ...(await ws.has(CATALOG_PATH) ? [] : (await ws.topFolders()).map((f) => `${f}/`))];
+  const catalogPath = name ? `${name}/catalog.json` : 'catalog.json';
+  const roots = ['', ...(await ws.has(catalogPath) ? [] : (await ws.topFolders()).map((f) => `${f}/`))];
 
   for (const root of roots) {
 
-    const path = root + CATALOG_PATH;
+    const path = root + catalogPath;
 
     if (!await ws.has(path)) {
 

@@ -14,12 +14,13 @@
 //   • saveGitSettings()            → void
 //   • isRepoRoot()                 → boolean
 //   • repoUrl()                    → string
+//   • splitRepoUrl()               → { root, repo } | null
 //   • GitRepo                      → class
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
 import { folderFs, type FolderFs } from './folder-fs';
-import { DEFAULT_GIT_ROOT } from '../config';
+import { DEFAULT_GIT_ROOT, DEFAULT_REPO } from '../config';
 
 // ── Types ──────────────────────────────────────────────────
 export interface GitSettings {
@@ -27,6 +28,7 @@ export interface GitSettings {
   name:  string;      // commit author
   email: string;
   root:  string;      // where the schema repositories live, e.g. https://github.com/owner/
+  repo:  string;      // the one offered for cloning, e.g. adf-schemas.git
 }
 
 export interface GitChange {
@@ -46,7 +48,7 @@ type Http = typeof import('isomorphic-git/http/web').default;
 
 // ── Settings (remembered on this computer) ─────────────────
 const SETTINGS_KEY = 'schema-explorer.git';
-const DEFAULTS: GitSettings = { token: '', name: '', email: '', root: DEFAULT_GIT_ROOT };
+const DEFAULTS: GitSettings = { token: '', name: '', email: '', root: DEFAULT_GIT_ROOT, repo: DEFAULT_REPO };
 
 export function loadGitSettings(): GitSettings {
 
@@ -93,6 +95,16 @@ export function repoUrl(root: string, repo: string): string {
 
   const name = repo.trim();
   return /^https?:\/\//i.test(name) ? name : `${root.trim().replace(/\/+$/, '')}/${name.replace(/^\/+/, '')}`;
+
+}
+
+//
+// The two parts of a repository's address; null if it is not one on github.com.
+//
+export function splitRepoUrl(url: string): Pick<GitSettings, 'root' | 'repo'> | null {
+
+  const m = /^(https:\/\/github\.com\/[^/\s?#]+\/)([^/\s?#]+)\/?$/.exec(url.trim());
+  return m && { root: m[1], repo: m[2] };
 
 }
 

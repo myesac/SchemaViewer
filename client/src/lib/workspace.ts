@@ -15,8 +15,9 @@
 //   • isFolderAccessSupported()    → boolean
 //   • Workspace                    → class
 //   • openWorkspace()              → Promise<Workspace | null>
+//   • pickInside()                 → Promise<string | null>
 //   • pickSaveFolder()             → Promise<{ workspace, folder } | null>
-//   • rememberWorkspace()          → Promise<void>
+//   • rememberWorkspace(), forgetWorkspace() → Promise<void>
 //   • restoreWorkspace()           → Promise<{ workspace, granted } | null>
 // ----------------------------------------------------------------------------------
 
@@ -381,6 +382,34 @@ export async function openWorkspace(key: FolderKey = 'workspace'): Promise<Works
 }
 
 //
+// Asks the user for a folder inside another one.
+// @param from - the path to start in, if it is there
+// @returns its path; null if the user cancels
+// @throws if it is somewhere else
+//
+export async function pickInside(ws: Workspace, from: string): Promise<string | null> {
+
+  const picked = await pickDirectory((await ws.folder(from) ?? ws).root, 'registry');
+
+  if (!picked) {
+
+    return null;
+
+  }
+
+  const inside = await ws.root.resolve(picked);
+
+  if (!inside) {
+
+    throw new Error(`Choose a folder inside “${ws.name}”, or choose another root folder first.`);
+
+  }
+
+  return inside.join('/');
+
+}
+
+//
 // Asks the user for a folder to save in.
 // @param known - workspaces to look in first; the picker starts in the first one
 // @returns the known workspace and the path inside it, or a new workspace for a folder
@@ -417,6 +446,12 @@ export async function pickSaveFolder(known: Workspace[]): Promise<{ workspace: W
 export async function rememberWorkspace(ws: Workspace, key: FolderKey = 'workspace'): Promise<void> {
 
   await idb('readwrite', (s) => s.put(ws.root, key)).catch((e) => console.error('Could not remember the folder:', e));
+
+}
+
+export async function forgetWorkspace(key: FolderKey): Promise<void> {
+
+  await idb('readwrite', (s) => s.delete(key));
 
 }
 

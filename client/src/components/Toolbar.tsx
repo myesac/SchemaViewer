@@ -11,7 +11,7 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { Braces, Eye, File, FileJson, Moon, PanelRight, Search, Sun, Wrench, type LucideIcon } from 'lucide-react';
+import { Braces, Eye, File, FileJson, Moon, PanelRight, Search, Settings, Sun, Wrench, type LucideIcon } from 'lucide-react';
 import type { Page } from '../hooks/use-layout';
 import { MenuButton, type MenuItem } from './MenuButton';
 
@@ -28,7 +28,7 @@ export interface ToolbarProps {
   active:        'data' | 'schema';               // the panel in use, which Ctrl+S works on
   data:          OpenFile;
   schema:        OpenFile;
-  menus:         { file: MenuItem[][]; view: MenuItem[][]; tools: MenuItem[][] };
+  menus:         { file: MenuItem[][]; view: MenuItem[][]; tools: MenuItem[][]; settings: MenuItem[][] };
   sideOpen:      boolean;
   theme:         'dark' | 'light';
   onPage(p: Page): void;
@@ -72,6 +72,7 @@ export function Toolbar(p: ToolbarProps) {
       <div className="spacer" />
       <button className="palette-btn" onClick={p.onPalette} title="Command palette (Ctrl+K)" aria-label="Command palette"><Search size={14} /><span>Ctrl K</span></button>
       {p.page === 'work' && <button className={`icon ${p.sideOpen ? 'on' : ''}`} onClick={p.onToggleSide} aria-pressed={p.sideOpen} title="Sidebar: files, inspector, help and git" aria-label="Sidebar"><PanelRight size={17} /></button>}
+      <MenuButton compact label="Settings" icon={<Settings size={17} />} sections={p.menus.settings} />
       <button className="icon" onClick={p.onToggleTheme} title="Toggle theme" aria-label="Toggle theme">{p.theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}</button>
     </header>
   );

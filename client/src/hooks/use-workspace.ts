@@ -11,7 +11,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useEffect, useState } from 'react';
-import { openWorkspace, reconnect, rememberWorkspace, restoreWorkspace, type FolderKey, type Workspace, type WorkspaceFile } from '../lib/workspace';
+import { forgetWorkspace, openWorkspace, reconnect, rememberWorkspace, restoreWorkspace, type FolderKey, type Workspace, type WorkspaceFile } from '../lib/workspace';
 import { count } from '../lib/text';
 
 //
@@ -47,7 +47,7 @@ export function useWorkspace(notify: (text: string, kind?: 'ok' | 'err') => void
       if (ws) {
 
         adoptWorkspace(ws, true); onOpened();
-        notify(key === 'registry' ? `Registry folder: “${ws.name}”` : key === 'schemas' ? `Schemas from “${ws.name}”` : `Opened “${ws.name}” · ${count(ws.files.length, 'JSON file')}`);
+        notify(key === 'registry' ? `Root folder: “${ws.name}”` : key === 'schemas' ? `Schemas from “${ws.name}”` : `Opened “${ws.name}” · ${count(ws.files.length, 'JSON file')}`);
 
       }
 
@@ -66,6 +66,13 @@ export function useWorkspace(notify: (text: string, kind?: 'ok' | 'err') => void
 
     await rememberWorkspace(ws, key);
     adoptWorkspace(ws, true);
+
+  };
+
+  const forgetFolder = async () => {
+
+    await forgetWorkspace(key);
+    setWorkspace(null); setWsNeedsAccess(false); setWsFiles([]);
 
   };
 
@@ -135,6 +142,6 @@ export function useWorkspace(notify: (text: string, kind?: 'ok' | 'err') => void
 
   };
 
-  return { workspace, wsNeedsAccess, wsFiles, setWsFiles, wsReady, openFolder, switchFolder, reconnectFolder, refreshFiles, ensureFolder };
+  return { workspace, wsNeedsAccess, wsFiles, setWsFiles, wsReady, openFolder, switchFolder, forgetFolder, reconnectFolder, refreshFiles, ensureFolder };
 
 }

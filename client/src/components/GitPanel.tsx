@@ -46,7 +46,7 @@ export function GitPanel(p: Props) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
-  const [cloneName, setCloneName] = useState(DEFAULT_REPO);
+  const [cloneName, setCloneName] = useState(settings.repo);
   const [history, setHistory] = useState<GitCommit[]>([]);
 
   const { ready, docPath, notify } = p;
@@ -133,7 +133,7 @@ export function GitPanel(p: Props) {
       }}
       onForget={() => {
 
-        const kept = { token: '', name: '', email: '', root: settings.root };
+        const kept = { token: '', name: '', email: '', root: settings.root, repo: settings.repo };
         saveGitSettings(kept); setSettings(kept); setEditSettings(false);
 
       }} />
@@ -325,7 +325,7 @@ export function GitSettingsDialog({ initial, onSave, onForget, onClose }: {
 
         if (rootOk) {
 
-          onSave({ token: s.token.trim(), name: s.name.trim(), email: s.email.trim(), root: `${s.root.trim().replace(/\/+$/, '')}/` });
+          onSave({ token: s.token.trim(), name: s.name.trim(), email: s.email.trim(), root: `${s.root.trim().replace(/\/+$/, '')}/`, repo: s.repo });
 
         }
 

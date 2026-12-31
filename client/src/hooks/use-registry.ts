@@ -20,7 +20,8 @@ export type RegistryState = ReturnType<typeof useRegistry>;
 
 const nothing = () => undefined;
 
-export function useRegistry(notify: (text: string, kind?: 'ok' | 'err') => void) {
+// @param name - the folder with the catalog, in the root folder
+export function useRegistry(notify: (text: string, kind?: 'ok' | 'err') => void, name: string) {
 
   const folder = useWorkspace(notify, nothing, 'registry');
   const { workspace: ws, wsReady, switchFolder } = folder;
@@ -38,7 +39,7 @@ export function useRegistry(notify: (text: string, kind?: 'ok' | 'err') => void)
 
     try {
 
-      const f = await loadCatalog(ws);
+      const f = await loadCatalog(ws, name);
       setMissing(f ? await findMissing(ws, f) : new Set());
       // The same object when nothing changed, so edits in progress are kept.
       setFile((old) => (old && f && old.text === f.text && old.path === f.path ? old : f)); setError('');
@@ -49,7 +50,7 @@ export function useRegistry(notify: (text: string, kind?: 'ok' | 'err') => void)
 
     }
 
-  }, [ws, wsReady]);
+  }, [ws, wsReady, name]);
 
   useEffect(() => {
 
@@ -75,7 +76,7 @@ export function useRegistry(notify: (text: string, kind?: 'ok' | 'err') => void)
   };
 
   return {
-    ws, file, missing, error, reload, save,
+    name, ws, file, missing, error, reload, save,
     ready:       wsReady,
     needsAccess: folder.wsNeedsAccess,
     choose:      folder.openFolder,

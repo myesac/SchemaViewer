@@ -29,7 +29,7 @@ import { ConfirmDialog, NewDialog, SaveDialog } from './components/Dialogs';
 import { DiffDialog, type Side } from './components/DiffDialog';
 import { FixAllDialog } from './components/FixAllDialog';
 import { FilesPanel } from './components/FilesPanel';
-import { GitPanel } from './components/GitPanel';
+import { GitPanel, GitSettingsDialog } from './components/GitPanel';
 import { HelpPanel } from './components/HelpPanel';
 import { Inspector } from './components/Inspector';
 import { ProblemsPanel } from './components/ProblemsPanel';
@@ -37,6 +37,7 @@ import { PromoteDialog } from './components/PromoteDialog';
 import { RegistryPage } from './components/RegistryPage';
 import { ResultBanner } from './components/ResultBanner';
 import { SchemaOptimiser } from './components/SchemaOptimiser';
+import { SettingsDialog } from './components/SettingsDialog';
 import { SchemaPane } from './components/SchemaPane';
 import { Sidebar } from './components/Sidebar';
 import { Splitter } from './components/Splitter';
@@ -52,6 +53,7 @@ import { listKey, useDocuments } from './hooks/use-documents';
 import { useLayout, type PaneKey } from './hooks/use-layout';
 import { useMessages } from './hooks/use-messages';
 import { useNavigation } from './hooks/use-navigation';
+import { usePlaces } from './hooks/use-places';
 import { useRecent } from './hooks/use-recent';
 import { useRegistry } from './hooks/use-registry';
 import { useSchema } from './hooks/use-schema';
@@ -59,6 +61,8 @@ import { useValidation } from './hooks/use-validation';
 import { useSchemaFolder } from './hooks/use-schema-folder';
 import { useWorkspace } from './hooks/use-workspace';
 import { draftLabel, type Draft } from './lib/drafts';
+import { DEFAULT_DATA_FOLDER } from './lib/config';
+import { loadGitSettings, saveGitSettings } from './lib/git/git';
 import { migrate } from './lib/migrate';
 import { applyFixes, fixFor, type Fix } from './lib/fix-all';
 import { saveLocalFile } from './lib/files';
@@ -66,6 +70,7 @@ import { groupProblems } from './lib/problem-groups';
 import { exportedErrors, exportName, exportText, type ExportKind } from './lib/results-json';
 import { usagesOf } from './lib/refs';
 import { checkCatalog, needsAttention } from './lib/registry';
+import { joinPath } from './lib/places';
 import { generateSample } from './lib/sample';
 import { loadSession, nothingOpen, rememberList, type Session } from './lib/session';
 import { count, fileName, pretty } from './lib/text';
@@ -87,7 +92,8 @@ export default function App() {
   const { page, setPage, dialog, setDialog, theme, narrow, visible } = layout;
   const folder = useWorkspace(notify, () => layout.showSide('files'));
   const { workspace, wsNeedsAccess, wsFiles, wsReady } = folder;
-  const registry = useRegistry(notify);
+  const places = usePlaces();
+  const registry = useRegistry(notify, places.places.registry);
 
   const schemaFolder = useSchemaFolder(folder, registry, messages);
 
@@ -130,6 +136,7 @@ export default function App() {
   const air = useAirlines({ active: page === 'airlines', docs, schema, check, folder, messages });
   const several = useCheckFiles({ workspace, files: wsFiles, registry, schemaFolder, docs, messages });
   const [showSplit, setShowSplit] = useState(false);          // off again on the next visit
+  const [gitSeen, setGitSeen] = useState(0);                 // counts changes to the Git settings made outside the Git panel
   const [startVisit, setStartVisit] = useState(0);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [migrating, setMigrating] = useState<{ to: Draft; switchOnly: boolean } | null>(null);
@@ -145,7 +152,8 @@ export default function App() {
   const dataName = dataPath ? fileName(dataPath) : hasData ? 'Unsaved data' : 'No data';
   const { released } = docs.schema;
   const schemaName = released ? `${released.schema} ${released.version}` : fileName(docs.schema.path ?? docs.schema.name);
-  const suggestRegistry = workspace && wsReady && workspace.files.some((f) => /^([^/]+\/)?registry\/catalog\.json$/.test(f.path)) ? workspace : null;
+  const catalogPath = joinPath(places.places.registry, 'catalog.json');
+  const suggestRegistry = workspace && wsReady && workspace.files.some((f) => f.path === catalogPath || f.path.split('/').slice(1).join('/') === catalogPath) ? workspace : null;
 
   // Autosave starts again when a value of the session changes, so this one is kept between renders.
   const { path: docPath, name: docName, from: docFrom, outside } = docs.schema;
@@ -192,6 +200,27 @@ export default function App() {
       setPage('registry');
 
     }
+
+  };
+
+  // Without a data folder yet, the one in the root folder is used too.
+  const chooseRoot = () => messages.attempt(async () => {
+
+    const root = await registry.choose();
+    const data = root && !workspace ? await root.folder(DEFAULT_DATA_FOLDER) : null;
+
+    if (data) {
+
+      await data.scan();
+      await folder.switchFolder(data);
+
+    }
+
+  });
+
+  const closeSettings = () => {
+
+    setDialog(null); setGitSeen((n) => n + 1);
 
   };
 
@@ -406,7 +435,7 @@ export default function App() {
         {layout.sideOpen && <Sidebar tab={layout.sideTab} inUse={layout.sideUsed} onUse={layout.onUseSide} onTab={layout.setSideTab} onClose={() => layout.setSideOpen(false)} panels={{
           inspector: () => <Inspector key={nav.selected.id} usages={usagesOf(schema.value, nav.selected.path)} node={nav.selected} value={schema.value} draft={docs.draft} readOnly={!schema.syntaxOk}
             apply={nav.apply} onSelectPath={(p) => nav.selectPath(p)} onHelp={nav.openHelp} onGoToRef={nav.goToRef} onShowInCode={(p) => nav.selectPath(p, true)} />,
-          git: () => <GitPanel workspace={workspace} ready={wsReady} docPath={docs.schema.path} unsaved={docs.dirty.schema || (docs.dirty.data && !!docs.data.path)} onSave={docs.saveAll}
+          git: () => <GitPanel key={gitSeen} workspace={workspace} ready={wsReady} docPath={docs.schema.path} unsaved={docs.dirty.schema || (docs.dirty.data && !!docs.data.path)} onSave={docs.saveAll}
             onFolderChanged={docs.reloadFromDisk} notify={notify} onCompare={(c, text) => compare(`${c.oid.slice(0, 7)} · ${c.message.split('\n')[0]}`, text)}
             onRestore={(c, text) => {
 
@@ -431,6 +460,17 @@ export default function App() {
 
         }} />}
       {dialog === 'save-data' && workspace && <SaveDialog kind="data" workspace={workspace} initial={docs.data.path ?? ''} onSave={(path, ws) => docs.saveAs('data', path, ws)} onClose={() => setDialog(null)} />}
+      {dialog === 'settings' && <SettingsDialog root={registry} suggest={suggestRegistry} registryDirty={registryDirty} schemas={schemaFolder} places={places} onChooseRoot={chooseRoot} attempt={messages.attempt} onClose={closeSettings}
+        data={{ label: workspace?.name ?? '', files: wsFiles.filter((f) => f.kind === 'data').length, needsAccess: wsNeedsAccess, onChoose: folder.openFolder, onReconnect: folder.reconnectFolder }} />}
+      {dialog === 'git-settings' && <GitSettingsDialog initial={loadGitSettings()} onClose={closeSettings} onSave={(s) => {
+
+        saveGitSettings(s); closeSettings();
+
+      }} onForget={() => {
+
+        saveGitSettings({ ...loadGitSettings(), token: '' }); closeSettings();
+
+      }} />}
       {dialog === 'infer' && <InferDialog dataText={docs.data.text} draft={docs.draft} onApply={docs.newInferred} onClose={() => setDialog(null)} />}
       {dialog === 'optimise' && <SchemaOptimiser name={schemaName} notify={notify} onClose={() => setDialog(null)}
         request={{ schemaText: docs.schema.text, dataText: docs.data.text, listId, draft: docs.draft, externals: check.externals, baseUri: schema.baseUri }}

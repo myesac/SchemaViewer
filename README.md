@@ -23,6 +23,15 @@ Schemas and data are files in a folder on your own computer. Choose **File › O
 - A data file over about 500 KB is not kept in the browser between visits; it is read from the folder again.
 - Opening local folders needs Chrome or Edge. In other browsers, Open and Download work with single files.
 
+### Settings
+**Settings** (the cog in the top bar) **› Folders and repository** shows every folder the app uses, with what was found in it:
+- **Root**: the folder with the repository, usually `adf-schemas`. Choose this one first; the others are then found in it.
+- **Change candidates**, **Released schemas** and **Registry**: folders inside the root, `change-candidates`, `venue-definition-schemas` and `registry` unless you choose others.
+- **Data** and **Schemas**: these can be anywhere on the computer.
+- **Git repository**: the GitHub address that is offered for cloning.
+
+A change is used at once and remembered in this browser. Folders and files are not moved or renamed.
+
 ## Git
 The **Git** tab in the sidebar works with GitHub from the browser:
 - **Repository root**: the address before the repository name, e.g. `https://github.com/owner/`. Change it in Git settings (the cog in the Git tab); it is remembered in this browser and used for new clones.
