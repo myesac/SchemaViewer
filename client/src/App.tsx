@@ -124,7 +124,7 @@ export default function App() {
   const catalog = registry.file?.catalog;
   const registryTodo = useMemo(() => (catalog ? needsAttention(checkCatalog(catalog, registry.missing)).length : 0), [catalog, registry.missing]);
   const air = useAirlines({ active: page === 'airlines', docs, schema, check, folder, messages });
-  const several = useCheckFiles({ workspace, registry, docs, messages });
+  const several = useCheckFiles({ workspace, files: wsFiles, registry, docs, messages });
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [migrating, setMigrating] = useState<{ to: Draft; switchOnly: boolean } | null>(null);
   const [diff, setDiff] = useState<{ title: string; left: Side; right: Side } | null>(null);
@@ -347,7 +347,7 @@ export default function App() {
         setPage('work'); nav.focusPanel('schema');
 
       }} onSave={() => docs.save('schema')} onPromote={() => openRegistry('promote')} />}
-      {page === 'files' && <CheckFilesPage {...folderProps} several={several} registry={registry} unsaved={docs.dirty.schema ? docs.schema.path : undefined}
+      {page === 'files' && <CheckFilesPage {...folderProps} several={several} unsaved={docs.dirty.schema ? docs.schema.path : undefined}
         onOpen={(path, use) => docs.startCheck({ path, name: fileName(path) }, use.value)} />}
       {registrySeen.current && <RegistryPage reg={registry} suggest={suggestRegistry} active={page === 'registry'} theme={theme} onDirty={setRegistryDirty} onOpenVersion={docs.openVersion}
         confirm={async (title, message, confirmLabel) => await askUser({ title, message, confirmLabel, danger: true }) === 'confirm'} />}

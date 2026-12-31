@@ -12,25 +12,22 @@
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Braces, CircleCheck, CircleX, Download, RefreshCw, Search, Undo2, WandSparkles } from 'lucide-react';
 import type { CheckFiles, PickedSchema } from '../hooks/use-check-files';
-import type { RegistryState } from '../hooks/use-registry';
+import { folderOf } from '../lib/last-files';
 import { count, fileName } from '../lib/text';
 import type { FileCause, FileResult } from '../lib/check-files';
 import { MAX_FILES, type WorkspaceFile } from '../lib/workspace';
 import { FixAllDialog } from './FixAllDialog';
 import { Names } from './Names';
-import { FolderGate, OptionList, schemaOptions, type GateProps } from './StartPage';
+import { FolderGate, OptionList, type GateProps } from './StartPage';
 
 interface Props extends GateProps {
   several:  CheckFiles;
-  registry: RegistryState;
   unsaved?: string;                    // the path of the schema in the editor, when it has changes that are not saved
   onOpen(path: string, schema: PickedSchema): void;
 }
 
 // ── Constants ──────────────────────────────────────────────
 const MAX_CAUSES = 12;
-
-const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
 
 // ── Page ───────────────────────────────────────────────────
 export function CheckFilesPage(p: Props) {
@@ -50,7 +47,7 @@ export function CheckFilesPage(p: Props) {
 }
 
 // ── Choosing ───────────────────────────────────────────────
-function Choose({ several: s, files, registry, workspace, unsaved, onOpenFolder }: Props) {
+function Choose({ several: s, files, workspace, unsaved, onOpenFolder }: Props) {
 
   const data = files.filter((f) => f.kind === 'data');
   const picked = s.picked.filter((x) => data.some((f) => f.path === x));       // a file can be gone by now
@@ -60,9 +57,10 @@ function Choose({ several: s, files, registry, workspace, unsaved, onOpenFolder 
       <p className="hint">Files in “{workspace!.name}” · <button className="link" onClick={onOpenFolder}>use another folder</button>{workspace!.truncated && ` · only the first ${MAX_FILES.toLocaleString()} JSON files are listed`}</p>
       <div className="start-lists">
         <TickList files={data} picked={picked} onPick={s.setPicked} />
-        <OptionList title="2. The schema to check them with" icon={<Braces size={14} />} options={schemaOptions(files, registry)} picked={s.schema?.id}
+        <OptionList title="2. The schema to check them with" icon={<Braces size={14} />} options={s.schemas} picked={s.schema?.id}
           none="There are no schemas in this folder. Create one from your data first." onPick={s.setSchema} />
       </div>
+      {s.asLast && <p className="hint">Ticked as last time, with the new files in folders that were ticked completely.</p>}
       {unsaved && unsaved === s.schema?.id && <p className="hint">This schema has changes that are not saved. The files are checked with the saved one.</p>}
       <div className="actions"><button className="primary" disabled={!picked.length || !s.schema || !!s.busy} onClick={() => s.run(picked, s.schema!)}>{s.busy || (picked.length ? `Check ${count(picked.length, 'file')}` : 'Check the files')} <ArrowRight size={14} /></button></div>
     </>

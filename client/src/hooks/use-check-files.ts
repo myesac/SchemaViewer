@@ -11,13 +11,14 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useState } from 'react';
-import type { SchemaChoice } from '../components/StartPage';
+import { useMemo, useState } from 'react';
+import { schemaOptions, type SchemaChoice } from '../components/StartPage';
 import type { SchemaToCheck } from '../lib/airline-files';
 import type { FilesCheck, FilesToCheck } from '../lib/check-files';
 import { detectDraft } from '../lib/drafts';
 import { saveLocalFile } from '../lib/files';
 import { applyFixes, type Change } from '../lib/fix-all';
+import { loadLast, saveLast, tickedAgain } from '../lib/last-files';
 import { baseUriFor, loadExternals } from '../lib/refs';
 import { csvName } from '../lib/results-csv';
 import { rememberedList } from '../lib/session';
@@ -25,7 +26,7 @@ import { count, plain } from '../lib/text';
 import { parseJson } from '../lib/validator';
 import { runWorker } from '../lib/worker-run';
 import { writeTexts, type TextChange } from '../lib/write-texts';
-import type { Workspace } from '../lib/workspace';
+import type { Workspace, WorkspaceFile } from '../lib/workspace';
 import { listKey, type Documents } from './use-documents';
 import type { useMessages } from './use-messages';
 import type { RegistryState } from './use-registry';
@@ -35,24 +36,32 @@ export type CheckFiles = ReturnType<typeof useCheckFiles>;
 
 export interface PickedSchema { id: string; name: string; value: SchemaChoice }
 
-interface Input { workspace: Workspace | null; registry: RegistryState; docs: Documents; messages: ReturnType<typeof useMessages> }
+interface Input { workspace: Workspace | null; files: WorkspaceFile[]; registry: RegistryState; docs: Documents; messages: ReturnType<typeof useMessages> }
 
 // ── Hook ───────────────────────────────────────────────────
-export function useCheckFiles({ workspace, registry, docs, messages }: Input) {
+export function useCheckFiles({ workspace, files: inFolder, registry, docs, messages }: Input) {
 
   const { attempt, notify } = messages;
   const [of, setOf] = useState(workspace);                 // the folder that what follows is about
-  const [picked, setPicked] = useState<string[]>([]);
-  const [schema, setSchema] = useState<PickedSchema>();
+  const [ticked, setPicked] = useState<string[] | null>(null);       // null = as last time
+  const [chosen, setSchema] = useState<PickedSchema>();
   const [busy, setBusy] = useState('');
   const [done, setDone] = useState<(FilesCheck & { schema: PickedSchema; texts: Map<string, string>; at: number }) | null>(null);
   const [saved, setSaved] = useState<{ changes: TextChange[]; places: number } | null>(null);      // the last correction, to put back
 
   if (of !== workspace) {
 
-    setOf(workspace); setPicked([]); setSchema(undefined); setDone(null); setSaved(null);
+    setOf(workspace); setPicked(null); setSchema(undefined); setDone(null); setSaved(null);
 
   }
+
+  // What was checked last in this folder is ticked again, so that a regular check takes one click.
+  const dataPaths = useMemo(() => inFolder.filter((f) => f.kind === 'data').map((f) => f.path), [inFolder]);
+  const last = useMemo(() => (workspace ? loadLast(workspace.name) : null), [workspace]);
+  const again = useMemo(() => (last ? tickedAgain(last, dataPaths) : []), [last, dataPaths]);
+  const schemas = useMemo(() => schemaOptions(inFolder, registry), [inFolder, registry]);
+  const picked = ticked ?? again;
+  const schema: PickedSchema | undefined = chosen ?? schemas.find((o) => o.id === last?.schema);
 
   const readSchema = async (ws: Workspace, choice: SchemaChoice): Promise<SchemaToCheck> => {
 
@@ -69,6 +78,12 @@ export function useCheckFiles({ workspace, registry, docs, messages }: Input) {
     if (!workspace || busy) {
 
       return;
+
+    }
+
+    if (!done) {
+
+      setPicked(paths); setSchema(use); saveLast(workspace.name, paths, dataPaths, use.id);
 
     }
 
@@ -150,7 +165,7 @@ export function useCheckFiles({ workspace, registry, docs, messages }: Input) {
 
   };
 
-  const again = () => {
+  const chooseOthers = () => {
 
     setDone(null); setSaved(null);
 
@@ -166,6 +181,6 @@ export function useCheckFiles({ workspace, registry, docs, messages }: Input) {
 
   });
 
-  return { picked, setPicked, schema, setSchema, busy, done, run, again, exportCsv, saved, fix, putBack };
+  return { picked, setPicked, asLast: !ticked && picked.length > 0, schemas, schema, setSchema, busy, done, run, again: chooseOthers, exportCsv, saved, fix, putBack };
 
 }
