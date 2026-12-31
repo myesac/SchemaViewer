@@ -495,9 +495,13 @@ input {
     outline-offset: -2px;
 }
 
+.problems-tabs button.compare-btn {
+    margin-left: auto;
+}
+
+.problems-tabs button.compare-btn,
 .problems-tabs button.export {
     align-self: center;
-    margin-left: auto;
     border: 0;
     border-radius: 6px;
 }
@@ -3538,6 +3542,34 @@ button.small {
 
 .cause-row .fix {
     flex: none;
+}
+
+.compare p {
+    margin: 0;
+}
+
+.compare-parts {
+    display: grid;
+    gap: 10px;
+    max-height: 45vh;
+    overflow: auto;
+}
+
+.compare-parts summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.compare-parts .causes {
+    margin: 8px 0 0 14px;
+}
+
+.compare-fresh strong {
+    color: var(--err);
+}
+
+.compare-fixed strong {
+    color: var(--ok);
 }
 
 .fix-all p {

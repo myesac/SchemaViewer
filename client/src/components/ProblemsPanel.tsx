@@ -10,7 +10,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { AlertTriangle, BookOpen, ChevronDown, ChevronRight, CircleCheck, CircleX, Crosshair, Download, WandSparkles } from 'lucide-react';
+import { AlertTriangle, BookOpen, ChevronDown, ChevronRight, CircleCheck, CircleX, Crosshair, Download, GitCompare, WandSparkles } from 'lucide-react';
 import { canFixAll } from '../lib/fix-all';
 import { getKeyword } from '../lib/keywords';
 import type { ProblemGroup } from '../lib/problem-groups';
@@ -31,6 +31,7 @@ interface Props {
   groups: ProblemGroup[];          // the data problems by cause
   compact?: boolean;               // nothing to list: show the result beside the tabs
   onExport(): void;
+  onCompare(): void;
   onFixAll(g: ProblemGroup): void;
   canExport: boolean;              // the data errors belong to the data as it is now
   current?: string;                // id of the data problem last jumped to
@@ -39,7 +40,7 @@ interface Props {
 // Rows shown at first; the rest are added on request, to keep a long list quick.
 const PAGE = 200;
 
-export function ProblemsPanel({ result, checking, tab, onTab, onSchemaProblem, onDataProblem, onShowRule, onExplain, onForget, hasData, noSchema, groups, compact, onExport, onFixAll, canExport, current }: Props) {
+export function ProblemsPanel({ result, checking, tab, onTab, onSchemaProblem, onDataProblem, onShowRule, onExplain, onForget, hasData, noSchema, groups, compact, onExport, onCompare, onFixAll, canExport, current }: Props) {
 
   const [shown, setShown] = useState(PAGE);
   const box = useRef<HTMLDivElement>(null);
@@ -123,6 +124,7 @@ export function ProblemsPanel({ result, checking, tab, onTab, onSchemaProblem, o
             Data validation <Count n={result.dataErrors} err />
           </button>
         </div>
+        {tab === 'data' && hasData && result.dataValid !== null && <button className="ghost small compare-btn" disabled={checking} title="See what is fixed, new or still there since an earlier version" onClick={onCompare}><GitCompare size={13} /> Compare…</button>}
         {tab === 'data' && result.dataProblems.length > 0 && <button className="ghost small export" disabled={!canExport} title="Save the errors as a file for Excel" onClick={onExport}><Download size={13} /> Export CSV</button>}
         {compact && list.length === 0 && <Empty checking={checking} tab={tab} result={result} hasData={hasData} noSchema={noSchema} />}
       </div>

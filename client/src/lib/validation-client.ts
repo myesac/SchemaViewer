@@ -181,8 +181,9 @@ export function createValidationClient(onResult: (r: ValidationResult, of: Check
 
   //
   // Checks the newest request once more and lists every error, however many there are.
+  // @param otherData - check this data in place of the data in the request
   //
-  const listAll = () => new Promise<ValidationResult>((resolve, reject) => {
+  const listAll = (otherData?: string) => new Promise<ValidationResult>((resolve, reject) => {
 
     if (!last) {
 
@@ -190,7 +191,7 @@ export function createValidationClient(onResult: (r: ValidationResult, of: Check
 
     }
 
-    const [schemaText, dataText, draft, externals, baseUri, listId] = last;
+    const [schemaText, lastData, draft, externals, baseUri, listId] = last, dataText = otherData ?? lastData;
 
     if (!worker) {
 

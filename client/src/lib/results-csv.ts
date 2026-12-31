@@ -5,6 +5,7 @@
 //  Purpose: The errors in the data as a CSV file, to send to whoever owns the data.
 //
 //  Exported API:
+//   • placeText()                  → string
 //   • resultsCsv()                 → string
 //   • csvName()                    → string
 // ----------------------------------------------------------------------------------
@@ -33,7 +34,7 @@ function cell(v: string | number): string {
 }
 
 // For people: /risks/0/category → risks[0].category
-const placeText = (pointer: string) => decodePointer(pointer).reduce((out, s) => (/^\d+$/.test(s) ? `${out}[${s}]` : out ? `${out}.${s}` : s), '');
+export const placeText = (pointer: string) => decodePointer(pointer).reduce((out, s) => (/^\d+$/.test(s) ? `${out}[${s}]` : out ? `${out}.${s}` : s), '');
 
 // ── The file ───────────────────────────────────────────────
 //

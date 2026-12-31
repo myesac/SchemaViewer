@@ -21,6 +21,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { FolderOpen, X } from 'lucide-react';
 import { AirlinePage } from './components/AirlinePage';
 import { CommandPalette } from './components/CommandPalette';
+import { CompareDialog } from './components/CompareDialog';
 import { DataPane } from './components/DataPane';
 import { DesignPane } from './components/DesignPane';
 import { ConfirmDialog, NewDialog, SaveDialog } from './components/Dialogs';
@@ -245,6 +246,7 @@ export default function App() {
 
   });
 
+  const [comparing, setComparing] = useState(false);
   const [fixing, setFixing] = useState<{ fix: Fix; message: string } | null>(null);
   const canExport = check.current && result.dataProblems.length > 0;
 
@@ -353,7 +355,7 @@ export default function App() {
           <div style={{ height: check.compact ? undefined : problemsH }} className={`problems-wrap ${check.compact ? 'compact' : ''}`}>
             <ProblemsPanel result={result} checking={check.checking} tab={layout.tab} onTab={layout.setTab} hasData={hasData} noSchema={schema.none} compact={check.compact} current={nav.currentError}
               groups={check.groups}
-              onSchemaProblem={nav.revealSchema} onDataProblem={nav.revealData} onShowRule={nav.showRule} onExplain={nav.openHelp} onForget={nav.forgetError} canExport={canExport} onExport={exportErrors} onFixAll={(g) => {
+              onSchemaProblem={nav.revealSchema} onDataProblem={nav.revealData} onShowRule={nav.showRule} onExplain={nav.openHelp} onForget={nav.forgetError} canExport={canExport} onExport={exportErrors} onCompare={() => setComparing(true)} onFixAll={(g) => {
 
                 const fix = fixFor(g, schema.value, docs.data.text);
                 fix ? setFixing({ fix, message: g.message }) : notify('This cannot be corrected in one go', 'err');
@@ -424,6 +426,13 @@ export default function App() {
         onApply={(value, to) => {
 
           docs.setDraft(to); docs.setText('schema', pretty(value)); setMigrating(null); nav.clearSelection(); notify(`Migrated to ${draftLabel(to)}`);
+
+        }} />}
+      {comparing && <CompareDialog dataName={docs.data.path ? fileName(docs.data.path) : 'the open data'} files={wsReady ? wsFiles.filter((f) => f.kind === 'data') : []}
+        read={(path) => workspace!.read(path)} checkOther={check.checkOther} allProblems={check.allProblems} onClose={() => setComparing(false)}
+        onProblem={(p) => {
+
+          setComparing(false); nav.revealData(p);
 
         }} />}
       {fixing && <FixAllDialog {...fixing} text={docs.data.text} unlisted={result.dataErrors > result.dataProblems.length} onClose={() => setFixing(null)}

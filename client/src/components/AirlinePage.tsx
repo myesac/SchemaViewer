@@ -16,6 +16,7 @@ import type { Airlines } from '../hooks/use-airlines';
 import { count, fileName } from '../lib/text';
 import type { InferOptions } from '../lib/infer';
 import type { SplitPlan } from '../lib/airline-files';
+import { Names } from './Names';
 import { FolderGate, OptionList, fileOption, type GateProps } from './StartPage';
 import { InferFields } from './ToolDialogs';
 
@@ -33,7 +34,6 @@ type State = 'done' | 'now' | 'later' | 'failed';
 
 // ── Constants ──────────────────────────────────────────────
 const MAX_CAUSES = 12;
-const MAX_NAMES = 12;
 
 // ── Page ───────────────────────────────────────────────────
 export function AirlinePage(p: Props) {
@@ -187,20 +187,6 @@ function Steps({ air, plan, schemaName, schemaPath, onEdit, onSave, onPromote }:
         {mine && <div className="btn-row"><button className={main(4)} disabled={!!busy || !passed || !saved || !plan.ready} title={passed && saved ? undefined : 'First, every file has to match and the schema has to be saved'} onClick={onPromote}><Rocket size={14} /> Promote…</button></div>}
       </Step>
     </ol>
-  );
-
-}
-
-// Some names, with the rest behind a button.
-function Names({ names, onPick }: { names: string[]; onPick?(name: string): void }) {
-
-  const [all, setAll] = useState(false);
-  const shown = all ? names : names.slice(0, MAX_NAMES);
-  return (
-    <span className="names">
-      {shown.map((n, i) => <span key={n}>{onPick ? <button className="link" onClick={() => onPick(n)}>{n}</button> : n}{i < shown.length - 1 && ', '}</span>)}
-      {shown.length < names.length && <> <button className="link" onClick={() => setAll(true)}>and {names.length - shown.length} more</button></>}
-    </span>
   );
 
 }
