@@ -59,7 +59,7 @@ import { useValidation } from './hooks/use-validation';
 import { useWorkspace } from './hooks/use-workspace';
 import { draftLabel, type Draft } from './lib/drafts';
 import { migrate } from './lib/migrate';
-import { fixFor, type Fix } from './lib/fix-all';
+import { applyFixes, fixFor, type Fix } from './lib/fix-all';
 import { saveLocalFile } from './lib/files';
 import { csvName, resultsCsv } from './lib/results-csv';
 import { usagesOf } from './lib/refs';
@@ -67,6 +67,7 @@ import { checkCatalog, needsAttention } from './lib/registry';
 import { generateSample } from './lib/sample';
 import { loadSession, nothingOpen, rememberList, type Session } from './lib/session';
 import { count, fileName, pretty } from './lib/text';
+import { parseJson } from './lib/validator';
 import { isFolderAccessSupported } from './lib/workspace';
 
 // ── Constants ──────────────────────────────────────────────
@@ -123,7 +124,7 @@ export default function App() {
   const catalog = registry.file?.catalog;
   const registryTodo = useMemo(() => (catalog ? needsAttention(checkCatalog(catalog, registry.missing)).length : 0), [catalog, registry.missing]);
   const air = useAirlines({ active: page === 'airlines', docs, schema, check, folder, messages });
-  const several = useCheckFiles({ workspace, registry, draft: docs.draft, messages });
+  const several = useCheckFiles({ workspace, registry, docs, messages });
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [migrating, setMigrating] = useState<{ to: Draft; switchOnly: boolean } | null>(null);
   const [diff, setDiff] = useState<{ title: string; left: Side; right: Side } | null>(null);
@@ -374,7 +375,7 @@ export default function App() {
               groups={check.groups}
               onSchemaProblem={nav.revealSchema} onDataProblem={nav.revealData} onShowRule={nav.showRule} onExplain={nav.openHelp} onForget={nav.forgetError} canExport={canExport} onExport={exportErrors} onCompare={() => setComparing(true)} onFixAll={(g) => {
 
-                const fix = fixFor(g, schema.value, docs.data.text);
+                const fix = fixFor(g, schema.value, parseJson(docs.data.text).value);
                 fix ? setFixing({ fix, message: g.message }) : notify('This cannot be corrected in one go', 'err');
 
               }} />
@@ -452,11 +453,11 @@ export default function App() {
           setComparing(false); nav.revealData(p);
 
         }} />}
-      {fixing && <FixAllDialog {...fixing} text={docs.data.text} unlisted={result.dataErrors > result.dataProblems.length} onClose={() => setFixing(null)}
-        onApply={(text, places) => {
+      {fixing && <FixAllDialog {...fixing} unlisted={result.dataErrors > result.dataProblems.length} onClose={() => setFixing(null)}
+        onApply={(changes) => {
 
-          history.change(text); setFixing(null);
-          notify(`Changed ${count(places, 'place')}. Save to keep it, or press Ctrl+Z in the data to go back.`);
+          history.change(applyFixes(docs.data.text, changes)); setFixing(null);
+          notify(`Changed ${count(changes.length, 'place')}. Save to keep it, or press Ctrl+Z in the data to go back.`);
 
         }} />}
       {messages.ask && <ConfirmDialog ask={messages.ask} />}

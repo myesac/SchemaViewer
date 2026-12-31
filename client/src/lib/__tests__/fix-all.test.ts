@@ -30,7 +30,7 @@ const text = JSON.stringify(data, null, 2);
 const list = findSampleLists(data).find((l) => l.label.endsWith('airlines'))!.id;
 const check = (t: string) => validateAll(JSON.stringify(schema), t, '2020-12', undefined, undefined, list);
 const groups = groupProblems(check(text).dataProblems);
-const fix = (part: string, where = '') => fixFor(groups.find((g) => g.message.includes(part) && g.where === where)!, schema, text);
+const fix = (part: string, where = '') => fixFor(groups.find((g) => g.message.includes(part) && g.where === where)!, schema, data);
 
 // ── Tests ──────────────────────────────────────────────────
 describe('fixFor', () => {
@@ -56,9 +56,9 @@ describe('fixFor', () => {
 
     expect(fix('"old"')).toMatchObject({ remove: true, rows: [{ now: 1 }, { now: { a: 1 } }, { now: 2 }] });
     const [g] = groupProblems(validateAll('{"minItems":2}', '[1]', '2020-12').dataProblems);
-    expect(fixFor(g, { minItems: 2 }, '[1]')).toBeNull();
+    expect(fixFor(g, { minItems: 2 }, [1])).toBeNull();
     const [root] = groupProblems(validateAll('{"type":"object"}', '[1]', '2020-12').dataProblems);
-    expect(fixFor(root, { type: 'object' }, '[1]')).toBeNull();
+    expect(fixFor(root, { type: 'object' }, [1])).toBeNull();
 
   });
 
@@ -84,7 +84,7 @@ describe('applyFixes', () => {
   const change = (t: string, part: string, where: string, value?: unknown) => {
 
     const g = groupProblems(check(t).dataProblems).find((x) => x.message.includes(part) && x.where === where)!;
-    return applyFixes(t, fixFor(g, schema, t)!.rows.map(({ place }) => (value === undefined ? { place } : { place, value })));
+    return applyFixes(t, fixFor(g, schema, JSON.parse(t))!.rows.map(({ place }) => (value === undefined ? { place } : { place, value })));
 
   };
 

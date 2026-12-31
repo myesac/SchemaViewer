@@ -6,8 +6,9 @@
 //           property the schema does not allow.
 //
 //  Exported API:
-//   • Fix, FixRow, FixInput        → interfaces
+//   • Fix, FixRow, FixInput, Change → interfaces
 //   • canFixAll()                  → boolean
+//   • rowsFor()                    → FixRow[]
 //   • fixFor()                     → Fix | null
 //   • readInput()                  → { value } | { error } | null
 //   • applyFixes()                 → string
@@ -27,6 +28,7 @@ import { parseJson, type Problem } from './validator';
 export type FixInput = { kind: 'choice'; options: unknown[] } | { kind: 'number'; integer: boolean } | { kind: 'text' } | { kind: 'json' };
 
 export interface FixRow {
+  file?: string;                       // its path, when several files are corrected
   place: string;                       // JSON Pointer to the value
   name:  string;                       // the entry, and the place in it when there can be several
   now:   unknown;                      // the value now; undefined = there is none
@@ -39,6 +41,9 @@ export interface Fix {
   suggest: string;                     // a first value, as it would be typed; '' = none
   rows:    FixRow[];
 }
+
+// One place to change; without a value the property is removed.
+export interface Change { file?: string; place: string; value?: unknown }
 
 // ── Which causes ───────────────────────────────────────────
 const MISSING = ['required', 'dependentRequired', 'dependencies'];
@@ -99,21 +104,11 @@ export function canFixAll({ problems: [first] }: ProblemGroup): boolean {
 }
 
 //
-// @param text - the data the problems were found in
-// @returns {Fix | null} - null when the cause cannot be corrected by setting or removing one value
+// The places of a cause, each once.
+// @param value - the data the problems were found in
 //
-export function fixFor(group: ProblemGroup, schema: unknown, text: string): Fix | null {
+export function rowsFor(group: ProblemGroup, value: unknown): FixRow[] {
 
-  const [first] = group.problems;
-  const remove = NOT_ALLOWED.includes(first.keyword ?? '');
-
-  if (!canFixAll(group)) {
-
-    return null;
-
-  }
-
-  const { value } = parseJson(text);
   const rows = new Map<string, FixRow>();
 
   for (const p of group.problems) {
@@ -126,10 +121,29 @@ export function fixFor(group: ProblemGroup, schema: unknown, text: string): Fix 
 
   }
 
+  return [...rows.values()];
+
+}
+
+//
+// @param value - the data the problems were found in
+// @returns {Fix | null} - null when the cause cannot be corrected by setting or removing one value
+//
+export function fixFor(group: ProblemGroup, schema: unknown, value: unknown): Fix | null {
+
+  const [first] = group.problems;
+  const remove = NOT_ALLOWED.includes(first.keyword ?? '');
+
+  if (!canFixAll(group)) {
+
+    return null;
+
+  }
+
   const rule = remove ? {} : ruleFor(first, schema), input = inputFor(rule);
   const types = typesOf(rule);
   const sample = input.kind === 'json' && (types.includes('object') || types.includes('array')) ? JSON.stringify(generateSample(schema, rule, { mode: 'required' })) : '';
-  return { remove, what: first.about ?? decodePointer(first.path).at(-1)!, input, rows: [...rows.values()],
+  return { remove, what: first.about ?? decodePointer(first.path).at(-1)!, input, rows: rowsFor(group, value),
     suggest: input.kind === 'choice' && input.options.length === 1 ? JSON.stringify(input.options[0]) : sample };
 
 }
@@ -188,7 +202,7 @@ function indentAt(text: string, offset: number): string | null {
 // Makes all changes in one go. The rest of the text keeps its layout.
 // @param changes - the places, each in another object or list; without a value the property is removed
 //
-export function applyFixes(text: string, changes: { place: string; value?: unknown }[]): string {
+export function applyFixes(text: string, changes: Change[]): string {
 
   const { tree } = parseJson(text);
   const edits: { at: number; length: number; text: string }[] = [];

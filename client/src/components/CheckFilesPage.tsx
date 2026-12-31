@@ -10,12 +10,13 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, Braces, CircleCheck, CircleX, Download, RefreshCw, Search } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Braces, CircleCheck, CircleX, Download, RefreshCw, Search, Undo2, WandSparkles } from 'lucide-react';
 import type { CheckFiles, PickedSchema } from '../hooks/use-check-files';
 import type { RegistryState } from '../hooks/use-registry';
 import { count, fileName } from '../lib/text';
-import type { FileResult } from '../lib/check-files';
+import type { FileCause, FileResult } from '../lib/check-files';
 import { MAX_FILES, type WorkspaceFile } from '../lib/workspace';
+import { FixAllDialog } from './FixAllDialog';
 import { Names } from './Names';
 import { FolderGate, OptionList, schemaOptions, type GateProps } from './StartPage';
 
@@ -131,6 +132,7 @@ const resultText = (f: FileResult) => f.note ?? (f.entries ? `${f.entries.total 
 function Results({ several: s, done, onOpen }: Props & { done: NonNullable<CheckFiles['done']> }) {
 
   const { files, causes, schema } = done;
+  const [fixing, setFixing] = useState<FileCause | null>(null);
   const wrong = files.filter((f) => !f.ok);
   // Only the name, unless two of the files have the same one.
   const twice = new Set(files.map((f) => fileName(f.path)).filter((n, i, all) => all.indexOf(n) !== i));
@@ -148,12 +150,14 @@ function Results({ several: s, done, onOpen }: Props & { done: NonNullable<Check
         <button disabled={!!s.busy} onClick={() => s.run(files.map((f) => f.path), schema)}><RefreshCw size={14} /> {s.busy || 'Check again'}</button>
         {wrong.length > 0 && <button disabled={!!s.busy} onClick={s.exportCsv}><Download size={14} /> Export CSV</button>}
       </div>
+      {s.saved && <p className="files-saved" role="status">Changed {count(s.saved.places, 'place')} in {count(s.saved.changes.length, 'file')} and saved {s.saved.changes.length === 1 ? 'it' : 'them'}. <button disabled={!!s.busy} onClick={s.putBack}><Undo2 size={14} /> Put {s.saved.changes.length === 1 ? 'the file' : 'the files'} back</button></p>}
       {causes.length > 0 && (
         <section className="files-part" aria-labelledby="files-causes">
           <h2 id="files-causes">Causes</h2>
           <ul className="causes">
             {causes.slice(0, MAX_CAUSES).map((c) => (
-              <li key={c.key}><CircleX size={14} /><div><strong>{c.message}</strong>{c.where && <code>{c.where}</code>}<div><Names names={c.names.map(label)} onPick={(_, i) => onOpen(c.names[i], schema)} /></div></div></li>
+              <li key={c.key}><CircleX size={14} /><div><strong>{c.message}</strong>{c.where && <code>{c.where}</code>}<div><Names names={c.names.map(label)} onPick={(_, i) => onOpen(c.names[i], schema)} /></div></div>
+                {c.fix && <button className="small fix" disabled={!!s.busy} aria-label={`Fix all: ${c.message}`} title="Correct this in every file at once" onClick={() => setFixing(c)}><WandSparkles size={13} /> Fix all…</button>}</li>
             ))}
             {causes.length > MAX_CAUSES && <li className="hint">and {count(causes.length - MAX_CAUSES, 'more cause')}, which are in the export</li>}
           </ul>
@@ -175,6 +179,16 @@ function Results({ several: s, done, onOpen }: Props & { done: NonNullable<Check
           </tbody>
         </table>
       </section>
+      {fixing?.fix && <FixAllDialog fix={fixing.fix} message={fixing.message} unlisted={fixing.places > fixing.fix.rows.length} fileLabel={label} busy={s.busy} onClose={() => s.busy || setFixing(null)}
+        onApply={async (changes) => {
+
+          if (await s.fix(changes)) {
+
+            setFixing(null);
+
+          }
+
+        }} />}
     </>
   );
 

@@ -5,13 +5,14 @@
 //  Purpose: Checks several data files with one schema and puts the results together.
 //
 //  Exported API:
-//   • DataFile, FileResult, FilesCheck, FilesToCheck → interfaces
+//   • DataFile, FileCause, FileResult, FilesCheck, FilesToCheck → interfaces
 //   • schemaTrouble()              → string
 //   • checkDataFiles()             → Promise<FilesCheck>
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
 import type { SchemaToCheck } from './airline-files';
+import { fixFor, rowsFor, type Fix } from './fix-all';
 import { groupProblems, type ProblemGroup } from './problem-groups';
 import { resultRows, toCsv, type Row } from './results-csv';
 import { findSampleLists, guessList } from './sample-lists';
@@ -34,11 +35,19 @@ export interface FileResult {
   note?:   string;                     // why it could not be checked
 }
 
+export interface FileCause extends Omit<ProblemGroup, 'problems'> {      // the names are the paths of the files
+  fix:    Fix | null;                  // its first MAX_PLACES places; null = cannot be corrected in one go
+  places: number;                      // how many there are
+}
+
 export interface FilesCheck {
   files:  FileResult[];
-  causes: Omit<ProblemGroup, 'problems'>[];                // the names are the paths of the files
+  causes: FileCause[];
   csv:    string;
 }
+
+// The most rows a table for corrections has.
+const MAX_PLACES = 1_000;
 
 // ── Checking ───────────────────────────────────────────────
 //
@@ -56,6 +65,7 @@ export async function checkDataFiles({ files, schema: s, listId }: FilesToCheck,
 
   const { value } = parseJson(s.text);
   const results: FileResult[] = [], problems: Problem[] = [], rows: Row[] = [];
+  const fixes = new Map<string, { fix: Fix | null; places: number }>();      // by the key of the cause
 
   for (const [i, { path, text }] of files.entries()) {
 
@@ -89,10 +99,31 @@ export async function checkDataFiles({ files, schema: s, listId }: FilesToCheck,
 
       }
 
+      for (const g of groupProblems(r.dataProblems)) {
+
+        let f = fixes.get(g.key);
+
+        if (!f) {
+
+          const fix = fixFor(g, value, data);
+          fixes.set(g.key, f = { fix: fix && { ...fix, rows: [] }, places: 0 });
+
+        }
+
+        if (f.fix) {
+
+          const found = rowsFor(g, data);
+          f.places += found.length;
+          f.fix.rows.push(...found.slice(0, MAX_PLACES - f.fix.rows.length).map((x) => ({ ...x, file: path })));
+
+        }
+
+      }
+
     }
 
   }
 
-  return { files: results, causes: groupProblems(problems).map(({ problems: _, ...c }) => c), csv: toCsv([['File', 'Entry', 'Place', 'Problem', 'Value found', 'Line'], ...rows]) };
+  return { files: results, causes: groupProblems(problems).map(({ problems: _, ...c }) => ({ ...c, ...(fixes.get(c.key) ?? { fix: null, places: 0 }) })), csv: toCsv([['File', 'Entry', 'Place', 'Problem', 'Value found', 'Line'], ...rows]) };
 
 }

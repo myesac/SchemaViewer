@@ -579,6 +579,17 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
 
   };
 
+  // The data file was changed on disk by the app itself.
+  const dataWritten = (path: string, text: string) => {
+
+    if (docs.data.path === path) {
+
+      patch('data', { text, saved: text });
+
+    }
+
+  };
+
   // ── settings of the documents ───────────────────────────
   const switchDraft = (d: Draft) => {
 
@@ -609,7 +620,7 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
   return {
     schema, data, dirty, setText, draft, setDraft, switchDraft, chosenList, chooseList, reloadPath,
     openWsFile, openVersion, openFile, dropFile, newSchema, newFromTemplate, newData, newInferred, newFromFiles, openToCheck, setFrom: (from: string) => patch('schema', { from }), startCheck, openRecent, startCreate, startSample,
-    download, askWhere, save, saveAll, saveAs, reloadFromDisk,
+    download, askWhere, save, saveAll, saveAs, reloadFromDisk, dataWritten,
   };
 
 }

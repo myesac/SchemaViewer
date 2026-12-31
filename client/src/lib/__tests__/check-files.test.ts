@@ -8,9 +8,12 @@
 // ── Imports ─────────────────────────────────────────────
 import { describe, expect, it } from 'vitest';
 import { checkDataFiles } from '../check-files';
+import { applyFixes } from '../fix-all';
+import { writeTexts } from '../write-texts';
+import { fakeFolder } from './fake-folder';
 import { readExport } from '../compare-results';
 import { baseUriFor, loadExternals } from '../refs';
-import type { Workspace } from '../workspace';
+import { Workspace } from '../workspace';
 
 // ── Fixtures ───────────────────────────────────────────────
 const text = JSON.stringify({ type: 'object', required: ['region'], properties: { region: { type: 'string' }, seats: { type: 'integer' } } });
@@ -66,6 +69,48 @@ describe('checkDataFiles', () => {
   it('says what is wrong with the schema', async () => {
 
     await expect(checkDataFiles({ files, schema: { ...schema, text: '{"type":"nope"}' } })).rejects.toThrow('The schema has an error');
+
+  });
+
+});
+
+describe('correcting several files', () => {
+
+  it('has a row for each place in each file, and the changes make the files match', async () => {
+
+    const { causes } = await checkDataFiles({ files, schema });
+    const region = causes.find((c) => c.message.includes('region'))!;
+    expect(region).toMatchObject({ places: 3, fix: { what: 'region', input: { kind: 'text' }, rows: [
+      { file: 'a/bad.json', place: '/region' }, { file: 'b/list.json', place: '/airlines/BAW/region', name: 'BAW' }, { file: 'b/list.json', name: 'KLM' }] } });
+    expect(causes.find((c) => c.message === 'Not valid JSON')!.fix).toBeNull();
+    const text = applyFixes(files[2].text, region.fix!.rows.filter((r) => r.file === 'b/list.json').map((r) => ({ place: r.place, value: 'EU' })));
+    expect((await checkDataFiles({ files: [{ path: 'x', text }], schema })).files[0].ok).toBe(true);
+
+  });
+
+  const folder = () => {
+
+    const f = fakeFolder({ 'a.json': '{\r\n}', 'b.json': '{}' });
+    return { f, ws: new Workspace(f.root as never) };
+
+  };
+
+  it('saves all files, and keeps their line endings', async () => {
+
+    const { f, ws } = folder();
+    await writeTexts(ws, [{ path: 'a.json', before: '{\n}', after: '[\n]' }, { path: 'b.json', before: '{}', after: '[]' }]);
+    expect([f.text('a.json'), f.text('b.json')]).toEqual(['[\r\n]', '[]']);
+
+  });
+
+  it('changes nothing when a file is different by now, or cannot be written', async () => {
+
+    const { f, ws } = folder();
+    await expect(writeTexts(ws, [{ path: 'a.json', before: '{\n}', after: 'x' }, { path: 'b.json', before: 'old', after: 'x' }])).rejects.toThrow('b.json was changed');
+    const write = ws.write.bind(ws);
+    ws.write = async (p, t) => (p === 'b.json' ? Promise.reject(new Error('locked')) : write(p, t));
+    await expect(writeTexts(ws, [{ path: 'a.json', before: '{\n}', after: '[\n]' }, { path: 'b.json', before: '{}', after: 'x' }])).rejects.toThrow('locked. All files are as they were');
+    expect([f.text('a.json'), f.text('b.json')]).toEqual(['{\r\n}', '{}']);
 
   });
 

@@ -15,16 +15,18 @@ import { useState } from 'react';
 import type { SchemaChoice } from '../components/StartPage';
 import type { SchemaToCheck } from '../lib/airline-files';
 import type { FilesCheck, FilesToCheck } from '../lib/check-files';
-import { detectDraft, type Draft } from '../lib/drafts';
+import { detectDraft } from '../lib/drafts';
 import { saveLocalFile } from '../lib/files';
+import { applyFixes, type Change } from '../lib/fix-all';
 import { baseUriFor, loadExternals } from '../lib/refs';
 import { csvName } from '../lib/results-csv';
 import { rememberedList } from '../lib/session';
 import { count, plain } from '../lib/text';
 import { parseJson } from '../lib/validator';
 import { runWorker } from '../lib/worker-run';
+import { writeTexts, type TextChange } from '../lib/write-texts';
 import type { Workspace } from '../lib/workspace';
-import { listKey } from './use-documents';
+import { listKey, type Documents } from './use-documents';
 import type { useMessages } from './use-messages';
 import type { RegistryState } from './use-registry';
 
@@ -33,21 +35,22 @@ export type CheckFiles = ReturnType<typeof useCheckFiles>;
 
 export interface PickedSchema { id: string; name: string; value: SchemaChoice }
 
-interface Input { workspace: Workspace | null; registry: RegistryState; draft: Draft; messages: ReturnType<typeof useMessages> }
+interface Input { workspace: Workspace | null; registry: RegistryState; docs: Documents; messages: ReturnType<typeof useMessages> }
 
 // ── Hook ───────────────────────────────────────────────────
-export function useCheckFiles({ workspace, registry, draft, messages }: Input) {
+export function useCheckFiles({ workspace, registry, docs, messages }: Input) {
 
   const { attempt, notify } = messages;
   const [of, setOf] = useState(workspace);                 // the folder that what follows is about
   const [picked, setPicked] = useState<string[]>([]);
   const [schema, setSchema] = useState<PickedSchema>();
   const [busy, setBusy] = useState('');
-  const [done, setDone] = useState<(FilesCheck & { schema: PickedSchema; at: number }) | null>(null);
+  const [done, setDone] = useState<(FilesCheck & { schema: PickedSchema; texts: Map<string, string>; at: number }) | null>(null);
+  const [saved, setSaved] = useState<{ changes: TextChange[]; places: number } | null>(null);      // the last correction, to put back
 
   if (of !== workspace) {
 
-    setOf(workspace); setPicked([]); setSchema(undefined); setDone(null);
+    setOf(workspace); setPicked([]); setSchema(undefined); setDone(null); setSaved(null);
 
   }
 
@@ -56,7 +59,7 @@ export function useCheckFiles({ workspace, registry, draft, messages }: Input) {
     const path = 'file' in choice ? choice.file.path : undefined;
     const text = plain('file' in choice ? await ws.read(choice.file.path) : await registry.ws!.read(registry.file!.root + choice.version.source_path));
     const { value } = parseJson(text), baseUri = baseUriFor(value, path);
-    return { text, baseUri, draft: detectDraft(value) ?? draft, externals: await loadExternals(value, baseUri, ws) };
+    return { text, baseUri, draft: detectDraft(value) ?? docs.draft, externals: await loadExternals(value, baseUri, ws) };
 
   };
 
@@ -84,10 +87,72 @@ export function useCheckFiles({ workspace, registry, draft, messages }: Input) {
 
       const r = await runWorker<FilesCheck>(new Worker(new URL('../lib/check-files.worker.ts', import.meta.url), { type: 'module' }),
         { files, schema: toCheck, listId: key ? rememberedList(key) : undefined } satisfies FilesToCheck, (n) => setBusy(`Checking ${n + 1} of ${paths.length}…`));
-      setDone({ ...r, schema: use, at: Date.now() });
+      setDone({ ...r, schema: use, texts: new Map(files.map((f) => [f.path, f.text])), at: Date.now() });
 
     });
     setBusy('');
+
+  };
+
+  // Writes the files, and checks everything again. Resolves true when they were saved.
+  const write = async (changes: TextChange[]) => {
+
+    const open = docs.dirty.data && changes.find((c) => c.path === docs.data.path);
+
+    if (open) {
+
+      notify(`${open.path} is open with changes that are not saved. Save it or undo the changes, and check again.`, 'err'); return false;
+
+    }
+
+    setBusy('Saving the files…');
+    const ok = !!workspace && !!done && await attempt(() => writeTexts(workspace, changes));
+    setBusy('');
+
+    if (ok) {
+
+      changes.forEach((c) => docs.dataWritten(c.path, c.after));
+      void run(done.files.map((f) => f.path), done.schema);
+
+    }
+
+    return ok;
+
+  };
+
+  const fix = async (list: Change[]) => {
+
+    const changes = [...new Set(list.map((c) => c.file!))].map((path): TextChange => {
+
+      const before = done!.texts.get(path)!;
+      return { path, before, after: applyFixes(before, list.filter((c) => c.file === path)) };
+
+    });
+    const ok = await write(changes);
+
+    if (ok) {
+
+      setSaved({ changes, places: list.length });
+
+    }
+
+    return ok;
+
+  };
+
+  const putBack = async () => {
+
+    if (saved && await write(saved.changes.map((c) => ({ path: c.path, before: c.after, after: c.before })))) {
+
+      notify(`${count(saved.changes.length, 'file')} put back`); setSaved(null);
+
+    }
+
+  };
+
+  const again = () => {
+
+    setDone(null); setSaved(null);
 
   };
 
@@ -101,6 +166,6 @@ export function useCheckFiles({ workspace, registry, draft, messages }: Input) {
 
   });
 
-  return { picked, setPicked, schema, setSchema, busy, done, run, again: () => setDone(null), exportCsv };
+  return { picked, setPicked, schema, setSchema, busy, done, run, again, exportCsv, saved, fix, putBack };
 
 }
