@@ -15,7 +15,7 @@ const w = window as unknown as Picker;
 const typesOf = (kind: keyof typeof KINDS) => [{ description: KINDS[kind][0], accept: { [KINDS[kind][1]]: [`.${kind}`] } }];
 
 // The kinds of file to save, by the end of the name.
-const KINDS = { md: ['Markdown', 'text/markdown'], csv: ['CSV', 'text/csv'], json: ['JSON', 'application/json'] } as const;
+const KINDS = { md: ['Markdown', 'text/markdown'], json: ['JSON', 'application/json'] } as const;
 
 //
 // @param kind - the kind of file to choose
@@ -62,7 +62,7 @@ export async function openLocalFile(kind: keyof typeof KINDS = 'json'): Promise<
 
 export async function saveLocalFile(name: string, text: string): Promise<boolean> {
 
-  const ext = name.endsWith('.md') ? 'md' : name.endsWith('.csv') ? 'csv' : 'json';
+  const ext = name.endsWith('.md') ? 'md' : 'json';
   const [, mime] = KINDS[ext];
 
   if (w.showSaveFilePicker) {

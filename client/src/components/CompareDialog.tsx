@@ -22,6 +22,7 @@ import { fileOption, OptionList } from './StartPage';
 
 interface Props {
   dataName: string;
+  dataPath: string;                            // to find it in an export of several files; '' = in no file
   files:    WorkspaceFile[];                   // the data files to choose from
   read(path: string): Promise<string>;
   checkOther(text: string): Promise<Problem[]>;
@@ -31,7 +32,7 @@ interface Props {
 }
 
 // ── Component ──────────────────────────────────────────────
-export function CompareDialog({ dataName, files, read, checkOther, allProblems, onProblem, onClose }: Props) {
+export function CompareDialog({ dataName, dataPath, files, read, checkOther, allProblems, onProblem, onClose }: Props) {
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -78,14 +79,14 @@ export function CompareDialog({ dataName, files, read, checkOther, allProblems, 
   return (
     <Modal wide title="Compare results" onClose={onClose}>
       <div className="tool-body compare">
-        <p>See what is fixed, new or still there in <strong>{dataName}</strong>. Choose the earlier version of the data, or a file you made with Export CSV.</p>
+        <p>See what is fixed, new or still there in <strong>{dataName}</strong>. Choose the earlier version of the data, or a file you made with Export JSON.</p>
         <OptionList title="The earlier data" icon={<FileJson size={14} />} options={files.map(fileOption)} none="There are no data files in the open folder." onPick={(o) => busy || run(async () => ({ name: o.name, rows: rowsOf(await checkOther(plain(await read(o.value.path)))) }))} />
         <div className="btn-row"><button disabled={busy} onClick={() => run(async () => {
 
-          const f = await openLocalFile('csv');
-          return f && { name: f.name, rows: readExport(f.text) };
+          const f = await openLocalFile();
+          return f && { name: f.name, rows: readExport(f.text, dataPath) };
 
-        })}><FolderOpen size={14} /> Choose an export (CSV)…</button></div>
+        })}><FolderOpen size={14} /> Choose an export (JSON)…</button></div>
         <div role="status">{busy ? 'Comparing…' : error && <span className="err-text">{error}</span>}</div>
       </div>
     </Modal>

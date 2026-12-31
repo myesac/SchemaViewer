@@ -74,7 +74,7 @@ export function useCommands({ docs, schema, layout, nav, hasErrors, canExport, .
     { id: 'save-as', group: 'File', label: 'Save schema as…', icon: icon(Save), run: () => docs.askWhere('schema') },
     { id: 'save-data-as', group: 'File', label: 'Save data as…', icon: icon(Save), disabled: noData, run: () => docs.askWhere('data') },
     { id: 'download', group: 'File', label: 'Download schema', icon: icon(Download), run: () => docs.download('schema') },
-    { id: 'export', group: 'File', label: 'Export the errors as CSV…', icon: icon(Download), disabled: !canExport, run: on.exportErrors },
+    { id: 'export', group: 'File', label: 'Export the errors as JSON…', icon: icon(Download), disabled: !canExport, run: on.exportErrors },
     { id: 'compare', group: 'File', label: 'Compare with the file on disk', icon: icon(GitCompare), disabled: !docs.schema.path, run: on.compareWithSaved },
     { id: 'design', group: 'View', label: designOpen ? 'Hide Design view' : 'Show Design view', keys: 'Ctrl+1', icon: icon(Network), run: layout.toggleDesign },
     { id: 'tree', group: 'View', label: 'Show design as a tree', icon: icon(ListTree), run: () => layout.showDesign('tree') },

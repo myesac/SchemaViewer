@@ -22,6 +22,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { idb } from './browser-db';
+import { ERROR_EXPORT } from './config';
 
 // ── Types ──────────────────────────────────────────────────
 export type FileKind = 'schema' | 'data';
@@ -41,6 +42,9 @@ export interface WorkspaceFile {
 interface PermissionHandle { queryPermission(o: { mode: 'readwrite' }): Promise<PermissionState>; requestPermission(o: { mode: 'readwrite' }): Promise<PermissionState> }
 type DirHandle = FileSystemDirectoryHandle & PermissionHandle & { values(): AsyncIterable<FileSystemHandle> };
 type Writable = { write(data: string): Promise<void>; close(): Promise<void> };
+
+// What was found out about a file. A list of errors that was exported is neither data nor a schema, so it is not listed.
+interface Known { stamp: string; info: WorkspaceFile; isExport: boolean }
 
 // ── Constants ──────────────────────────────────────────────
 const SKIP_DIRS   = new Set(['node_modules', '.git', 'dist', 'build']);
@@ -71,7 +75,7 @@ export class Workspace {
   private readonly listed: boolean;
 
   // What is known of each file, so a scan re-reads only the files that changed.
-  private known = new Map<string, { stamp: string; info: WorkspaceFile }>();
+  private known = new Map<string, Known>();
 
   //
   // @param listed - false for a folder that is only read by path (scan() then finds nothing)
@@ -130,7 +134,12 @@ export class Workspace {
           const path = `${prefix}${entry.name}`;
           const item = await describe(entry as FileSystemFileHandle, path, this.known.get(path));
           known.set(path, item);
-          found.push(item.info);
+
+          if (!item.isExport) {
+
+            found.push(item.info);
+
+          }
 
         }
 
@@ -296,9 +305,9 @@ export class Workspace {
 }
 
 // ── Helpers ────────────────────────────────────────────────
-async function describe(handle: FileSystemFileHandle, path: string, before?: { stamp: string; info: WorkspaceFile }): Promise<{ stamp: string; info: WorkspaceFile }> {
+async function describe(handle: FileSystemFileHandle, path: string, before?: Known): Promise<Known> {
 
-  let stamp = '';
+  let stamp = '', isExport = false;
   const info: WorkspaceFile = { path, name: handle.name, kind: /\.schema\.json$/i.test(handle.name) ? 'schema' : 'data', handle };
 
   try {
@@ -308,7 +317,7 @@ async function describe(handle: FileSystemFileHandle, path: string, before?: { s
 
     if (before?.stamp === stamp) {
 
-      return { stamp, info: { ...before.info, handle } };
+      return { ...before, info: { ...before.info, handle } };
 
     }
 
@@ -330,7 +339,13 @@ async function describe(handle: FileSystemFileHandle, path: string, before?: { s
 
         }
 
+        isExport = v.format === ERROR_EXPORT;
+
       }
+
+    } else {
+
+      isExport = (await file.slice(0, 200).text()).includes(`"format": "${ERROR_EXPORT}"`);
 
     }
 
@@ -339,7 +354,7 @@ async function describe(handle: FileSystemFileHandle, path: string, before?: { s
     // Unreadable or invalid JSON: list it by name only.
   }
 
-  return { stamp, info };
+  return { stamp, info, isExport };
 
 }
 

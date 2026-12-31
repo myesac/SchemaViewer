@@ -35,7 +35,7 @@ function fileHandle(files: Files, path: string, name: string) {
       }
 
       const data = f.data.slice();
-      return { size: data.length, lastModified: f.mtime, text: async () => dec.decode(data), arrayBuffer: async () => data.buffer };
+      return { size: data.length, lastModified: f.mtime, text: async () => dec.decode(data), slice: (from: number, to: number) => ({ text: async () => dec.decode(data.slice(from, to)) }), arrayBuffer: async () => data.buffer };
 
     },
     async createWritable() {

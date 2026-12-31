@@ -7,6 +7,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { describe, expect, it } from 'vitest';
+import { resultsJson } from '../results-json';
 import { MAX_FILES, Workspace, WORKSPACE_BASE } from '../workspace';
 import { baseUriFor, externalDocs, resolveExternal, type External } from '../refs';
 import { validateAll } from '../validator';
@@ -84,6 +85,18 @@ describe('Workspace', () => {
     expect(kinds['common/tag.json']).toBe('schema');
     expect(kinds['people/alice.json']).toBe('data');
     expect(ws.files.find((f) => f.path === 'common/tag.json')!.id).toBe('https://example.com/tag');
+
+  });
+
+  it('leaves out exported lists of errors, also large ones, and also when nothing changed', async () => {
+
+    const rows = Array.from({ length: 60_000 }, () => ({ place: 'fleet', problem: 'Expected integer, but got string', line: 1 }));
+    const made = { 'a.json': '{"format":"x"}', 'a errors.json': resultsJson([], 'x'), 'big errors (1).json': resultsJson([{ file: 'a.json', errors: rows }], 'x') };
+    const ws = new Workspace(fakeFolder(made).root);
+
+    expect(made['big errors (1).json'].length).toBeGreaterThan(5 * 1024 * 1024);
+    expect((await ws.scan()).map((f) => f.path)).toEqual(['a.json']);
+    expect((await ws.scan()).map((f) => f.path)).toEqual(['a.json']);
 
   });
 

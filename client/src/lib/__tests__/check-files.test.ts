@@ -11,7 +11,6 @@ import { checkDataFiles } from '../check-files';
 import { applyFixes } from '../fix-all';
 import { writeTexts } from '../write-texts';
 import { fakeFolder } from './fake-folder';
-import { readExport } from '../compare-results';
 import { baseUriFor, loadExternals } from '../refs';
 import { Workspace } from '../workspace';
 
@@ -48,14 +47,14 @@ describe('checkDataFiles', () => {
 
   });
 
-  it('exports every error with its file, which cannot be compared with one file', async () => {
+  it('exports every error with its file', async () => {
 
-    const { csv } = await checkDataFiles({ files, schema });
-    const rows = csv.trim().split('\r\n');
-    expect(rows[0]).toContain('File,Entry,Place,Problem,Value found,Line');
-    expect(rows.filter((x) => x.startsWith('b/list.json'))).toEqual(['b/list.json,BAW,region,"Missing required property ""region""",,1', 'b/list.json,KLM,region,"Missing required property ""region""",,1']);
-    expect(rows.at(-1)).toBe('b/empty.json,,,The file is empty,,1');
-    expect(() => readExport(csv)).toThrow('several files');
+    const { exported } = await checkDataFiles({ files, schema });
+    const problem = 'Missing required property "region"';
+    expect(exported.map((f) => [f.file, f.errors.length])).toEqual([['a/good.json', 0], ['a/bad.json', 2], ['b/list.json', 2], ['b/broken.json', exported[3].errors.length], ['b/empty.json', 1]]);
+    expect(exported[2].errors).toEqual([{ entry: 'BAW', place: 'region', problem, line: 1 }, { entry: 'KLM', place: 'region', problem, line: 1 }]);
+    expect(exported[3].errors.length).toBeGreaterThan(0);
+    expect(exported[4].errors).toEqual([{ place: '', problem: 'The file is empty', line: 1 }]);
 
   });
 

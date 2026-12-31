@@ -3,7 +3,7 @@
 //  Author:  Mark Casey
 //
 //  Purpose: What changed between two results: which errors are fixed, new, or still there. The
-//           earlier result comes from another data file or from an exported CSV file.
+//           earlier result comes from another data file or from an exported list of errors.
 //
 //  Exported API:
 //   • ResultRow, RowGroup, Changes → interfaces
@@ -14,9 +14,10 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { cells } from './cells';
+import { ERROR_EXPORT } from './config';
 import { placeOfProblem } from './form-places';
-import { placeText } from './results-csv';
+import { placeText, type ErrorExport } from './results-json';
+import { fileName } from './text';
 import type { Problem } from './validator';
 
 // ── Types ──────────────────────────────────────────────────
@@ -36,32 +37,50 @@ export interface RowGroup { key: string; message: string; where: string; rows: R
 export const rowsOf = (problems: Problem[]): ResultRow[] =>
   problems.map((p) => ({ entry: p.entry ?? '', place: placeText(placeOfProblem(p)), message: p.message, problem: p }));
 
+// The part of an export that is about a file: the only one, else the one with its path or its name.
+function partFor(files: ErrorExport['files'], path: string) {
+
+  const named = files.filter((f) => fileName(f.file) === fileName(path));
+  return files.length === 1 ? files[0] : files.find((f) => f.file === path) ?? (named.length === 1 ? named[0] : undefined);
+
+}
+
 //
-// Reads an exported file, also after Excel saved it again with its own separator.
-// @throws when it is another kind of file
+// Reads a file that was made with Export JSON.
+// @param path - the data to compare with, to find its part when the export is about several files
+// @throws when it is another kind of file, or not about this data
 //
-export function readExport(text: string): ResultRow[] {
+export function readExport(text: string, path: string): ResultRow[] {
 
-  const body = text.replace(/^\uFEFF/, '');
-  const head = body.slice(0, (body.indexOf('\n') + 1 || body.length + 1) - 1);
-  const [names = [], ...rows] = cells(body, [',', ';', '\t'].find((s) => head.includes(s)) ?? ',');
-  const at = (n: string) => names.indexOf(n);
+  let v: Partial<ErrorExport> | null = null;
 
-  if (at('File') >= 0) {
+  try {
 
-    throw new Error('This export is about several files. Choose one that was made from a single file.');
+    v = JSON.parse(text.replace(/^\uFEFF/, ''));
+
+  } catch { /* not JSON at all: the same answer as for other JSON */ }
+
+  if (v?.format !== ERROR_EXPORT || !Array.isArray(v.files) || !v.files.every((f) => typeof f?.file === 'string' && Array.isArray(f.errors))) {
+
+    throw new Error('This is not a file that was made with Export JSON.');
 
   }
 
-  if (at('Place') < 0 || at('Problem') < 0) {
+  if (v.version !== 1) {
 
-    throw new Error('This is not a file that was made with Export CSV.');
+    throw new Error('This file was made with a newer version of the app. Reload the page and try again.');
 
   }
 
-  // The export puts a ' in front of what a spreadsheet would run as a formula.
-  const cell = (r: string[], n: string) => (r[at(n)] ?? '').replace(/^'(?=[=+\-@\t])/, '');
-  return rows.map((r) => ({ entry: cell(r, 'Entry'), place: cell(r, 'Place'), message: cell(r, 'Problem') }));
+  const part = partFor(v.files, path);
+
+  if (!part) {
+
+    throw new Error(`This export is about ${v.files.length} files, and ${path ? `${fileName(path)} is not one of them` : 'the open data has no file name to find it by'}.`);
+
+  }
+
+  return part.errors.map((e) => ({ entry: String(e?.entry ?? ''), place: String(e?.place ?? ''), message: String(e?.problem ?? '') }));
 
 }
 

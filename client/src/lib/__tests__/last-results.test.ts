@@ -46,8 +46,8 @@ describe('changesSince', () => {
 
   it('keeps no values from the data, and nothing of a file that cannot be read', async () => {
 
-    const { errors, csv } = await checkDataFiles({ schema: { text: '{"properties":{"seats":{"type":"integer"}}}', draft: '2020-12' }, files: [{ path: 'a.json', text: '{"seats":"SECRET"}' }, { path: 'b.json', text: '{"seats"' }, { path: 'c.json', text: '' }] });
-    expect(csv).toContain('SECRET');
+    const { errors, exported } = await checkDataFiles({ schema: { text: '{"properties":{"seats":{"type":"integer"}}}', draft: '2020-12' }, files: [{ path: 'a.json', text: '{"seats":"SECRET"}' }, { path: 'b.json', text: '{"seats"' }, { path: 'c.json', text: '' }] });
+    expect(JSON.stringify(exported)).toContain('SECRET');
     expect(errors).toEqual({ 'a.json': [['', 'seats', 'Expected integer, but got string']] });
 
   });

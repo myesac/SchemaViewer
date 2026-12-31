@@ -15,7 +15,7 @@ import type { SchemaToCheck } from './airline-files';
 import { fixFor, rowsFor, type Fix } from './fix-all';
 import type { ErrorRow } from './last-results';
 import { groupProblems, type ProblemGroup } from './problem-groups';
-import { resultRows, toCsv, type Row } from './results-csv';
+import { exportedErrors, type ExportedFile } from './results-json';
 import { findSampleLists, guessList } from './sample-lists';
 import { fileName } from './text';
 import { parseJson, validateAll, type Problem, type ValidationResult } from './validator';
@@ -46,7 +46,7 @@ export interface FilesCheck {
   files:  FileResult[];
   causes: FileCause[];
   errors: Record<string, ErrorRow[]>;  // by path, without the files that could not be read
-  csv:    string;
+  exported: ExportedFile[];            // every error, for the export
 }
 
 // ── Checking ───────────────────────────────────────────────
@@ -64,7 +64,7 @@ export const schemaTrouble = (r: ValidationResult) => (r.loadingRefs ? 'The sche
 export async function checkDataFiles({ files, schema: s, listId }: FilesToCheck, onProgress?: (done: number) => void): Promise<FilesCheck> {
 
   const { value } = parseJson(s.text);
-  const results: FileResult[] = [], problems: Problem[] = [], rows: Row[] = [];
+  const results: FileResult[] = [], problems: Problem[] = [], exported: ExportedFile[] = [];
   const errors: FilesCheck['errors'] = {};
   const fixes = new Map<string, Fix | null>();      // by the key of the cause
 
@@ -86,17 +86,12 @@ export async function checkDataFiles({ files, schema: s, listId }: FilesToCheck,
     const broken = r.dataProblems.some((p) => !p.schemaPath);
     const note = r.dataValid === null ? 'The file is empty' : broken ? 'Not valid JSON' : undefined;
     results.push({ path, ok: r.dataValid === true, errors: r.dataErrors, entries: r.entries && { total: r.entries.total, invalid: r.entries.invalid }, note });
-    const mine: Row[] = r.dataValid === null ? [['', '', note!, '', 1]] : resultRows(r.dataProblems, text);
-
-    for (const x of mine) {
-
-      rows.push([path, ...x]);
-
-    }
+    const mine = r.dataValid === null ? [{ place: '', problem: note!, line: 1 }] : exportedErrors(r.dataProblems, text);
+    exported.push({ file: path, errors: mine });
 
     if (!note) {
 
-      errors[path] = mine.map(([entry, place, message]): ErrorRow => [String(entry), String(place), String(message)]);
+      errors[path] = mine.map((e): ErrorRow => [e.entry ?? '', e.place, e.problem]);
 
     }
 
@@ -136,6 +131,6 @@ export async function checkDataFiles({ files, schema: s, listId }: FilesToCheck,
 
   }
 
-  return { files: results, errors, causes: groupProblems(problems).map(({ problems: found, ...c }) => ({ ...c, errors: found.length, fix: fixes.get(c.key) ?? null })), csv: toCsv([['File', 'Entry', 'Place', 'Problem', 'Value found', 'Line'], ...rows]) };
+  return { files: results, errors, causes: groupProblems(problems).map(({ problems: found, ...c }) => ({ ...c, errors: found.length, fix: fixes.get(c.key) ?? null })), exported };
 
 }

@@ -10,6 +10,7 @@
 //   • DEFAULT_REPO                 → string
 //   • DEFAULT_SCHEMA_FOLDER        → string
 //   • SPLIT_FOLDER                 → string
+//   • ERROR_EXPORT                 → string
 // ----------------------------------------------------------------------------------
 
 // Where the schema repositories live, until the user sets another root in the Git settings.
@@ -23,3 +24,6 @@ export const DEFAULT_SCHEMA_FOLDER = 'proposed-schemas/Commair';
 
 // Data files in a folder with this name are listed only when asked for. In lower case.
 export const SPLIT_FOLDER = 'splitfiles';
+
+// What an exported list of errors calls itself. Files that were exported before have it too.
+export const ERROR_EXPORT = 'viasat-schema-hub/errors';

@@ -63,7 +63,7 @@ import { migrate } from './lib/migrate';
 import { applyFixes, fixFor, type Fix } from './lib/fix-all';
 import { saveLocalFile } from './lib/files';
 import { groupProblems } from './lib/problem-groups';
-import { csvName, resultsCsv } from './lib/results-csv';
+import { exportedErrors, exportName, resultsJson } from './lib/results-json';
 import { usagesOf } from './lib/refs';
 import { checkCatalog, needsAttention } from './lib/registry';
 import { generateSample } from './lib/sample';
@@ -296,7 +296,9 @@ export default function App() {
     const text = docs.data.text;
     const problems = await check.allProblems();
 
-    if (await saveLocalFile(csvName(hasData && docs.data.path ? fileName(docs.data.path) : docs.data.name, schema.none ? '' : schemaName), resultsCsv(problems, text))) {
+    const { path, name } = docs.data, use = schema.none ? '' : schemaName;
+
+    if (await saveLocalFile(exportName(path ? fileName(path) : name, use), resultsJson([{ file: path ?? (name || 'Unsaved data'), errors: exportedErrors(problems, text) }], use))) {
 
       notify(`Saved ${count(problems.length, 'error')}`);
 
@@ -467,7 +469,7 @@ export default function App() {
           docs.setDraft(to); docs.setText('schema', pretty(value)); setMigrating(null); nav.clearSelection(); notify(`Migrated to ${draftLabel(to)}`);
 
         }} />}
-      {comparing && <CompareDialog dataName={docs.data.path ? fileName(docs.data.path) : 'the open data'} files={wsReady ? wsFiles.filter((f) => f.kind === 'data') : []}
+      {comparing && <CompareDialog dataName={docs.data.path ? fileName(docs.data.path) : 'the open data'} dataPath={docs.data.path ?? docs.data.name} files={wsReady ? wsFiles.filter((f) => f.kind === 'data') : []}
         read={(path) => workspace!.read(path)} checkOther={check.checkOther} allProblems={check.allProblems} onClose={() => setComparing(false)}
         onProblem={(p) => {
 

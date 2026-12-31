@@ -125,7 +125,7 @@ export function ProblemsPanel({ result, checking, tab, onTab, onSchemaProblem, o
           </button>
         </div>
         {tab === 'data' && hasData && result.dataValid !== null && <button className="ghost small compare-btn" disabled={checking} title="See what is fixed, new or still there since an earlier version" onClick={onCompare}><GitCompare size={13} /> Compare…</button>}
-        {tab === 'data' && result.dataProblems.length > 0 && <button className="ghost small export" disabled={!canExport} title="Save the errors as a file for Excel" onClick={onExport}><Download size={13} /> Export CSV</button>}
+        {tab === 'data' && result.dataProblems.length > 0 && <button className="ghost small export" disabled={!canExport} title="Save the errors as a JSON file, to share or to compare with later" onClick={onExport}><Download size={13} /> Export JSON</button>}
         {compact && list.length === 0 && <Empty checking={checking} tab={tab} result={result} hasData={hasData} noSchema={noSchema} />}
       </div>
       {!compact && <div className="problems-list" role="tabpanel" aria-label={tab === 'schema' ? 'Schema problems' : 'Data validation'} ref={box}>

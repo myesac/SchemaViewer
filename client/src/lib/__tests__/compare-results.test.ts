@@ -8,7 +8,7 @@
 // ── Imports ─────────────────────────────────────────────
 import { describe, expect, it } from 'vitest';
 import { compareResults, groupRows, readExport, rowsOf } from '../compare-results';
-import { resultsCsv } from '../results-csv';
+import { exportedErrors, resultsJson } from '../results-json';
 import { findSampleLists } from '../sample-lists';
 import { validateAll } from '../validator';
 
@@ -20,7 +20,7 @@ const resultOf = (airlines: object) => {
   const text = JSON.stringify({ airlines }, null, 2);
   const list = findSampleLists({ airlines }).find((l) => l.label.endsWith('airlines'))!.id;
   const { dataProblems } = validateAll(schema, text, '2020-12', undefined, undefined, list);
-  return { rows: rowsOf(dataProblems), csv: resultsCsv(dataProblems, text) };
+  return { rows: rowsOf(dataProblems), errors: exportedErrors(dataProblems, text) };
 
 };
 
@@ -47,20 +47,35 @@ describe('compareResults', () => {
 
   });
 
-  it('gives the same answer from an export, also as Excel writes it', () => {
+  it('gives the same answer from an export', () => {
 
-    const strip = (rows: { entry: string; place: string; message: string }[]) => rows.map(({ entry, place, message }) => ({ entry, place, message }));
-    expect(readExport(before.csv)).toEqual(strip(before.rows));
-    const excel = 'Entry;Place;Problem;Value found;Line\r\nBAW;region;"Missing; or ""not""";;3\r\n;;;;\r\n';
-    expect(readExport(excel)).toEqual([{ entry: 'BAW', place: 'region', message: 'Missing; or "not"' }]);
+    const strip = before.rows.map(({ entry, place, message }) => ({ entry, place, message }));
+    const rows = readExport(resultsJson([{ file: 'old name.json', errors: before.errors }], 'x'), 'data.json');
+    expect(rows).toEqual(strip);
+    expect(brief(compareResults(rows, now.rows).fixed)).toEqual(['BAW region']);
+
+  });
+
+  it('finds the open data in an export of several files, by its path or its name', () => {
+
+    const part = (file: string) => ({ file, errors: [{ place: file, problem: 'x', line: 1 }] });
+    const text = resultsJson([part('a/one.json'), part('b/one.json'), part('b/two.json')], 'x');
+    expect(readExport(text, 'b/one.json')[0].place).toBe('b/one.json');
+    expect(readExport(text, 'two.json')[0].place).toBe('b/two.json');
+    expect(() => readExport(text, 'c/one.json')).toThrow('one.json is not one of them');
+    expect(() => readExport(text, '')).toThrow('no file name');
 
   });
 
   it('refuses another file', () => {
 
-    expect(() => readExport('a,b\n1,2')).toThrow('Export CSV');
-    expect(() => readExport('')).toThrow('Export CSV');
-    expect(() => readExport('File,Entry,Place,Problem\na,b,c,d')).toThrow('several files');
+    for (const text of ['Entry,Place,Problem\na,b,c', '', 'null', '[]', '{"files":[]}', '{"format":"viasat-schema-hub/errors","version":1,"files":[{}]}']) {
+
+      expect(() => readExport(text, 'a.json')).toThrow('Export JSON');
+
+    }
+
+    expect(() => readExport('{"format":"viasat-schema-hub/errors","version":2,"files":[]}', 'a.json')).toThrow('newer version');
 
   });
 
