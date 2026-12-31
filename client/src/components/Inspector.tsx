@@ -10,7 +10,7 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, Link2, Plus, X, CornerDownRight, MousePointerClick, Check, CircleX } from 'lucide-react';
 import { COMBINATORS, getAt, isObj, typeInfo, typesOf, type Obj, type Seg, type TreeNode } from '../lib/schema-model';
 import {
@@ -106,9 +106,9 @@ function InspectorBody({ node, value, draft, apply, onHelp, onGoToRef, onShowInC
       <Header node={node} apply={apply} onShowInCode={onShowInCode} readOnly={readOnly} />
 
       <Section title="Type">
-        <div className="type-chips">
+        <div className="type-chips" role="group" aria-label="Type">
           {TYPES.map((t) => (
-            <button key={t} className={`tchip t-${t} ${types.includes(t) ? 'on' : ''}`} disabled={readOnly}
+            <button key={t} aria-pressed={types.includes(t)} className={`tchip t-${t} ${types.includes(t) ? 'on' : ''}`} disabled={readOnly}
               onClick={(e) => apply((tx, v) => setTypes(tx, v, path, e.shiftKey || e.ctrlKey || e.metaKey
                 ? (types.includes(t) ? types.filter((x) => x !== t) : [...types, t])
                 : (types.length === 1 && types[0] === t ? [] : [t])))}>
@@ -119,13 +119,13 @@ function InspectorBody({ node, value, draft, apply, onHelp, onGoToRef, onShowInC
         <p className="hint">Click to set the type. Shift+click allows several types (e.g. string or null).</p>
         {F('$ref', (
           <div className="ref-row">
-            <select value={defs.some((d) => d.ref === ref) ? ref : ref ? '__custom' : ''} disabled={readOnly}
+            <select aria-label="$ref" value={defs.some((d) => d.ref === ref) ? ref : ref ? '__custom' : ''} disabled={readOnly}
               onChange={(e) => e.target.value === '' ? set('$ref')(undefined) : e.target.value !== '__custom' && apply((t, v) => makeRef(t, v, path, e.target.value, draft))}>
               <option value="">— not a reference —</option>
               {defs.map((d) => <option key={d.ref} value={d.ref}>{d.name}</option>)}
               {ref && !defs.some((d) => d.ref === ref) && <option value="__custom">{ref}</option>}
             </select>
-            {ref && <button className="icon" title="Go to definition" onClick={() => onGoToRef(ref)}><Link2 size={14} /></button>}
+            {ref && <button className="icon" title="Go to definition" aria-label="Go to definition" onClick={() => onGoToRef(ref)}><Link2 size={14} /></button>}
           </div>
         ))}
         {ref && <TextField value={ref} mono onCommit={(v) => set('$ref')(v || undefined)} readOnly={readOnly} placeholder="#/$defs/name or URI" />}
@@ -158,7 +158,7 @@ function InspectorBody({ node, value, draft, apply, onHelp, onGoToRef, onShowInC
           </div>
           {F('pattern', <PatternField value={s.pattern} onCommit={set('pattern')} readOnly={readOnly} />)}
           {F('format', (
-            <select value={typeof s.format === 'string' ? s.format : ''} onChange={(e) => set('format')(e.target.value || undefined)} disabled={readOnly}>
+            <select aria-label="format" value={typeof s.format === 'string' ? s.format : ''} onChange={(e) => set('format')(e.target.value || undefined)} disabled={readOnly}>
               <option value="">— none —</option>
               {FORMATS.map((f) => <option key={f}>{f}</option>)}
               {typeof s.format === 'string' && !FORMATS.includes(s.format) && <option>{s.format}</option>}
@@ -256,7 +256,7 @@ function Header({ node, apply, onShowInCode, readOnly }: { node: TreeNode; apply
     <div className="insp-head">
       <div className="insp-role"><span className={`tpill t-${info.kind}`} />{role}</div>
       {node.mapPath && !readOnly
-        ? <TextField value={node.key} mono big onCommit={(v) => typeof v === 'string' && v && apply((t, val) => renameKey(t, val, node, v))} />
+        ? <TextField label="Name" value={node.key} mono big onCommit={(v) => typeof v === 'string' && v && apply((t, val) => renameKey(t, val, node, v))} />
         : <div className="insp-name">{node.label}</div>}
       <button className="path-link" onClick={() => onShowInCode(node.path)} title="Show in code">#{node.path.map((s) => '/' + s).join('')}</button>
       {node.role === 'property' && (
@@ -299,13 +299,16 @@ function GroupInspector({ node, apply, readOnly }: { node: TreeNode; apply(op: O
 
 }
 
+// The keyword of the field an input is in, which names it for screen readers.
+const FieldName = createContext<string | undefined>(undefined);
+
 // ── Field primitives ────────────────────────────────────
 function Section({ title, children, collapsed }: { title: string; children: ReactNode; collapsed?: boolean }) {
 
   const [open, setOpen] = useState(!collapsed);
   return (
     <section className={`isec ${open ? 'open' : ''}`}>
-      <button className="isec-head" onClick={() => setOpen(!open)}><ChevronDown size={13} />{title}</button>
+      <h3><button className="isec-head" aria-expanded={open} onClick={() => setOpen(!open)}><ChevronDown size={13} />{title}</button></h3>
       {open && <div className="isec-body">{children}</div>}
     </section>
   );
@@ -317,12 +320,8 @@ function Field({ kw, children, onHelp }: { kw: string; children: ReactNode; onHe
   const k = getKeyword(kw);
   return (
     <div className="field">
-      <span className="flabel" title={k?.summary} onClick={(e) => {
-
-        e.preventDefault(); onHelp(kw);
-
-      }}>{kw}</span>
-      {children}
+      <button type="button" className="flabel" title={k?.summary} aria-label={`${kw}: explain`} onClick={() => onHelp(kw)}>{kw}</button>
+      <FieldName value={kw}>{children}</FieldName>
     </div>
   );
 
@@ -345,11 +344,12 @@ function useDraftValue<T>(value: T) {
 
 }
 
-function TextField({ value, onCommit, multiline, mono, big, placeholder, readOnly }: {
-  value: unknown; onCommit(v: string | undefined): void; multiline?: boolean; mono?: boolean; big?: boolean; placeholder?: string; readOnly?: boolean;
+function TextField({ label, value, onCommit, multiline, mono, big, placeholder, readOnly }: {
+  label?: string; value: unknown; onCommit(v: string | undefined): void; multiline?: boolean; mono?: boolean; big?: boolean; placeholder?: string; readOnly?: boolean;
 }) {
 
   const initial = typeof value === 'string' ? value : '';
+  const keyword = useContext(FieldName);
   const d = useDraftValue(initial);
 
   const commit = () => {
@@ -365,7 +365,7 @@ function TextField({ value, onCommit, multiline, mono, big, placeholder, readOnl
   };
 
   const common = {
-    value: d.v, placeholder, readOnly, spellCheck: !mono, className: `${mono ? 'mono' : ''} ${big ? 'big' : ''}`,
+    'aria-label': label ?? keyword, value: d.v, placeholder, readOnly, spellCheck: !mono, className: `${mono ? 'mono' : ''} ${big ? 'big' : ''}`,
     onFocus: d.focus, onBlur: commit, onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => d.setV(e.target.value),
   };
   return multiline
@@ -405,6 +405,7 @@ function TextField({ value, onCommit, multiline, mono, big, placeholder, readOnl
 function NumField({ value, onCommit, int, min, readOnly }: { value: unknown; onCommit(v: number | undefined): void; int?: boolean; min?: number; readOnly?: boolean }) {
 
   const initial = typeof value === 'number' ? String(value) : '';
+  const keyword = useContext(FieldName);
   const d = useDraftValue(initial);
   const n = Number(d.v);
   const bad = d.v.trim() !== '' && (!Number.isFinite(n) || (int && !Number.isInteger(n)) || (min !== undefined && n < min));
@@ -427,7 +428,7 @@ function NumField({ value, onCommit, int, min, readOnly }: { value: unknown; onC
 
   };
 
-  return <input className={`num ${bad ? 'bad' : ''}`} inputMode="decimal" value={d.v} readOnly={readOnly} placeholder="—"
+  return <input aria-label={keyword} aria-invalid={bad || undefined} className={`num ${bad ? 'bad' : ''}`} inputMode="decimal" value={d.v} readOnly={readOnly} placeholder="—"
     onFocus={d.focus} onBlur={commit} onChange={(e) => d.setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLElement).blur()} />;
 
 }
@@ -455,6 +456,7 @@ function parseValue(t: string): { value: unknown } | null {
 function JsonField({ value, present, onCommit, readOnly }: { value: unknown; present: boolean; onCommit(v: unknown): void; readOnly?: boolean }) {
 
   const initial = present ? JSON.stringify(value) : '';
+  const keyword = useContext(FieldName);
   const d = useDraftValue(initial);
 
   const typed = d.v.trim() ? parseValue(d.v) : { value: undefined };
@@ -477,7 +479,7 @@ function JsonField({ value, present, onCommit, readOnly }: { value: unknown; pre
 
   };
 
-  return <input className={`mono ${typed ? '' : 'bad'}`} title={typed ? undefined : BAD_JSON} value={d.v} readOnly={readOnly} placeholder="JSON value, e.g. 42, &quot;text&quot;, true"
+  return <input aria-label={keyword} aria-invalid={!typed || undefined} className={`mono ${typed ? '' : 'bad'}`} title={typed ? undefined : BAD_JSON} value={d.v} readOnly={readOnly} placeholder="JSON value, e.g. 42, &quot;text&quot;, true"
     onFocus={d.focus} onBlur={commit} onChange={(e) => d.setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLElement).blur()} />;
 
 }
@@ -485,6 +487,7 @@ function JsonField({ value, present, onCommit, readOnly }: { value: unknown; pre
 function ValuesField({ values, onCommit, readOnly }: { values: unknown[] | undefined; onCommit(v: unknown[] | undefined): void; readOnly?: boolean }) {
 
   const [draftV, setDraftV] = useState('');
+  const keyword = useContext(FieldName);
   const bad = !!draftV.trim() && !parseValue(draftV);
 
   const add = () => {
@@ -508,18 +511,18 @@ function ValuesField({ values, onCommit, readOnly }: { values: unknown[] | undef
   };
 
   return (
-    <div className="values">
+    <div className="values" role="group" aria-label={keyword}>
       {(values ?? []).map((v, i) => (
         <span key={i} className="chip">
           <code>{JSON.stringify(v)}</code>
-          {!readOnly && <button className="x" onClick={() => {
+          {!readOnly && <button className="x" aria-label={`Remove ${JSON.stringify(v)}`} onClick={() => {
 
             const n = values!.filter((_, j) => j !== i); onCommit(n.length ? n : undefined);
 
           }}><X size={11} /></button>}
         </span>
       ))}
-      {!readOnly && <input className={`mono chip-input ${bad ? 'bad' : ''}`} title={bad ? BAD_JSON : undefined} value={draftV} placeholder="add value…" onChange={(e) => setDraftV(e.target.value)}
+      {!readOnly && <input aria-label={`Add a value to ${keyword}`} aria-invalid={bad || undefined} className={`mono chip-input ${bad ? 'bad' : ''}`} title={bad ? BAD_JSON : undefined} value={draftV} placeholder="add value…" onChange={(e) => setDraftV(e.target.value)}
         onKeyDown={(e) => {
 
           if (e.key === 'Enter') {
@@ -560,7 +563,7 @@ function PatternField({ value, onCommit, readOnly }: { value: unknown; onCommit(
       {err && <div className="err-text">{err}</div>}
       {re && (
         <div className="pattern-test">
-          <input value={test} onChange={(e) => setTest(e.target.value)} placeholder="Test a value…" />
+          <input aria-label="Test a value" value={test} onChange={(e) => setTest(e.target.value)} placeholder="Test a value…" />
           {test && (re.test(test) ? <span className="ok-text"><Check size={13} /> matches</span> : <span className="err-text"><CircleX size={13} /> no match</span>)}
         </div>
       )}
@@ -581,9 +584,10 @@ function Toggle({ value, onChange, label, readOnly }: { value: boolean; onChange
 
 function SchemaSwitch({ value, onCommit, readOnly }: { value: unknown; onCommit(v: unknown): void; readOnly?: boolean }) {
 
+  const keyword = useContext(FieldName);
   const mode = value === undefined || value === true ? 'allow' : value === false ? 'deny' : 'schema';
   return (
-    <div className="seg">
+    <div className="seg" role="group" aria-label={keyword}>
       {([['allow', 'Allowed'], ['deny', 'Not allowed'], ['schema', 'Must match…']] as const).map(([m, l]) => (
         <button key={m} type="button" aria-pressed={mode === m} className={mode === m ? 'on' : ''} disabled={readOnly}
           onClick={() => onCommit(m === 'allow' ? undefined : m === 'deny' ? false : isObj(value) ? value : { type: 'string' })}>{l}</button>
@@ -599,9 +603,9 @@ function RequiredList({ s, onCommit, readOnly }: { s: Obj; onCommit(v: string[] 
   const props = isObj(s.properties) ? Object.keys(s.properties) : [];
   const missing = req.filter((r) => !props.includes(r));
   return (
-    <div className="values">
+    <div className="values" role="group" aria-label="required">
       {props.map((p) => (
-        <button key={p} type="button" className={`chip toggle-chip ${req.includes(p) ? 'on' : ''}`} disabled={readOnly}
+        <button key={p} type="button" aria-pressed={req.includes(p)} className={`chip toggle-chip ${req.includes(p) ? 'on' : ''}`} disabled={readOnly}
           onClick={() => {
 
             const n = req.includes(p) ? req.filter((r) => r !== p) : props.filter((x) => req.includes(x) || x === p); onCommit(n.length ? n : undefined);

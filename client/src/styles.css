@@ -18,7 +18,7 @@
     --faint: #878c9d;
     --accent: #7c83ff;
     --accent-soft: rgba(124, 131, 255, 0.14);
-    --accent-fill: #5a61ee;
+    --accent-fill: #555ced;
     --ok: #3fcf8e;
     --ok-soft: rgba(63, 207, 142, 0.12);
     --err: #ff6b6b;
@@ -308,6 +308,7 @@ input {
 }
 
 .pane-title {
+    margin: 0;
     font-weight: 600;
     font-size: 12px;
     text-transform: uppercase;
@@ -939,6 +940,14 @@ input {
     box-shadow: inset 2px 0 0 var(--accent);
 }
 
+.row.sel .tpill {
+    background: var(--panel);
+}
+
+.row.sel .desc {
+    color: var(--text);
+}
+
 .design:focus .row.sel {
     background: color-mix(in srgb, var(--accent) 22%, transparent);
 }
@@ -1166,31 +1175,31 @@ input {
 /* type colours */
 :root,
 [data-theme='dark'] {
-    --t-object: #7c83ff;
+    --t-object: #a0a5ff;
     --t-array: #38bdf8;
     --t-string: #3fcf8e;
     --t-number: #f5b74e;
     --t-integer: #f59e0b;
-    --t-boolean: #f472b6;
-    --t-null: #9ca3af;
-    --t-ref: #c084fc;
-    --t-combo: #fb7185;
-    --t-any: #8b90a0;
+    --t-boolean: #f78cc4;
+    --t-null: #aeb4c0;
+    --t-ref: #cf9fff;
+    --t-combo: #fc8f9d;
+    --t-any: #adb2c0;
     --t-const: #2dd4bf;
 }
 
 [data-theme='light'] {
     --t-object: #4338ca;
-    --t-array: #0369a1;
+    --t-array: #075985;
     --t-string: #166534;
     --t-number: #92400e;
     --t-integer: #9a3412;
     --t-boolean: #9d174d;
-    --t-null: #6b7280;
-    --t-ref: #9333ea;
-    --t-combo: #e11d48;
-    --t-any: #6b7280;
-    --t-const: #0f766e;
+    --t-null: #4b5563;
+    --t-ref: #7e22ce;
+    --t-combo: #a81236;
+    --t-any: #4b5563;
+    --t-const: #115e59;
 }
 
 .t-object {
@@ -1413,6 +1422,10 @@ input {
     border-bottom: 1px solid var(--border);
 }
 
+.isec h3 {
+    margin: 0;
+}
+
 .isec-head {
     width: 100%;
     background: none;
@@ -1453,6 +1466,11 @@ input {
 }
 
 .flabel {
+    background: none !important;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    min-height: 24px;
     font: 12px 'JetBrains Mono', Consolas, monospace;
     color: var(--muted);
     cursor: help;
@@ -2649,7 +2667,7 @@ kbd {
     padding: 0 6px 10px;
 }
 
-.files-list h4 {
+.files-list h3 {
     margin: 10px 4px 4px;
     font-size: 12px;
     font-weight: 600;
@@ -2658,7 +2676,7 @@ kbd {
     color: var(--muted);
 }
 
-.files-list h4 span {
+.files-list h3 span {
     color: var(--faint);
     font-weight: 400;
 }
@@ -3029,7 +3047,7 @@ kbd {
     padding: 1px 7px;
     border-radius: 6px;
     background: var(--err-soft);
-    color: var(--err);
+    color: var(--text);
     font-size: 12px;
 }
 
@@ -3115,7 +3133,7 @@ kbd {
     padding: 10px 16px 4px;
 }
 
-.reg-head h3 {
+.reg-head h1 {
     margin: 0;
     font-size: 15px;
 }

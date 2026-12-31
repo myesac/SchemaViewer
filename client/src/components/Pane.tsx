@@ -61,7 +61,7 @@ export function Pane({ title, weight, onUse, boxRef, dropHint, head, children, o
   return (
     <section className={`pane ${over ? 'drop' : ''}`} style={weight === null ? { display: 'none' } : { flex: `${weight} 1 0` }} ref={boxRef}
       onPointerDownCapture={onUse} onFocusCapture={onUse} onDragOver={onDragOver} onDragLeave={() => setOver(false)} onDrop={onDrop}>
-      <div className="pane-head"><span className="pane-title">{title}</span>{head}</div>
+      <div className="pane-head"><h2 className="pane-title">{title}</h2>{head}</div>
       {children}
       {over && <div className="drop-hint"><Upload size={20} /> {dropHint}</div>}
     </section>

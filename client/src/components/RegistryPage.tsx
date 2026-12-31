@@ -273,7 +273,7 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
         {schema && (
           <>
             <div className="reg-head">
-              <h3>{schema.title || 'New schema'}</h3>
+              <h1>{schema.title || 'New schema'}</h1>
               {schema.status && <span className="badge yes">{schema.status}</span>}
               {schema.deprecated && <span className="badge old">deprecated</span>}
               <div className="spacer" />

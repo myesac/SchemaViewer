@@ -13,8 +13,9 @@ const STEP = 24;
 
 //
 // Reports where the divider should be (clientX for 'h', clientY for 'v').
+// @param share - the part of the space the resized panel has now, from 0 to 1
 //
-export function Splitter({ dir, label, onDrag }: { dir: 'h' | 'v'; label: string; onDrag(pos: number): void }) {
+export function Splitter({ dir, label, share, onDrag }: { dir: 'h' | 'v'; label: string; share: number; onDrag(pos: number): void }) {
 
   const start = (e: React.PointerEvent) => {
 
@@ -45,6 +46,7 @@ export function Splitter({ dir, label, onDrag }: { dir: 'h' | 'v'; label: string
 
   };
 
-  return <div className={`splitter ${dir}`} role="separator" tabIndex={0} aria-orientation={dir === 'h' ? 'vertical' : 'horizontal'} aria-label={label} title="Drag, or use the arrow keys" onPointerDown={start} onKeyDown={key} />;
+  return <div className={`splitter ${dir}`} role="separator" tabIndex={0} aria-orientation={dir === 'h' ? 'vertical' : 'horizontal'} aria-label={label}
+    aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-valuetext={`${Math.round(share * 100)}%`} title="Drag, or use the arrow keys" onPointerDown={start} onKeyDown={key} />;
 
 }

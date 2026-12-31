@@ -243,7 +243,7 @@ export function GitPanel(p: Props) {
       </div>
 
       <div className="files-list">
-        <h4>Changes <span>{changes.length}</span></h4>
+        <h3>Changes <span>{changes.length}</span></h3>
         {p.unsaved && (
           <div className="git-note">The editor has unsaved changes, which are not included. <button className="small" onClick={() => p.onSave().then(refresh)}>Save now</button></div>
         )}
@@ -278,7 +278,7 @@ export function GitPanel(p: Props) {
           </div>
         )}
 
-        <h4><History size={12} /> History {p.docPath && <span>{p.docPath.split('/').pop()}</span>}</h4>
+        <h3><History size={12} /> History {p.docPath && <span>{p.docPath.split('/').pop()}</span>}</h3>
         {!p.docPath && <div className="files-none">Open a schema from the folder to see its history</div>}
         {p.docPath && history.length === 0 && <div className="files-none">No commits for this file yet</div>}
         <ul>

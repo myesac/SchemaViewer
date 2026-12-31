@@ -111,9 +111,9 @@ export function FilesPanel(p: Props) {
       <label className="files-filter"><Search size={13} /><input placeholder="Filter files" value={filter} onChange={(e) => setFilter(e.target.value)} /></label>
       {p.workspace.truncated && <p className="hint files-note">Only the first {MAX_FILES.toLocaleString()} JSON files are listed. Open a sub-folder to see the others.</p>}
       <div className="files-list">
-        <h4>Schemas <span>{schemas.length}</span></h4>
+        <h3>Schemas <span>{schemas.length}</span></h3>
         {schemas.length ? <ul>{schemas.map(row)}</ul> : <div className="files-none">No schema files{q ? ' match' : ''}</div>}
-        <h4>Data <span>{data.length}</span></h4>
+        <h3>Data <span>{data.length}</span></h3>
         {data.length ? <ul>{data.map(row)}</ul> : <div className="files-none">No data files{q ? ' match' : ''}</div>}
       </div>
     </div>

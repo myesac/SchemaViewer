@@ -119,6 +119,7 @@ export default function App() {
   const [migrating, setMigrating] = useState<{ to: Draft; switchOnly: boolean } | null>(null);
   const [diff, setDiff] = useState<{ title: string; left: Side; right: Side } | null>(null);
   const [problemsH, setProblemsH] = useState(180);
+  const [workH, setWorkH] = useState(0);                   // the height the results are a part of
   const [registryDirty, setRegistryDirty] = useState(false);
   const registrySeen = useRef(false);               // the page is made on the first visit and then kept
   const workRef = useRef<HTMLDivElement>(null);
@@ -250,7 +251,7 @@ export default function App() {
   const splitterAfter = (k: PaneKey) => {
 
     const next = visible[visible.indexOf(k) + 1];
-    return visible.includes(k) && next && <Splitter dir="h" label={`Resize the ${k} panel`} onDrag={layout.resize(k, next)} />;
+    return visible.includes(k) && next && <Splitter dir="h" label={`Resize the ${k} panel`} share={layout.shareOf(k, next)} onDrag={layout.resize(k, next)} />;
 
   };
 
@@ -260,6 +261,15 @@ export default function App() {
     setProblemsH(Math.min(r.height - MIN_WORK, Math.max(MIN_RESULTS, r.bottom - y)));
 
   };
+
+  useEffect(() => {
+
+    const el = workRef.current!;
+    const ro = new ResizeObserver(() => setWorkH(el.clientHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+
+  }, []);
 
   return (
     <div className="app">
@@ -300,6 +310,7 @@ export default function App() {
         confirm={async (title, message, confirmLabel) => await askUser({ title, message, confirmLabel, danger: true }) === 'confirm'} />}
       <div className="body" style={page === 'work' ? undefined : { display: 'none' }}>
         <main className="work" ref={workRef}>
+          <h1 className="sr-only">Workspace</h1>
           {hasData && (!schema.none || result.dataErrors > 0) && <ResultBanner result={result} checking={check.checking} groups={check.groups} listName={check.listName} onCauses={() => layout.setTab('data')} onProblem={nav.revealData} />}
           {narrow && (
             <div className="pane-tabs" role="tablist" aria-label="Panels">
@@ -315,7 +326,7 @@ export default function App() {
             {splitterAfter('data')}
             <SchemaPane {...common} check={check} onDraft={changeDraft} />
           </div>
-          {!check.compact && <Splitter dir="v" label="Resize the results" onDrag={resizeResults} />}
+          {!check.compact && <Splitter dir="v" label="Resize the results" share={problemsH / (workH || problemsH)} onDrag={resizeResults} />}
           <div style={{ height: check.compact ? undefined : problemsH }} className={`problems-wrap ${check.compact ? 'compact' : ''}`}>
             <ProblemsPanel result={result} checking={check.checking} tab={layout.tab} onTab={layout.setTab} hasData={hasData} noSchema={schema.none} compact={check.compact} current={nav.currentError}
               groups={check.groups}

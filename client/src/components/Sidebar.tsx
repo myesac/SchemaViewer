@@ -28,6 +28,7 @@ export function Sidebar({ tab, onTab, onClose, panels }: { tab: SideTab; onTab(t
         <div className="spacer" />
         <button className="icon" onClick={onClose} title="Close sidebar" aria-label="Close sidebar"><X size={15} /></button>
       </div>
+      {tab !== 'help' && <h2 className="sr-only">{TABS.find(([id]) => id === tab)?.[1]}</h2>}
       {panels[tab]()}
     </aside>
   );

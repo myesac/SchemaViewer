@@ -121,6 +121,8 @@ export function useLayout(initial: Session) {
 
   };
 
+  const shareOf = (a: PaneKey, b: PaneKey) => weights[a] / (weights[a] + weights[b]);
+
   // What every panel needs to know about its place.
   const paneProps = (k: PaneKey) => ({
     weight: visible.includes(k) ? weights[k] : null,
@@ -137,7 +139,7 @@ export function useLayout(initial: Session) {
     sideOpen, setSideOpen, sideTab, setSideTab, showSide, toggleSide: (t: SideTab) => (sideOpen && sideTab === t ? setSideOpen(false) : showSide(t)),
     designOpen, designView, setDesignView, showDesign, toggleDesign,
     dataOpen, setDataOpen, dataView, setDataView, showData, toggleData: () => (narrow ? setPane('data') : setDataOpen(!dataOpen)),
-    tab, setTab, pane, setPane, active: pane === 'data' ? 'data' as const : 'schema' as const, narrow, visible, resize, paneProps,
+    tab, setTab, pane, setPane, active: pane === 'data' ? 'data' as const : 'schema' as const, narrow, visible, resize, shareOf, paneProps,
   };
 
 }
