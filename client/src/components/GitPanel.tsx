@@ -208,6 +208,12 @@ export function GitPanel(p: Props) {
 
     }
 
+    if (push) {
+
+      await repo!.needLatest(settings);
+
+    }
+
     if (chosen.length) {
 
       await repo!.commit(chosen, message.trim(), settings);

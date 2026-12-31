@@ -87,6 +87,25 @@ describe('GitRepo', () => {
 
   });
 
+  it('knows whether a commit from GitHub is here already', async () => {
+
+    const { r, f } = await repo({ 'a.json': '1' });
+
+    const save = async (text: string) => {
+
+      f.files.set('a.json', { data: new TextEncoder().encode(text), mtime: Date.now() });
+      return r.commit([{ path: 'a.json', status: 'modified' }], text, me);
+
+    };
+
+    const first = await save('1'), second = await save('22');
+    expect([await r.has(second), await r.has(first), await r.has(undefined)]).toEqual([true, true, true]);
+    expect(await r.has('0123456789012345678901234567890123456789')).toBe(false);
+    await git.checkout({ fs: r.fs, dir: '/', ref: first });
+    expect(await r.has(second)).toBe(false);
+
+  });
+
   it('needs an author to commit', async () => {
 
     const { r } = await repo({ 'a.json': '1' });

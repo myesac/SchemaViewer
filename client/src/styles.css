@@ -3620,6 +3620,18 @@ button.small {
     color: inherit;
 }
 
+.newer-work {
+    align-items: center;
+}
+
+.newer-work > span {
+    flex: 1;
+}
+
+.newer-work .err-text {
+    display: block;
+}
+
 .files-saved {
     display: flex;
     flex-wrap: wrap;

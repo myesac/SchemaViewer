@@ -22,6 +22,7 @@ import { CommitBox } from './CommitBox';
 import { ChangeParts } from './ChangeParts';
 import { FixAllDialog } from './FixAllDialog';
 import { Names } from './Names';
+import { NewerWork } from './NewerWork';
 import { FolderGate, OptionList, type GateProps } from './StartPage';
 
 interface Props extends GateProps {
@@ -191,6 +192,7 @@ function Results({ several: s, workspace, done, onOpen }: Props & { done: NonNul
         {s.cancel && <button onClick={s.cancel}>Cancel</button>}
         {wrong.length > 0 && <button disabled={!!s.busy} onClick={s.exportCsv}><Download size={14} /> Export CSV</button>}
       </div>
+      <NewerWork ws={workspace!} asked={done.at} changed={s.toCommit.paths.length > 0} disabled={!!s.busy} onPulled={s.pulled} />
       {s.saved && <p className="files-saved" role="status">Changed {count(s.saved.places, 'place')} in {count(s.saved.changes.length, 'file')} and saved {s.saved.changes.length === 1 ? 'it' : 'them'}. <button disabled={!!s.busy} onClick={s.putBack}><Undo2 size={14} /> Put {s.saved.changes.length === 1 ? 'the file' : 'the files'} back</button></p>}
       {s.toCommit.paths.length > 0 && <CommitBox ws={workspace!} paths={s.toCommit.paths} suggested={s.toCommit.message} quiet wait={!!s.busy} onPushed={s.pushed} />}
       {done.since && <SinceLast since={done.since} label={label} onOpen={(path) => onOpen(path, schema)} onForget={s.forget} />}

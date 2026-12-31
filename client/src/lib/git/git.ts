@@ -279,6 +279,64 @@ export class GitRepo {
   }
 
   //
+  // Whether GitHub has commits in this branch that are not here. Only asks; nothing is fetched.
+  //
+  async behind(s: GitSettings): Promise<boolean> {
+
+    const { git, http } = await lib();
+    const url = await this.remoteUrl(), branch = await this.branch();
+
+    if (!url || !branch) {
+
+      return false;
+
+    }
+
+    try {
+
+      const refs = await git.listServerRefs({ http, corsProxy: this.corsProxy, url, prefix: `refs/heads/${branch}`, protocolVersion: 1, onAuth: this.auth(s) });
+      return !await this.has(refs.find((r) => r.ref === `refs/heads/${branch}`)?.oid);
+
+    } catch (e) {
+
+      throw explain(e);
+
+    }
+
+  }
+
+  // Whether a commit is part of the current branch here. A branch that is not on GitHub yet has none.
+  async has(oid: string | undefined): Promise<boolean> {
+
+    const { git } = await lib();
+    const head = await git.resolveRef({ fs: this.fs, dir: '/', ref: 'HEAD' }).catch(() => undefined);
+
+    if (!oid || oid === head) {
+
+      return true;
+
+    }
+
+    return !!head && git.isDescendent({ fs: this.fs, dir: '/', oid: head, ancestor: oid, depth: -1 }).catch(() => false);
+
+  }
+
+  //
+  // Call this before a commit that will be pushed: on top of an older version it could not be pushed,
+  // nor combined with what is on GitHub.
+  // @throws when GitHub has newer commits
+  //
+  async needLatest(s: GitSettings): Promise<void> {
+
+    if (await this.behind(s)) {
+
+      throw new Error('GitHub has newer commits, so nothing was committed or pushed. Pull them first.');
+
+    }
+
+  }
+
+  //
   // Files that differ from the last commit.
   // @param paths - look only at these files
   //

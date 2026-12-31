@@ -229,6 +229,19 @@ export function useCheckFiles({ workspace, files: inFolder, registry, docs, mess
 
   };
 
+  // After newer commits were pulled: the files on disk are different now.
+  const pulled = async () => {
+
+    await attempt(docs.reloadFromDisk);
+
+    if (done) {
+
+      setFixes([]); void run(done.files.map((f) => f.path), done.schema);
+
+    }
+
+  };
+
   const forget = () => attempt(async () => {
 
     if (workspace && done) {
@@ -250,6 +263,6 @@ export function useCheckFiles({ workspace, files: inFolder, registry, docs, mess
 
   });
 
-  return { picked, setPicked, asLast: !ticked && picked.length > 0, schemas, schema, setSchema, busy, cancel: canCancel ? () => running.current?.abort() : undefined, done, run, again: chooseOthers, exportCsv, forget, saved: fixes.at(-1), toCommit, pushed, fix, putBack };
+  return { picked, setPicked, asLast: !ticked && picked.length > 0, schemas, schema, setSchema, busy, cancel: canCancel ? () => running.current?.abort() : undefined, done, run, again: chooseOthers, exportCsv, pulled, forget, saved: fixes.at(-1), toCommit, pushed, fix, putBack };
 
 }

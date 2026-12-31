@@ -54,15 +54,17 @@ export function CommitBox({ ws, paths, suggested, quiet, wait, onPushed }: { ws:
 
     }
 
-    setBusy('Committing…'); setError('');
+    setBusy('Asking GitHub…'); setError('');
     let committed = false;
 
     try {
 
+      await repo.needLatest(s);
       const changes = await repo.changes(paths);
 
       if (changes.length) {
 
+        setBusy('Committing…');
         await repo.commit(changes, message.trim(), s);
 
       }
