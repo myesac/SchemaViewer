@@ -3525,6 +3525,76 @@ button.small {
     margin-left: 0;
 }
 
+.cause-row {
+    display: flex;
+    align-items: center;
+    padding-right: 14px;
+}
+
+.cause-row .problem-cause {
+    flex: 1;
+    min-width: 0;
+}
+
+.cause-row .fix {
+    flex: none;
+}
+
+.fix-all p {
+    margin: 0;
+}
+
+.fix-for-all {
+    display: flex;
+    gap: 8px;
+}
+
+.fix-for-all input,
+.fix-for-all select {
+    flex: 1;
+    min-width: 0;
+}
+
+.fix-table {
+    max-height: 50vh;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.fix-table table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.fix-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--raised);
+    font-size: 12px;
+}
+
+.fix-table th,
+.fix-table td {
+    padding: 6px 10px;
+    text-align: left;
+    overflow-wrap: break-word;
+}
+
+.fix-table td code {
+    overflow-wrap: anywhere;
+}
+
+.fix-table tr + tr > * {
+    border-top: 1px solid var(--border);
+}
+
+.fix-table td input:not([type=checkbox]),
+.fix-table td select {
+    width: 100%;
+}
+
 .problem-cause {
     width: 100%;
     padding: 6px 14px;

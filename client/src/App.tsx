@@ -25,6 +25,7 @@ import { DataPane } from './components/DataPane';
 import { DesignPane } from './components/DesignPane';
 import { ConfirmDialog, NewDialog, SaveDialog } from './components/Dialogs';
 import { DiffDialog, type Side } from './components/DiffDialog';
+import { FixAllDialog } from './components/FixAllDialog';
 import { FilesPanel } from './components/FilesPanel';
 import { GitPanel } from './components/GitPanel';
 import { HelpPanel } from './components/HelpPanel';
@@ -55,6 +56,7 @@ import { useValidation } from './hooks/use-validation';
 import { useWorkspace } from './hooks/use-workspace';
 import { draftLabel, type Draft } from './lib/drafts';
 import { migrate } from './lib/migrate';
+import { fixFor, type Fix } from './lib/fix-all';
 import { saveLocalFile } from './lib/files';
 import { csvName, resultsCsv } from './lib/results-csv';
 import { usagesOf } from './lib/refs';
@@ -243,6 +245,7 @@ export default function App() {
 
   });
 
+  const [fixing, setFixing] = useState<{ fix: Fix; message: string } | null>(null);
   const canExport = check.current && result.dataProblems.length > 0;
 
   const exportErrors = () => messages.attempt(async () => {
@@ -350,7 +353,12 @@ export default function App() {
           <div style={{ height: check.compact ? undefined : problemsH }} className={`problems-wrap ${check.compact ? 'compact' : ''}`}>
             <ProblemsPanel result={result} checking={check.checking} tab={layout.tab} onTab={layout.setTab} hasData={hasData} noSchema={schema.none} compact={check.compact} current={nav.currentError}
               groups={check.groups}
-              onSchemaProblem={nav.revealSchema} onDataProblem={nav.revealData} onShowRule={nav.showRule} onExplain={nav.openHelp} onForget={nav.forgetError} canExport={canExport} onExport={exportErrors} />
+              onSchemaProblem={nav.revealSchema} onDataProblem={nav.revealData} onShowRule={nav.showRule} onExplain={nav.openHelp} onForget={nav.forgetError} canExport={canExport} onExport={exportErrors} onFixAll={(g) => {
+
+                const fix = fixFor(g, schema.value, docs.data.text);
+                fix ? setFixing({ fix, message: g.message }) : notify('This cannot be corrected in one go', 'err');
+
+              }} />
           </div>
         </main>
         {layout.sideOpen && <Sidebar tab={layout.sideTab} onTab={layout.setSideTab} onClose={() => layout.setSideOpen(false)} panels={{
@@ -416,6 +424,13 @@ export default function App() {
         onApply={(value, to) => {
 
           docs.setDraft(to); docs.setText('schema', pretty(value)); setMigrating(null); nav.clearSelection(); notify(`Migrated to ${draftLabel(to)}`);
+
+        }} />}
+      {fixing && <FixAllDialog {...fixing} text={docs.data.text} unlisted={result.dataErrors > result.dataProblems.length} onClose={() => setFixing(null)}
+        onApply={(text, places) => {
+
+          history.change(text); setFixing(null);
+          notify(`Changed ${count(places, 'place')}. Save to keep it, or press Ctrl+Z in the data to go back.`);
 
         }} />}
       {messages.ask && <ConfirmDialog ask={messages.ask} />}

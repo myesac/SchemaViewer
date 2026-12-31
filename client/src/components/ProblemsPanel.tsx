@@ -10,7 +10,8 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { AlertTriangle, BookOpen, ChevronDown, ChevronRight, CircleCheck, CircleX, Crosshair, Download } from 'lucide-react';
+import { AlertTriangle, BookOpen, ChevronDown, ChevronRight, CircleCheck, CircleX, Crosshair, Download, WandSparkles } from 'lucide-react';
+import { canFixAll } from '../lib/fix-all';
 import { getKeyword } from '../lib/keywords';
 import type { ProblemGroup } from '../lib/problem-groups';
 import type { Problem, ValidationResult } from '../lib/validator';
@@ -30,14 +31,15 @@ interface Props {
   groups: ProblemGroup[];          // the data problems by cause
   compact?: boolean;               // nothing to list: show the result beside the tabs
   onExport(): void;
-  canExport: boolean;
+  onFixAll(g: ProblemGroup): void;
+  canExport: boolean;              // the data errors belong to the data as it is now
   current?: string;                // id of the data problem last jumped to
 }
 
 // Rows shown at first; the rest are added on request, to keep a long list quick.
 const PAGE = 200;
 
-export function ProblemsPanel({ result, checking, tab, onTab, onSchemaProblem, onDataProblem, onShowRule, onExplain, onForget, hasData, noSchema, groups, compact, onExport, canExport, current }: Props) {
+export function ProblemsPanel({ result, checking, tab, onTab, onSchemaProblem, onDataProblem, onShowRule, onExplain, onForget, hasData, noSchema, groups, compact, onExport, onFixAll, canExport, current }: Props) {
 
   const [shown, setShown] = useState(PAGE);
   const box = useRef<HTMLDivElement>(null);
@@ -139,13 +141,16 @@ export function ProblemsPanel({ result, checking, tab, onTab, onSchemaProblem, o
             const isOpen = open.has(g.key) || g.problems.some((p) => p.id === current);
             return (
               <li key={g.key} className="problem-group">
-                <button className="problem-cause" aria-expanded={isOpen} onClick={() => toggle(g.key, isOpen)}>
-                  {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                  <strong>{g.message}</strong>
-                  {g.where && <code>{g.where}</code>}
-                  {entries && g.names.length > 0 && <span className="share" aria-hidden="true"><i style={{ width: `${(g.names.length / entries.total) * 100}%` }} /></span>}
-                  <span className="who">{g.names.length > 1 ? `${g.names.length} entries: ${g.names.slice(0, 6).join(', ')}${g.names.length > 6 ? '…' : ''}` : `${g.problems.length} times${g.names[0] ? ` in ${g.names[0]}` : ''}`}</span>
-                </button>
+                <div className="cause-row">
+                  <button className="problem-cause" aria-expanded={isOpen} onClick={() => toggle(g.key, isOpen)}>
+                    {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                    <strong>{g.message}</strong>
+                    {g.where && <code>{g.where}</code>}
+                    {entries && g.names.length > 0 && <span className="share" aria-hidden="true"><i style={{ width: `${(g.names.length / entries.total) * 100}%` }} /></span>}
+                    <span className="who">{g.names.length > 1 ? `${g.names.length} entries: ${g.names.slice(0, 6).join(', ')}${g.names.length > 6 ? '…' : ''}` : `${g.problems.length} times${g.names[0] ? ` in ${g.names[0]}` : ''}`}</span>
+                  </button>
+                  {canFixAll(g) && <button className="small fix" disabled={!canExport} aria-label={`Fix all: ${g.message}`} title="Correct this in every place at once" onClick={() => onFixAll(g)}><WandSparkles size={13} /> Fix all…</button>}
+                </div>
                 {isOpen && <ul>{g.problems.map(row)}</ul>}
               </li>
             );
