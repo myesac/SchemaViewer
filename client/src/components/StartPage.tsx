@@ -20,7 +20,9 @@ import type { SchemaFolder } from '../hooks/use-schema-folder';
 import { otherVersion, type CatalogSchema, type CatalogVersion } from '../lib/registry';
 import type { Recent } from '../lib/recent';
 import { count, fileName } from '../lib/text';
-import { MAX_FILES, type Workspace, type WorkspaceFile } from '../lib/workspace';
+import { dataFiles } from '../lib/split-files';
+import type { Workspace, WorkspaceFile } from '../lib/workspace';
+import { DataFolder } from './InFolder';
 
 // ── Types ──────────────────────────────────────────────────
 // from: the folder the file is in, when that is not the open one.
@@ -33,6 +35,8 @@ export interface GateProps {
   files:       WorkspaceFile[];
   onOpenFolder(): void;
   onReconnect(): void;
+  showSplit:   boolean;            // also list the files in “splitfiles” folders
+  onShowSplit(on: boolean): void;
 }
 
 interface Props extends GateProps {
@@ -186,7 +190,8 @@ export function schemaOptions(files: WorkspaceFile[], from: SchemaFolder['from']
 // Chooses the data to create a schema from.
 function Pick(p: Props & { onBack(): void }) {
 
-  const [data, setData] = useState<WorkspaceFile>();
+  const [picked, setPicked] = useState('');
+  const files = dataFiles(p.files, p.showSplit), data = files.find((f) => f.path === picked);      // it can be hidden by now
 
   return (
     <div className="start-in">
@@ -196,10 +201,9 @@ function Pick(p: Props & { onBack(): void }) {
         <FolderGate {...p} />
       ) : (
         <>
-          <p className="hint">Files in “{p.workspace.name}” · <button className="link" onClick={p.onOpenFolder}>use another folder</button>{p.workspace.truncated && ` · only the first ${MAX_FILES.toLocaleString()} JSON files are listed`}</p>
           <div className="start-lists">
-            <OptionList title="The data to start from" icon={<FileJson size={14} />} options={p.files.filter((f) => f.kind === 'data').map(fileOption)} picked={data?.path}
-              none="There are no data files in this folder." onPick={(o) => setData(o.value)} />
+            <OptionList title="The data to start from" note={<DataFolder {...p} />} icon={<FileJson size={14} />} options={files.map(fileOption)} picked={data?.path}
+              none="There are no data files in this folder." onPick={(o) => setPicked(o.id)} />
           </div>
           <div className="actions"><button className="primary" disabled={!data} onClick={() => data && p.onCreate(data)}>Next: choose options <ArrowRight size={14} /></button></div>
         </>

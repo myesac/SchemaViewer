@@ -1,4 +1,4 @@
-# ADF Schema Manager
+# Viasat Schema Hub
 
 A web app to create, edit, check and release JSON Schemas. React 19, Vite, Monaco and Ajv in `client`; a small Express server in `server`. The repository and folder keep older names (SchemaViewer, SchemaExplorer). See `README.md` for what the app does.
 

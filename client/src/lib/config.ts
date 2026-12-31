@@ -9,6 +9,7 @@
 //   • DEFAULT_GIT_ROOT             → string
 //   • DEFAULT_REPO                 → string
 //   • DEFAULT_SCHEMA_FOLDER        → string
+//   • SPLIT_FOLDER                 → string
 // ----------------------------------------------------------------------------------
 
 // Where the schema repositories live, until the user sets another root in the Git settings.
@@ -19,3 +20,6 @@ export const DEFAULT_REPO = 'adf-schemas.git';
 
 // The folder in that repository with the schemas to check data with, until the user chooses another.
 export const DEFAULT_SCHEMA_FOLDER = 'proposed-schemas/Commair';
+
+// Data files in a folder with this name are listed only when asked for. In lower case.
+export const SPLIT_FOLDER = 'splitfiles';

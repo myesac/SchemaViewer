@@ -20,10 +20,12 @@ import type { Since } from '../lib/last-results';
 import { printPage, summaryHtml, summaryName } from '../lib/summary-page';
 import { count, fileName } from '../lib/text';
 import type { FileCause, FileResult } from '../lib/check-files';
-import { MAX_FILES, type WorkspaceFile } from '../lib/workspace';
+import { dataFiles, isSplit } from '../lib/split-files';
+import type { WorkspaceFile } from '../lib/workspace';
 import { CommitBox } from './CommitBox';
 import { ChangeParts } from './ChangeParts';
 import { FixAllDialog } from './FixAllDialog';
+import { DataFolder, InFolder } from './InFolder';
 import { Names } from './Names';
 import { NewerWork } from './NewerWork';
 import { FolderGate, OptionList, type GateProps } from './StartPage';
@@ -48,7 +50,7 @@ export function CheckFilesPage(p: Props) {
   return (
     <main className="start">
       <div className="start-in check-files">
-        <button className="ghost check-back" onClick={p.onBack}><ArrowLeft size={14} /> Back</button>
+        <button className="ghost page-back" onClick={p.onBack}><ArrowLeft size={14} /> Back</button>
         <h1>Check data files</h1>
         {!usable ? <FolderGate {...p} /> : s.done ? <Results {...p} done={s.done} /> : <Choose {...p} />}
       </div>
@@ -58,15 +60,17 @@ export function CheckFilesPage(p: Props) {
 }
 
 // ── Choosing ───────────────────────────────────────────────
-function Choose({ several: s, schemaFolder: sf, files, workspace, unsaved, onOpenFolder, onOpen }: Props) {
+function Choose(p: Props) {
 
-  const data = files.filter((f) => f.kind === 'data');
+  const { several: s, schemaFolder: sf, files, unsaved, onOpen } = p;
+  const data = dataFiles(files, p.showSplit);
   const picked = s.picked.filter((x) => data.some((f) => f.path === x));       // a file can be gone by now
+  const hidden = p.showSplit ? [] : s.picked.filter((x) => isSplit(x) && files.some((f) => f.path === x));
 
   return (
     <>
       <div className="start-lists">
-        <TickList note={<InFolder label={workspace!.name} truncated={workspace!.truncated} what="data" onChoose={onOpenFolder} />} files={data} picked={picked} onPick={s.setPicked} onOnly={s.schema && !s.busy ? (path) => onOpen(path, s.schema!) : undefined} />
+        <TickList note={<DataFolder {...p} />} files={data} picked={picked} onPick={(paths) => s.setPicked([...paths, ...hidden])} onOnly={s.schema && !s.busy ? (path) => onOpen(path, s.schema!) : undefined} />
         <OptionList title="2. The schema to check them with" note={(
           <>
             <InFolder label={sf.label} truncated={!!sf.from?.ws.truncated} what="schemas" onChoose={sf.choose} onUseData={sf.useData} />
@@ -75,23 +79,11 @@ function Choose({ several: s, schemaFolder: sf, files, workspace, unsaved, onOpe
         )} icon={<Braces size={14} />} options={s.schemas} picked={s.schema?.id}
         none="There are no schemas in this folder. Use another folder, or create one from your data." onPick={s.setSchema} />
       </div>
+      {hidden.length > 0 && <p className="hint">{count(hidden.length, 'split file')} {hidden.length === 1 ? 'is' : 'are'} ticked but hidden, and will not be checked. Turn on “Show Split files” to include {hidden.length === 1 ? 'it' : 'them'}.</p>}
       {s.asLast && <p className="hint">Ticked as last time, with the new files in folders that were ticked completely.</p>}
       {unsaved && unsaved === s.schema?.id && <p className="hint">This schema has changes that are not saved. The files are checked with the saved one.</p>}
       <div className="actions">{s.cancel && <button onClick={s.cancel}>Cancel</button>}<button className="primary" disabled={!picked.length || !s.schema || !!s.busy} onClick={() => s.run(picked, s.schema!)}>{s.busy || (picked.length ? `Check ${count(picked.length, 'file')}` : 'Check the files')} <ArrowRight size={14} /></button></div>
     </>
-  );
-
-}
-
-// Which folder a list is from.
-function InFolder({ label, truncated, what, onChoose, onUseData }: { label: string; truncated: boolean; what: string; onChoose(): void; onUseData?(): void }) {
-
-  return (
-    <p className="hint in-folder">
-      {label && <>Files in “{label}” · </>}<button className="link" aria-label={`${label ? 'use another folder' : 'Choose a folder'} for the ${what}`} onClick={onChoose}>{label ? 'use another folder' : 'Choose a folder'}</button>
-      {onUseData && <> · <button className="link" onClick={onUseData}>use the data folder</button></>}
-      {truncated && ` · only the first ${MAX_FILES.toLocaleString()} JSON files are listed`}
-    </p>
   );
 
 }

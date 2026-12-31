@@ -129,6 +129,7 @@ export default function App() {
   const registryTodo = useMemo(() => (catalog ? needsAttention(checkCatalog(catalog, registry.missing)).length : 0), [catalog, registry.missing]);
   const air = useAirlines({ active: page === 'airlines', docs, schema, check, folder, messages });
   const several = useCheckFiles({ workspace, files: wsFiles, registry, schemaFolder, docs, messages });
+  const [showSplit, setShowSplit] = useState(false);          // off again on the next visit
   const [startVisit, setStartVisit] = useState(0);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [migrating, setMigrating] = useState<{ to: Draft; switchOnly: boolean } | null>(null);
@@ -158,7 +159,7 @@ export default function App() {
 
   useEffect(() => {
 
-    document.title = `${docs.dirty.schema ? '● ' : ''}${docs.schema.name} · ADF Schema Manager`;
+    document.title = `${docs.dirty.schema ? '● ' : ''}${docs.schema.name} · Viasat Schema Hub`;
 
   }, [docs.schema.name, docs.dirty.schema]);
 
@@ -309,7 +310,7 @@ export default function App() {
     openRegistry, openAirlines, openCheck, compareWithSaved, makeSample, changeDraft, askMigrate: () => setMigrating({ to: docs.draft === '2020-12' ? 'draft-07' : '2020-12', switchOnly: false }) });
 
   // ── page ────────────────────────────────────────────────
-  const folderProps = { workspace, needsAccess: wsNeedsAccess, supported: isFolderAccessSupported(), files: wsFiles, onOpenFolder: folder.openFolder, onReconnect: folder.reconnectFolder };
+  const folderProps = { workspace, needsAccess: wsNeedsAccess, supported: isFolderAccessSupported(), files: wsFiles, onOpenFolder: folder.openFolder, onReconnect: folder.reconnectFolder, showSplit, onShowSplit: setShowSplit };
   const paneTabs = [['data', 'Data', docs.dirty.data, dataName], ['code', 'Schema', docs.dirty.schema, schema.none ? 'No schema' : schemaName], ['design', 'Design', false, '']] as const;
   const common = { docs, schema, layout, nav, commands };
 
@@ -360,7 +361,7 @@ export default function App() {
 
           }} onRegistry={() => openRegistry()} onAirlines={openAirlines} checkNote={several.done ? `Last result: ${several.done.files.filter((f) => f.ok).length} of ${count(several.done.files.length, 'file')} match` : ''} onSample={docs.startSample} onContinue={() => setPage('work')} />
       )}
-      {page === 'airlines' && <AirlinePage {...folderProps} air={air} schemaName={schema.none ? '' : schemaName} schemaPath={docs.schema.path} onEdit={() => {
+      {page === 'airlines' && <AirlinePage {...folderProps} air={air} onBack={openStart} schemaName={schema.none ? '' : schemaName} schemaPath={docs.schema.path} onEdit={() => {
 
         setPage('work'); nav.focusPanel('schema');
 

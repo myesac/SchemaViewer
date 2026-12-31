@@ -2,7 +2,7 @@
 //  Name:    index.ts
 //  Author:  Mark Casey
 //
-//  Purpose: Starts the ADF Schema Manager server on HOST:PORT. Routes live in app.ts.
+//  Purpose: Starts the Viasat Schema Hub server on HOST:PORT. Routes live in app.ts.
 //
 //  Environment:
 //   • PORT                   → port to listen on (default 3001)
@@ -23,6 +23,6 @@ const app = createApp({ clientDist: path.resolve(ROOT, '../client/dist') });
 
 app.listen(PORT, HOST, () => {
 
-  console.log(`ADF Schema Manager on http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT} (listening on ${HOST})`);
+  console.log(`Viasat Schema Hub on http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT} (listening on ${HOST})`);
 
 });

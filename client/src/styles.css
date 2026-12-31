@@ -1,5 +1,5 @@
 /*
-    ADF Schema Manager Stylesheet
+    Viasat Schema Hub Stylesheet
     Author: Mark Casey
 */
 
@@ -3585,14 +3585,21 @@ button.small {
     overflow-wrap: anywhere;
 }
 
-.check-back {
+.page-back {
     justify-self: start;
 }
 
 .start-list .in-folder {
-    margin: 0 0 8px;
-    padding: 0;
+    padding: 0 0 8px;
     overflow-wrap: anywhere;
+}
+
+.start-list .show-split {
+    margin: 0 0 8px;
+}
+
+.airlines > .start-list {
+    width: min(452px, 100%);
 }
 
 .tick-row {

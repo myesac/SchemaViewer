@@ -11,11 +11,13 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useState, type ReactNode } from 'react';
-import { AlertTriangle, ArrowRight, Check, CircleCheck, CircleX, FileJson, ListChecks, Rocket, Save, Scissors, WandSparkles } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, CircleCheck, CircleX, FileJson, ListChecks, Rocket, Save, Scissors, WandSparkles } from 'lucide-react';
 import type { Airlines } from '../hooks/use-airlines';
 import { count, fileName } from '../lib/text';
 import type { InferOptions } from '../lib/infer';
 import type { SplitPlan } from '../lib/airline-files';
+import { dataFiles } from '../lib/split-files';
+import { DataFolder } from './InFolder';
 import { Names } from './Names';
 import { FolderGate, OptionList, fileOption, type GateProps } from './StartPage';
 import { InferFields } from './ToolDialogs';
@@ -25,6 +27,7 @@ interface Props extends GateProps {
   air:        Airlines;
   schemaName: string;                                 // the open schema; '' = none
   schemaPath: string | undefined;
+  onBack(): void;
   onEdit(): void;                                     // to the schema editor
   onSave(): void;
   onPromote(): void;
@@ -41,18 +44,20 @@ export function AirlinePage(p: Props) {
   const { air } = p;
   const [picked, setPicked] = useState(air.main);
   const usable = p.workspace && !p.needsAccess;
+  const files = dataFiles(p.files, p.showSplit), ready = files.some((f) => f.path === picked);       // it can be hidden or gone by now
 
   return (
     <main className="start">
       <div className="start-in airlines">
+        <button className="ghost page-back" onClick={p.onBack}><ArrowLeft size={14} /> Back</button>
         <h1>Create schema from an airline file</h1>
         {!usable && <FolderGate {...p} />}
         {usable && !air.main && (
           <>
             <p className="hint">Choose a file that holds several airlines by ICAO. Each airline gets its own file, and the schema is made from those.</p>
-            <OptionList title="The main JSON file" icon={<FileJson size={14} />} options={p.files.filter((f) => f.kind === 'data').map(fileOption)} picked={picked}
+            <OptionList title="The main JSON file" note={<DataFolder {...p} />} icon={<FileJson size={14} />} options={files.map(fileOption)} picked={picked}
               none="There are no data files in this folder." onPick={(o) => setPicked(o.value.path)} />
-            <div className="actions"><button className="primary" disabled={!picked} onClick={() => air.choose(picked)}>Next <ArrowRight size={14} /></button></div>
+            <div className="actions"><button className="primary" disabled={!ready} onClick={() => air.choose(picked)}>Next <ArrowRight size={14} /></button></div>
           </>
         )}
         {usable && air.main && (
