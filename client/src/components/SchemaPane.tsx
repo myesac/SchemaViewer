@@ -32,8 +32,8 @@ export function SchemaPane({ docs, schema, check, layout, nav, commands, onDraft
 
   const { schemaErrors, schemaWarnings, result } = check;
   const { crumb, selectPath } = nav;
-  // Promote stands out when there is something new and correct to release.
-  const canPromote = schema.usable && schemaErrors === 0 && (!docs.schema.released || docs.dirty.schema);
+  // Promote stands out when there is something new and correct to release, and the open data agrees.
+  const canPromote = schema.usable && schemaErrors === 0 && result.dataValid !== false && (!docs.schema.released || docs.dirty.schema);
 
   return (
     <Pane title="Schema" dropHint="Drop to open schema" onDropFile={(f) => docs.dropFile('schema', f)} {...layout.paneProps('code')} head={
@@ -43,7 +43,7 @@ export function SchemaPane({ docs, schema, check, layout, nav, commands, onDraft
           {DRAFTS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
         </select>
         <div className="pane-actions">
-          <button className={canPromote ? 'primary' : 'promote-btn'} onClick={() => commands.run('promote')} disabled={!schema.usable} title="Add this schema to the ADF Registry"><Rocket size={13} /> Promote</button>
+          <button className={canPromote ? 'primary' : 'promote-btn'} onClick={() => commands.run('promote')} disabled={!schema.usable} title={result.dataValid === false ? 'Add this schema to the ADF Registry. The open data does not match it yet' : 'Add this schema to the ADF Registry'}><Rocket size={13} /> Promote</button>
           <MenuButton compact label="More for the schema" icon={<MoreHorizontal size={16} />} sections={commands.menus.schema} />
         </div>
       </>

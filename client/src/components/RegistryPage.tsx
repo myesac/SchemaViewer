@@ -12,7 +12,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ChevronDown, ChevronRight, CircleCheck, CircleX, FolderOpen, Plus, Trash2, WandSparkles } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronRight, CircleCheck, CircleX, FolderOpen, Plus, Trash2, Undo2, WandSparkles } from 'lucide-react';
 import { CommitBox } from './CommitBox';
 import { DiffDialog } from './DiffDialog';
 import { RegistryGate } from './RegistryGate';
@@ -36,6 +36,9 @@ interface Props {
   onOpenVersion(schema: CatalogSchema, version: CatalogVersion): void;
 }
 
+// A version taken out of the catalog, to put it back.
+interface Removed { schema: number; at: number; version: CatalogVersion }
+
 // ── Page ───────────────────────────────────────────────────
 export function RegistryPage(p: Props) {
 
@@ -56,6 +59,7 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
   const [review, setReview] = useState(false);
   const [saved, setSaved] = useState<{ text: string; paths: string[]; message: string } | null>(null);
   const [error, setError] = useState('');
+  const [removed, setRemoved] = useState<Removed | null>(null);
   const dirty = draft !== file.catalog;
   // Files are looked up for the edited catalog, so a corrected path is checked at once.
   const [missing, setMissing] = useState(reg.missing);
@@ -65,7 +69,7 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
 
   useEffect(() => {
 
-    setDraft(file.catalog);
+    setDraft(file.catalog); setRemoved(null);
 
   }, [file]);
   useEffect(() => {
@@ -168,7 +172,37 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
 
     if (schema && await confirm('Remove schema?', `Remove “${schema.title || schema.id || 'this schema'}”, its ${count(schema.versions.length, 'version')} and ${count(schema.subscribers.length, 'subscriber')} from the catalog? The schema files stay on disk.`, 'Remove')) {
 
-      change({ ...draft, schemas: draft.schemas.filter((_, i) => i !== sel) }); setSel(-1);
+      change({ ...draft, schemas: draft.schemas.filter((_, i) => i !== sel) }); setSel(-1); setRemoved(null);
+
+    }
+
+  };
+
+  const discard = async () => {
+
+    if (await confirm('Discard all changes?', 'Every change to the registry since you last saved it will be lost.', 'Discard changes')) {
+
+      setDraft(file.catalog); setError(''); setRemoved(null); reg.reload();
+
+    }
+
+  };
+
+  const removeVersion = (at: number) => {
+
+    if (schema) {
+
+      setRemoved({ schema: sel, at, version: schema.versions[at] }); update({ versions: schema.versions.filter((_, i) => i !== at) });
+
+    }
+
+  };
+
+  const putBack = () => {
+
+    if (schema && removed) {
+
+      update({ versions: [...schema.versions.slice(0, removed.at), removed.version, ...schema.versions.slice(removed.at)] }); setRemoved(null);
 
     }
 
@@ -250,7 +284,13 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
                   {i.fix === 'latest' && <button className="small" onClick={() => fix(i)}>Make {i.version} latest</button>}
                 </div>
               ))}
-              {tab === 'versions' && <Versions key={sel} catalog={draft} schema={schema} missing={missing} issues={mine.filter((i) => i.fix !== 'latest')} onFix={fix} onChange={update} onOpen={(v) => onOpenVersion(schema, v)} />}
+              {tab === 'versions' && removed?.schema === sel && (
+                <div className="reg-issue removed">
+                  <Trash2 size={14} /> Version {removed.version.version || '?'} was removed from the catalog. Its file stays on disk.
+                  <button className="small" autoFocus onClick={putBack}><Undo2 size={13} /> Undo</button>
+                </div>
+              )}
+              {tab === 'versions' && <Versions key={sel} catalog={draft} schema={schema} missing={missing} issues={mine.filter((i) => i.fix !== 'latest')} onFix={fix} onChange={update} onRemove={removeVersion} onOpen={(v) => onOpenVersion(schema, v)} />}
               {tab === 'subscribers' && <SubscribersTable value={schema.subscribers} onChange={(subscribers) => update({ subscribers })} others={draft.schemas.filter((_, i) => i !== sel)} />}
               {tab === 'details' && <Details schema={schema} onChange={update} />}
             </div>
@@ -270,11 +310,7 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
           <div className="actions">
             <span className="hint">{!dirty ? 'No unsaved changes' : errors.length ? `Fix ${count(errors.length, 'problem')} before saving` : 'Unsaved changes'}</span>
             <div className="spacer" />
-            <button disabled={!dirty} onClick={() => {
-
-              setDraft(file.catalog); setError(''); reg.reload();
-
-            }}>Undo all</button>
+            <button disabled={!dirty} onClick={discard}>Discard changes…</button>
             <button className="primary" disabled={!dirty || errors.length > 0} onClick={() => setReview(true)}>Review &amp; save…</button>
           </div>
         )}
@@ -353,8 +389,8 @@ function Details({ schema, onChange }: { schema: CatalogSchema; onChange(patch: 
 }
 
 // ── Versions ───────────────────────────────────────────────
-function Versions({ catalog, schema, missing, issues, onFix, onChange, onOpen }: {
-  catalog: Catalog; schema: CatalogSchema; missing: Set<string>; issues: CatalogIssue[]; onFix(i: CatalogIssue): void; onChange(patch: Partial<CatalogSchema>): void; onOpen(v: CatalogVersion): void;
+function Versions({ catalog, schema, missing, issues, onFix, onChange, onRemove, onOpen }: {
+  catalog: Catalog; schema: CatalogSchema; missing: Set<string>; issues: CatalogIssue[]; onFix(i: CatalogIssue): void; onChange(patch: Partial<CatalogSchema>): void; onRemove(at: number): void; onOpen(v: CatalogVersion): void;
 }) {
 
   const [open, setOpen] = useState<number | null>(null);
@@ -425,7 +461,7 @@ function Versions({ catalog, schema, missing, issues, onFix, onChange, onOpen }:
                         <div className="spacer" />
                         <button className="danger" onClick={() => {
 
-                          onChange({ versions: schema.versions.filter((_, n) => n !== i) }); setOpen(null);
+                          onRemove(i); setOpen(null);
 
                         }}><Trash2 size={13} /> Remove version</button>
                       </div>
