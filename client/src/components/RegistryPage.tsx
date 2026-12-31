@@ -11,7 +11,7 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ChevronDown, ChevronRight, CircleCheck, CircleX, FolderOpen, Plus, Trash2, Undo2, WandSparkles } from 'lucide-react';
 import { CommitBox } from './CommitBox';
 import { DiffDialog } from './DiffDialog';
@@ -19,7 +19,7 @@ import { RegistryGate } from './RegistryGate';
 import { SubscribersTable } from './SubscribersTable';
 import type { RegistryState } from '../hooks/use-registry';
 import {
-  checkCatalog, findMissing, highestVersion, nextVersion, otherVersion, serializeCatalog, today, versionDefaults,
+  checkCatalog, findMissing, highestVersion, needsAttention, nextVersion, otherVersion, serializeCatalog, today, versionDefaults,
   type Catalog, type CatalogFile, type CatalogIssue, type CatalogSchema, type CatalogTab, type CatalogVersion,
 } from '../lib/registry';
 import type { Workspace } from '../lib/workspace';
@@ -156,15 +156,18 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
   // Applies the correction a warning offers.
   const fix = (issue: CatalogIssue) => {
 
-    if (!schema || !issue.version) {
+    const { version } = issue, about = draft.schemas[issue.schema];
+
+    if (!about || !version) {
 
       return;
 
     }
 
-    const right = versionDefaults(draft, schema, issue.version);
-    update(issue.fix === 'latest' ? { latest_version: issue.version, latest_major: right.major }
-      : { versions: schema.versions.map((v) => (v.version === issue.version ? { ...v, ...right } : v)) });
+    const right = versionDefaults(draft, about, version);
+    const patch = issue.fix === 'latest' ? { latest_version: version, latest_major: right.major }
+      : { versions: about.versions.map((v) => (v.version === version ? { ...v, ...right } : v)) };
+    change({ ...draft, schemas: draft.schemas.map((s, i) => (i === issue.schema ? { ...s, ...patch } : s)) });
 
   };
 
@@ -262,7 +265,11 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
       </nav>
 
       <section className="reg-main">
-        {!schema && <Overview catalog={draft} issues={issues} onSelect={setSel} />}
+        {!schema && <Overview catalog={draft} issues={issues} onFix={fix} onSelect={(i, t) => {
+
+          setSel(i); setTab(t ?? 'versions');
+
+        }} />}
         {schema && (
           <>
             <div className="reg-head">
@@ -324,7 +331,10 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
 }
 
 // ── Overview ───────────────────────────────────────────────
-function Overview({ catalog, issues, onSelect }: { catalog: Catalog; issues: CatalogIssue[]; onSelect(i: number): void }) {
+function Overview({ catalog, issues, onFix, onSelect }: { catalog: Catalog; issues: CatalogIssue[]; onFix(i: CatalogIssue): void; onSelect(i: number, tab?: CatalogTab): void }) {
+
+  const todo = useMemo(() => needsAttention(issues), [issues]);
+  const heading = useRef<HTMLHeadingElement>(null);
 
   const people = new Set(catalog.schemas.flatMap((s) => s.subscribers.map((x) => x.email.toLowerCase())));
   const versions = catalog.schemas.reduce((n, s) => n + s.versions.length, 0);
@@ -337,6 +347,34 @@ function Overview({ catalog, issues, onSelect }: { catalog: Catalog; issues: Cat
   return (
     <div className="reg-body">
       <h1>ADF Registry</h1>
+      {catalog.schemas.length > 0 && (
+        <section className="attention" aria-labelledby="attention">
+          <h2 id="attention" ref={heading} tabIndex={-1}>Needs attention{todo.length > 0 && ` (${todo.length})`}</h2>
+          {!todo.length && <p className="done-line"><CircleCheck size={15} /> Nothing. No problems were found in the catalog.</p>}
+          <ul>
+            {todo.map((a, n) => {
+
+              const { fix } = a, s = catalog.schemas[a.schema];
+              return (
+                <li key={n} className={`reg-issue ${a.severity}`}>
+                  {a.severity === 'error' ? <CircleX size={14} aria-label="Error" /> : <AlertTriangle size={14} aria-label="Warning" />}
+                  <div>
+                    <button className="link" onClick={() => onSelect(a.schema, a.tab)}>{s.title || s.id || 'New schema'}</button>
+                    <ul>{a.messages.map((m) => <li key={m}>{m}</li>)}</ul>
+                  </div>
+                  {fix && <button className="small" title={fix.fix === 'fill' ? 'Set the major version, git tag, schema file and link to match the version number' : undefined} onClick={() => {
+
+                    // The button goes away with the problem, so the keyboard continues at the top of the list.
+                    onFix(fix); heading.current?.focus();
+
+                  }}>{fix.fix === 'latest' ? `Make ${fix.version} latest` : <><WandSparkles size={13} /> Fix {fix.version}</>}</button>}
+                </li>
+              );
+
+            })}
+          </ul>
+        </section>
+      )}
       <dl className="reg-facts">{facts.map(([n, label]) => <div key={label} className={label.endsWith('with problems') && n ? 'warn' : ''}><dd>{n}</dd><dt>{label}</dt></div>)}</dl>
       {!catalog.schemas.length && <p>The registry has no schemas yet. Add one, or promote a schema from the Schema panel.</p>}
       {catalog.schemas.length > 0 && (

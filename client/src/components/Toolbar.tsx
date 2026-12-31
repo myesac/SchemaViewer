@@ -24,7 +24,6 @@ export interface OpenFile {
 
 export interface ToolbarProps {
   page:          Page;
-  airlines:      boolean;                         // the Airline files page is in use
   registryDirty: boolean;
   active:        'data' | 'schema';               // the panel in use, which Ctrl+S works on
   data:          OpenFile;
@@ -54,8 +53,8 @@ export function Toolbar(p: ToolbarProps) {
       <button className="brand" onClick={() => p.onPage('start')} title="Start page"><span className="logo">{'{ }'}</span><span className="lbl">ADF Schema Manager</span></button>
       <nav className="pages" aria-label="Pages">
         <button aria-current={p.page === 'work' ? 'page' : undefined} className={p.page === 'work' ? 'on' : ''} onClick={() => p.onPage('work')}>Workspace</button>
+        <button aria-current={p.page === 'airlines' ? 'page' : undefined} className={p.page === 'airlines' ? 'on' : ''} onClick={() => p.onPage('airlines')}>Airline files</button>
         <button aria-current={p.page === 'registry' ? 'page' : undefined} className={p.page === 'registry' ? 'on' : ''} onClick={() => p.onPage('registry')}>Registry{p.registryDirty && <span className="dot" title="Unsaved changes" />}</button>
-        {p.airlines && <button aria-current={p.page === 'airlines' ? 'page' : undefined} className={p.page === 'airlines' ? 'on' : ''} onClick={() => p.onPage('airlines')}>Airline files</button>}
       </nav>
 
       {p.page === 'work' && (

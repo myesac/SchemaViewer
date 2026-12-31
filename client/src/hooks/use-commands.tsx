@@ -59,7 +59,9 @@ export function useCommands({ docs, schema, layout, nav, hasErrors, ...on }: Inp
 
   // ── the list ────────────────────────────────────────────
   const commands: Command[] = [
-    { id: 'new', group: 'File', label: 'New schema from template…', keys: 'Ctrl+Alt+N', icon: icon(FilePlus2), run: docs.newSchema },
+    { id: 'infer', group: 'File', label: 'Create schema from data…', icon: icon(WandSparkles), run: () => layout.setDialog('infer') },
+    { id: 'airlines', group: 'File', label: 'Create schema from an airline file…', icon: icon(Plane), run: on.openAirlines },
+    { id: 'new', group: 'File', label: 'Create schema from a template…', keys: 'Ctrl+Alt+N', icon: icon(FilePlus2), run: docs.newSchema },
     { id: 'open', group: 'File', label: 'Open a schema file…', keys: 'Ctrl+O', icon: icon(FolderOpen), run: () => docs.openFile('schema') },
     { id: 'open-data', group: 'File', label: 'Open a data file…', icon: icon(FolderOpen), run: () => docs.openFile('data') },
     { id: 'open-folder', group: 'File', label: 'Open folder…', keys: 'Ctrl+Shift+O', icon: icon(FolderOpen), run: on.openFolder },
@@ -86,8 +88,6 @@ export function useCommands({ docs, schema, layout, nav, hasErrors, ...on }: Inp
     { id: 'format-data', group: 'Edit', label: 'Format data', icon: icon(WandSparkles), disabled: noData, run: () => editors.data.current?.format() },
     { id: 'next-error', group: 'Edit', label: 'Next data error', keys: 'Alt+F8', icon: icon(ChevronRight), disabled: !hasErrors, run: () => nav.goToError(1) },
     { id: 'previous-error', group: 'Edit', label: 'Previous data error', keys: 'Shift+Alt+F8', icon: icon(ChevronLeft), disabled: !hasErrors, run: () => nav.goToError(-1) },
-    { id: 'infer', group: 'Tools', label: 'Generate schema from JSON…', icon: icon(WandSparkles), run: () => layout.setDialog('infer') },
-    { id: 'airlines', group: 'Tools', label: 'Schema from an airline file…', icon: icon(Plane), run: on.openAirlines },
     { id: 'sample', group: 'Tools', label: 'Generate sample data', icon: icon(FlaskConical), disabled: !schema.usable, run: () => on.makeSample('all') },
     { id: 'sample-required', group: 'Tools', label: 'Generate sample data (required only)', icon: icon(FlaskConical), disabled: !schema.usable, run: () => on.makeSample('required') },
     { id: 'optimise', group: 'Tools', label: 'Schema Optimiser', icon: icon(Gauge), disabled: !schema.usable, run: () => layout.setDialog('optimise') },
@@ -123,13 +123,14 @@ export function useCommands({ docs, schema, layout, nav, hasErrors, ...on }: Inp
   const toggle = (id: string, label: string, checked: boolean, run = find(id).run) => item(id, { label, checked, icon: undefined, run });
   const side = (id: string, label: string, t = id as typeof sideTab) => toggle(id, label, sideOpen && sideTab === t, () => layout.toggleSide(t));
 
+  // Each command is in one menu only; the pages are in the top bar.
   const menus = {
-    file:  [[item('open-folder'), item('open-data'), item('open'), item('new', { label: 'New schema…' })], [item('save'), item('save-data-as'), item('save-as')]],
-    view:  [[toggle('design', 'Design view', designOpen), toggle('data', 'Data panel', dataOpen)], [side('files', 'Files'), side('inspector', 'Inspector'), side('help', 'Keyword help'), side('git', 'Git')]],
-    tools: [[item('design')], [item('airlines'), item('infer'), item('sample'), item('sample-required')], [item('optimise'), item('migrate')], [item('registry'), item('promote')]],
+    file:  [[item('open-folder'), item('open-data'), item('open')], [item('infer'), item('airlines'), item('new')], [item('save'), item('save-data-as'), item('save-as')]],
+    view:  [[toggle('data', 'Data panel', dataOpen)], [side('files', 'Files'), side('inspector', 'Inspector'), side('help', 'Keyword help'), side('git', 'Git')]],
+    tools: [[toggle('design', 'Design view', designOpen)], [item('sample'), item('sample-required')], [item('optimise'), item('migrate')]],
     // The "…" menus in the panel headers.
-    data:   [[item('format-data', { label: 'Format' }), item('save-data-as')], [item('data', { label: 'Hide the Data panel' })]],
-    schema: [[item('format', { label: 'Format' }), item('save-as'), item('download', { label: 'Download' }), item('compare')]],
+    data:   [[item('format-data', { label: 'Format' })], [item('data', { label: 'Hide the Data panel' })]],
+    schema: [[item('format', { label: 'Format' }), item('download', { label: 'Download' }), item('compare')]],
   } satisfies Record<string, MenuItem[][]>;
 
   // ── keyboard ────────────────────────────────────────────

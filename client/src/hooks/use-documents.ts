@@ -19,11 +19,12 @@ import { openLocalFile, saveLocalFile } from '../lib/files';
 import type { CatalogSchema, CatalogVersion } from '../lib/registry';
 import { setAt } from '../lib/schema-edits';
 import { isObj } from '../lib/schema-model';
-import { rememberedList, rememberList, type Doc, type Session } from '../lib/session';
+import { emptySchema, rememberedList, rememberList, type Doc, type Session } from '../lib/session';
 import { TEMPLATES } from '../lib/templates';
 import { fileName, plain, pretty } from '../lib/text';
 import { parseJson } from '../lib/validator';
 import { isFolderAccessSupported, type Workspace, type WorkspaceFile } from '../lib/workspace';
+import type { Recent } from '../lib/recent';
 import type { Layout } from './use-layout';
 import type { Messages } from './use-messages';
 import type { RegistryState } from './use-registry';
@@ -120,7 +121,7 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
 
     const canSave = !!path && wsReady;
     const a = await askUser({ title: 'Unsaved changes', confirmLabel: 'Discard changes', danger: true, canSave,
-      message: kind === 'data' && !path ? 'The JSON in the Data panel is not saved in a file. To keep it, cancel and use “Save data as” in the Data panel.'
+      message: kind === 'data' && !path ? 'The JSON in the Data panel is not saved in a file. To keep it, cancel and use “Save data as” in the File menu.'
         : `${path ?? 'This schema'} has changes that are not saved.${canSave ? ' Save them first?' : ' Discard them?'}` });
 
     if (a === 'save' && workspace && path) {
@@ -158,7 +159,7 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
 
   // ── opening ─────────────────────────────────────────────
   // Opens a file without asking about unsaved changes. Resolves true when it worked.
-  const loadFile = async (file: WorkspaceFile, kind: Kind) => !!workspace && attempt(async () => {
+  const loadFile = async (file: Pick<WorkspaceFile, 'path' | 'name'>, kind: Kind) => !!workspace && attempt(async () => {
 
     load(kind, { text: await workspace.read(file.path), path: file.path, name: file.name });
 
@@ -351,6 +352,76 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
 
   };
 
+  //
+  // Opens the files of an earlier visit together. A panel that had no file is emptied, so what is
+  // shown is what was remembered.
+  //
+  const openRecent = async (r: Recent) => {
+
+    if (!(await confirmDiscardBoth())) {
+
+      return;
+
+    }
+
+    const ws = await ensureFolder();
+
+    if (!ws) {
+
+      return;
+
+    }
+
+    if (ws !== workspace || ws.name !== r.folder) {
+
+      notify(`These files are in the folder “${r.folder}”. Open that folder first.`, 'err'); return;
+
+    }
+
+    const { schema: s } = r;
+    const version = s && 'released' in s ? s.released : undefined;
+    const released = version && registry.file?.catalog.schemas.find((x) => x.id === version.schema);
+    const found = released?.versions.find((v) => v.version === version?.version);
+
+    if (version && !found) {
+
+      notify(`${version.schema} ${version.version} is in the registry. Open the Registry page first, then try again.`, 'err'); return;
+
+    }
+
+    const file = (path: string) => ({ path, name: fileName(path) });
+
+    if (r.data ? !(await loadFile(file(r.data), 'data')) : false) {
+
+      return;
+
+    }
+
+    if (!r.data) {
+
+      replace('data', { text: '', saved: '', name: '' });
+
+    }
+
+    if (released && found) {
+
+      await loadVersion(released, found);
+
+    } else if (s && 'path' in s) {
+
+      await loadFile(file(s.path), 'schema');
+
+    } else {
+
+      const text = emptySchema(draft);
+      replace('schema', { text, saved: text, name: 'Untitled' }); setChosenList(undefined);
+
+    }
+
+    layout.setPane(r.data ? 'data' : 'code');
+
+  };
+
   const startCreate = async (file: WorkspaceFile) => {
 
     if (await openWsFile(file, 'data')) {
@@ -537,7 +608,7 @@ export function useDocuments({ initial, messages, folder, registry, layout, onOp
 
   return {
     schema, data, dirty, setText, draft, setDraft, switchDraft, chosenList, chooseList, reloadPath,
-    openWsFile, openVersion, openFile, dropFile, newSchema, newFromTemplate, newData, newInferred, newFromFiles, openToCheck, setFrom: (from: string) => patch('schema', { from }), startCheck, startCreate, startSample,
+    openWsFile, openVersion, openFile, dropFile, newSchema, newFromTemplate, newData, newInferred, newFromFiles, openToCheck, setFrom: (from: string) => patch('schema', { from }), startCheck, openRecent, startCreate, startSample,
     download, askWhere, save, saveAll, saveAs, reloadFromDisk,
   };
 

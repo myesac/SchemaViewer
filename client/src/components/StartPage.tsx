@@ -14,9 +14,11 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, Braces, FileJson, FolderOpen, Library, ListChecks, Plane, Search, WandSparkles } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, Braces, CircleCheck, CircleX, FileJson, FolderOpen, Library, ListChecks, Plane, Search, WandSparkles } from 'lucide-react';
 import type { RegistryState } from '../hooks/use-registry';
 import { otherVersion, type CatalogSchema, type CatalogVersion } from '../lib/registry';
+import type { Recent } from '../lib/recent';
+import { count, fileName } from '../lib/text';
 import { MAX_FILES, type Workspace, type WorkspaceFile } from '../lib/workspace';
 
 // ── Types ──────────────────────────────────────────────────
@@ -33,6 +35,10 @@ export interface GateProps {
 
 interface Props extends GateProps {
   registry:    RegistryState;
+  registryTodo: number;            // how many things need attention there
+  recent:      Recent[];
+  onRecent(r: Recent): void;
+  onClearRecent(): void;
   current:     string;             // what is open now, to go back to; '' = nothing
   onAirlines(): void;
   onCheck(data: WorkspaceFile, schema: SchemaChoice): void;
@@ -87,23 +93,55 @@ export function StartPage(p: Props) {
         <h1>What do you want to do?</h1>
         <div className="start-cards">
           <Card icon={<ListChecks size={22} />} title="Check a data file" text="See which entries do not match a schema, and why." onClick={() => begin('check')} />
-          <Card icon={<WandSparkles size={22} />} title="Create a schema from data" text="Let the app write the first version from a JSON file." onClick={() => begin('create')} />
-          <Card icon={<Plane size={22} />} title="Schema from an airline file" text="Split a file by ICAO, make one schema for all airlines, and release them together." onClick={p.onAirlines} />
-          <Card icon={<Library size={22} />} title="Open the ADF Registry" text="Released schemas, their versions and subscribers." onClick={p.onRegistry} />
+          <Card icon={<WandSparkles size={22} />} title="Create schema from data" text="Let the app write the first version from a JSON file." onClick={() => begin('create')} />
+          <Card icon={<Plane size={22} />} title="Create schema from an airline file" text="Split a file by ICAO, make one schema for all airlines, and release them together." onClick={p.onAirlines} />
+          <Card icon={<Library size={22} />} title="Open the ADF Registry" text="Released schemas, their versions and subscribers." onClick={p.onRegistry}
+            note={p.registryTodo > 0 ? `${count(p.registryTodo, 'thing')} ${p.registryTodo === 1 ? 'needs' : 'need'} attention` : undefined} />
         </div>
         <div className="start-more">
           {p.current && <button className="primary" onClick={p.onContinue}>Continue with {p.current} <ArrowRight size={14} /></button>}
           <button className="ghost" onClick={p.onSample}>Try it with an example</button>
         </div>
+        {p.recent.length > 0 && <RecentList items={p.recent} onOpen={p.onRecent} onClear={p.onClearRecent} />}
       </div>
     </main>
   );
 
 }
 
-function Card({ icon, title, text, onClick }: { icon: ReactNode; title: string; text: string; onClick(): void }) {
+function Card({ icon, title, text, note, onClick }: { icon: ReactNode; title: string; text: string; note?: string; onClick(): void }) {
 
-  return <button className="start-card" onClick={onClick}>{icon}<strong>{title}</strong><span>{text}</span></button>;
+  return <button className="start-card" onClick={onClick}>{icon}<strong>{title}</strong><span>{text}</span>{note && <span className="start-note"><AlertTriangle size={14} /> {note}</span>}</button>;
+
+}
+
+function RecentList({ items, onOpen, onClear }: { items: Recent[]; onOpen(r: Recent): void; onClear(): void }) {
+
+  return (
+    <section className="recent" aria-labelledby="recent">
+      <div className="recent-head"><h2 id="recent">Recent</h2><span className="hint">Kept in this browser only</span><button className="ghost" aria-label="Clear the recent files" onClick={onClear}>Clear</button></div>
+      <ul>
+        {items.map((r) => {
+
+          const { schema: s, result } = r;
+          const schema = !s ? '' : 'path' in s ? fileName(s.path) : `${s.released.schema} ${s.released.version}`;
+          return (
+            <li key={r.at}>
+              <button className="recent-row" title={[r.data, s && 'path' in s ? s.path : schema].filter(Boolean).join('\n')} onClick={() => onOpen(r)}>
+                <span className={`recent-icon ${result ? result.ok ? 'ok' : 'bad' : ''}`}>{result ? result.ok ? <CircleCheck size={15} /> : <CircleX size={15} /> : <FileJson size={15} />}</span>
+                <span className="recent-text">
+                  <strong>{r.data ? fileName(r.data) : schema}</strong>
+                  <span>{[r.data && schema && `with ${schema}`, r.folder].filter(Boolean).join(' · ')}</span>
+                </span>
+                <span className="recent-result">{result?.text ?? 'Not checked'}<span>{new Date(r.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span></span>
+              </button>
+            </li>
+          );
+
+        })}
+      </ul>
+    </section>
+  );
 
 }
 
@@ -158,7 +196,7 @@ function Pick(p: Props & { task: Task; onBack(): void }) {
   return (
     <div className="start-in">
       <button className="ghost" onClick={p.onBack}><ArrowLeft size={14} /> Back</button>
-      <h1>{p.task === 'check' ? 'Check a data file' : 'Create a schema from data'}</h1>
+      <h1>{p.task === 'check' ? 'Check a data file' : 'Create schema from data'}</h1>
       {!p.workspace || p.needsAccess ? (
         <FolderGate {...p} />
       ) : (

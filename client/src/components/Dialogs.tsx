@@ -41,7 +41,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
 export function NewDialog({ draft, onPick, onClose }: { draft: Draft; onPick(id: string): void; onClose(): void }) {
 
   return (
-    <Modal title={`New ${draftLabel(draft)} schema`} onClose={onClose}>
+    <Modal title={`Create ${draftLabel(draft)} schema from a template`} onClose={onClose}>
       <div className="templates">
         {TEMPLATES.map((t) => (
           <button key={t.id} className="template" onClick={() => onPick(t.id)} autoFocus={t.id === 'blank'}>

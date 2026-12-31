@@ -45,7 +45,7 @@ export function AirlinePage(p: Props) {
   return (
     <main className="start">
       <div className="start-in airlines">
-        <h1>Schema from an airline file</h1>
+        <h1>Create schema from an airline file</h1>
         {!usable && <FolderGate {...p} />}
         {usable && !air.main && (
           <>

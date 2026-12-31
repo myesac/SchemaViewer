@@ -47,6 +47,7 @@ import { useDocuments } from './hooks/use-documents';
 import { useLayout, type PaneKey } from './hooks/use-layout';
 import { useMessages } from './hooks/use-messages';
 import { useNavigation } from './hooks/use-navigation';
+import { useRecent } from './hooks/use-recent';
 import { useRegistry } from './hooks/use-registry';
 import { useSchema } from './hooks/use-schema';
 import { useValidation } from './hooks/use-validation';
@@ -54,6 +55,7 @@ import { useWorkspace } from './hooks/use-workspace';
 import { draftLabel, type Draft } from './lib/drafts';
 import { migrate } from './lib/migrate';
 import { usagesOf } from './lib/refs';
+import { checkCatalog, needsAttention } from './lib/registry';
 import { generateSample } from './lib/sample';
 import { loadSession, nothingOpen, rememberList, type Session } from './lib/session';
 import { count, fileName, pretty } from './lib/text';
@@ -109,8 +111,10 @@ export default function App() {
   const check = useValidation(initial, docs, schema, folder);
   const nav = useNavigation({ docs, schema, check, layout, files: wsFiles, notify });
   const { result, listId } = check;
+  const { recent, clearRecent } = useRecent({ active: page === 'work', folder: workspace?.name, docs, check });
+  const catalog = registry.file?.catalog;
+  const registryTodo = useMemo(() => (catalog ? needsAttention(checkCatalog(catalog, registry.missing)).length : 0), [catalog, registry.missing]);
   const air = useAirlines({ active: page === 'airlines', docs, schema, check, folder, messages });
-  const [airlinesOpen, setAirlinesOpen] = useState(!!air.main);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [migrating, setMigrating] = useState<{ to: Draft; switchOnly: boolean } | null>(null);
   const [diff, setDiff] = useState<{ title: string; left: Side; right: Side } | null>(null);
@@ -182,7 +186,7 @@ export default function App() {
 
     }
 
-    setAirlinesOpen(true); setPage('airlines');
+    setPage('airlines');
 
   };
 
@@ -259,10 +263,10 @@ export default function App() {
 
   return (
     <div className="app">
-      <Toolbar page={page} airlines={airlinesOpen} registryDirty={registryDirty} active={layout.active} sideOpen={layout.sideOpen} theme={theme} menus={commands.menus}
+      <Toolbar page={page} registryDirty={registryDirty} active={layout.active} sideOpen={layout.sideOpen} theme={theme} menus={commands.menus}
         data={{ name: dataName, path: docs.data.path, dirty: docs.dirty.data }}
         schema={{ name: schema.none ? 'No schema' : schemaName, path: docs.schema.path ?? released?.path, dirty: docs.dirty.schema }}
-        onPage={(to) => (to === 'registry' ? openRegistry() : setPage(to))} onFocus={nav.focusPanel}
+        onPage={(to) => (to === 'registry' ? openRegistry() : to === 'airlines' ? openAirlines() : setPage(to))} onFocus={nav.focusPanel}
         onToggleSide={() => layout.setSideOpen(!layout.sideOpen)} onToggleTheme={layout.toggleTheme} onPalette={() => setPaletteOpen(true)} />
 
       {workspace && wsNeedsAccess && (
@@ -274,7 +278,7 @@ export default function App() {
       )}
 
       {page === 'start' && (
-        <StartPage {...folderProps} registry={registry} current={nothingOpen(session) ? '' : dataPath ? fileName(dataPath) : schema.none ? 'your data' : schemaName}
+        <StartPage {...folderProps} registry={registry} registryTodo={registryTodo} recent={recent} onRecent={docs.openRecent} onClearRecent={clearRecent} current={nothingOpen(session) ? '' : dataPath ? fileName(dataPath) : schema.none ? 'your data' : schemaName}
           onCheck={docs.startCheck} onCreate={docs.startCreate} onSingleFile={async (create) => {
 
             await docs.openFile('data');

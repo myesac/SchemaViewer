@@ -8,7 +8,7 @@
 // ── Imports ─────────────────────────────────────────────
 import { describe, expect, it } from 'vitest';
 import {
-  checkCatalog, compareVersions, findMissing, loadCatalog, nextVersion, otherVersion, promote, saveCatalog, serializeCatalog, versionDefaults, writeRelease, type Catalog, type Promotion,
+  checkCatalog, compareVersions, findMissing, loadCatalog, needsAttention, nextVersion, otherVersion, promote, saveCatalog, serializeCatalog, versionDefaults, writeRelease, type Catalog, type Promotion,
 } from '../registry';
 import { Workspace } from '../workspace';
 import { fakeFolder } from './fake-folder';
@@ -166,6 +166,37 @@ describe('versions', () => {
 
     expect(versionDefaults(catalog, catalog.schemas[0], '3.0.0')).toEqual({ major: 'v3', git_tag: 'venue/v3.0.0',
       source_path: 'venue-schemas/3.0.0/venue.json', url: 'https://git.example.com/schemas/tree/main/venue-schemas/3.0.0/venue.json' });
+
+  });
+
+});
+
+describe('needsAttention', () => {
+
+  it('makes one item of what one correction solves, and puts errors first', () => {
+
+    const [v2] = catalog.schemas[0].versions;
+    const wrong = { ...v2, version: '3.0.0', major: 'v2' };
+    const bad = { ...catalog, schemas: [{ ...catalog.schemas[0], versions: [wrong, v2] }, { ...catalog.schemas[0], id: '', versions: [v2] }] };
+    const list = needsAttention(checkCatalog(bad, new Set()));
+    expect(list.map((a) => [a.schema, a.severity, a.version, a.messages.length, a.fix?.fix])).toEqual([
+      [1, 'error', undefined, 1, undefined],
+      [0, 'warning', '3.0.0', 3, 'fill'],
+      [0, 'warning', '3.0.0', 1, undefined],
+    ]);
+
+  });
+
+  it('offers to make a version the latest when nothing else is wrong with it', () => {
+
+    const old = { ...catalog, schemas: [{ ...catalog.schemas[0], latest_version: '0.1.0' }] };
+    expect(needsAttention(checkCatalog(old, new Set())).map((a) => [a.version, a.fix?.fix])).toEqual([['2.0.0', 'latest']]);
+
+  });
+
+  it('is empty for a good catalog', () => {
+
+    expect(needsAttention(checkCatalog(catalog, new Set()))).toEqual([]);
 
   });
 

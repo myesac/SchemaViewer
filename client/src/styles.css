@@ -3519,6 +3519,89 @@ button.brand {
     border-color: var(--accent);
 }
 
+.start-card .start-note {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--warn);
+}
+
+.start-note svg {
+    color: inherit;
+}
+
+.recent {
+    width: 100%;
+}
+
+.recent-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+}
+
+.recent-head h2 {
+    margin: 0;
+}
+
+.recent-head .ghost {
+    margin-left: auto;
+}
+
+.recent ul {
+    margin: 0;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--panel);
+    list-style: none;
+}
+
+.recent-row {
+    width: 100%;
+    gap: 12px;
+    padding: 8px 12px;
+    background: none;
+    text-align: left;
+}
+
+.recent-icon {
+    display: flex;
+    flex: none;
+    color: var(--muted);
+}
+
+.recent-icon.ok {
+    color: var(--ok);
+}
+
+.recent-icon.bad {
+    color: var(--err);
+}
+
+.recent-text,
+.recent-result {
+    display: grid;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.recent-text {
+    flex: 1;
+}
+
+.recent-result {
+    flex: 0 1 45%;
+    text-align: right;
+}
+
+.recent-text span,
+.recent-result span {
+    font-size: 12px;
+    color: var(--muted);
+}
+
 .start-more {
     display: flex;
     flex-wrap: wrap;
@@ -3610,6 +3693,57 @@ button.link {
 
 .pages button.on {
     background: var(--raised);
+    color: var(--text);
+    font-weight: 600;
+}
+
+.attention {
+    display: grid;
+    gap: 8px;
+}
+
+.attention h2 {
+    margin: 0;
+    font-size: 15px;
+    outline: none;
+}
+
+.attention p {
+    margin: 0;
+}
+
+.attention ul {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.attention li li {
+    color: var(--text);
+}
+
+.attention .reg-issue {
+    align-items: flex-start;
+    padding: 8px 10px;
+}
+
+.attention .reg-issue div {
+    display: grid;
+    gap: 2px;
+}
+
+.attention .reg-issue svg {
+    margin-top: 2px;
+}
+
+.attention .reg-issue .small svg {
+    margin-top: 0;
+}
+
+.attention .reg-issue .link {
+    margin: 0;
     color: var(--text);
     font-weight: 600;
 }

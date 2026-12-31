@@ -29,6 +29,7 @@ ESLint enforces most of it; run `npm run lint:fix`.
   - `use-documents`: the schema and data documents; opening, saving, and asking before changes are lost
   - `use-commands`: every command once; the menus, palette and shortcuts are made from that list
   - `use-airlines`: the Airline files page
+  - `use-recent`: the files used last, for the start page
 - `client/src/lib` has the logic, without React, and its tests in `__tests__`. `fake-folder.ts` there stands in for a folder on disk.
 - `lib/config.ts` has the default repository addresses.
 - The splash screen is in `client/index.html`, so it shows before the app is downloaded. Its pixel font has only the characters it uses: add a glyph before using a new one.

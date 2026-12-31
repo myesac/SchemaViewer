@@ -58,7 +58,7 @@ export function SchemaPane({ docs, schema, check, layout, nav, commands, onDraft
       {schema.none && (
         <div className="banner no-schema">
           <span>No schema yet.</span>
-          <button className={docs.data.text.trim() ? 'primary' : ''} onClick={() => commands.run('infer')}><WandSparkles size={14} /> Create from data</button>
+          <button className={docs.data.text.trim() ? 'primary' : ''} onClick={() => commands.run('infer')}><WandSparkles size={14} /> Create schema from data</button>
           <button onClick={() => commands.run('files')}><FolderOpen size={14} /> Open a file</button>
           <button onClick={() => commands.run('registry')}>Released version</button>
         </div>

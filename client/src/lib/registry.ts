@@ -17,6 +17,8 @@
 //   • serializeCatalog()           → string
 //   • findMissing()                → Promise<Set<string>>
 //   • checkCatalog()               → CatalogIssue[]
+//   • Attention                    → interface
+//   • needsAttention()             → Attention[]
 //   • otherVersion()               → string | undefined
 //   • compareVersions()            → number
 //   • highestVersion()             → string | undefined
@@ -506,5 +508,47 @@ export async function writeRelease(ws: Workspace, path: string, content: string,
     throw e;
 
   }
+
+}
+
+// ── What needs attention ───────────────────────────────────
+// Issues that are solved together, with the correction if there is one.
+export interface Attention {
+  schema:   number;               // index in catalog.schemas
+  severity: CatalogIssue['severity'];
+  tab:      CatalogTab;
+  version?: string;
+  messages: string[];
+  fix?:     CatalogIssue;         // give this to the correction
+}
+
+//
+// The issues as a list of things to do: what one correction solves is one item.
+// @returns {Attention[]} - errors first; making a version the latest comes last, and can be done only
+//                          once that version has no other problems
+//
+export function needsAttention(issues: CatalogIssue[]): Attention[] {
+
+  const out: Attention[] = [];
+
+  for (const i of issues) {
+
+    const same = i.fix === 'fill' ? out.find((a) => a.fix?.fix === 'fill' && a.schema === i.schema && a.version === i.version) : undefined;
+
+    if (same) {
+
+      same.messages.push(i.message);
+
+    } else {
+
+      out.push({ schema: i.schema, severity: i.severity, tab: i.tab, version: i.version, messages: [i.message], fix: i.fix && i });
+
+    }
+
+  }
+
+  const rank = (a: Attention) => (a.severity === 'error' ? 0 : a.fix?.fix === 'latest' ? 2 : 1);
+  const broken = (a: Attention) => out.some((x) => x !== a && x.schema === a.schema && x.version === a.version);
+  return [...out].sort((a, b) => rank(a) - rank(b)).map((a) => (a.fix?.fix === 'latest' && broken(a) ? { ...a, fix: undefined } : a));
 
 }

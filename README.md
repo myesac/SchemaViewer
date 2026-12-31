@@ -2,7 +2,7 @@
 
 Open JSON files, generate JSON Schemas from them (Draft-07, 2019-09, 2020-12), check data against a schema, and release schemas to the ADF Registry.
 
-- The **start page** (shown when nothing is open, or by clicking the app name) leads to the three main jobs: check a data file, create a schema, manage the registry.
+- The **start page** (shown when nothing is open, or by clicking the app name) leads to the main jobs: check a data file, create a schema, manage the registry. It lists the files you used last with the result of checking them; the list is kept in this browser only, and **Clear** empties it.
 - The **Data** panel holds the JSON being checked, the **Schema** panel the schema. The line above them gives the result: how many entries match, and the most common cause of errors. The causes are listed at the bottom, the one that affects most entries first.
 - **Check … against …** above the data chooses what the schema describes (the whole file, or every entry of a list in it, such as each airline) and which schema to use, including released versions from the registry. The choice is remembered for each schema.
 - Lines with errors are coloured, with the message beside them. Alt+F8 and Shift+Alt+F8 go to the next and previous error.
@@ -38,7 +38,7 @@ The **Git** tab in the sidebar works with GitHub from the browser:
 |---|---|
 | Ctrl+S / Ctrl+Shift+S | Save / save as, for the panel you are in |
 | Ctrl+O / Ctrl+Shift+O | Open a single file / open folder |
-| Ctrl+Alt+N | New schema from template |
+| Ctrl+Alt+N | Create schema from a template |
 | F1 | Keyword help |
 | Ctrl+Space | Keyword / value suggestions |
 | Ctrl+1 / Ctrl+2 | Show or hide the Design view / Data panel |
@@ -50,19 +50,19 @@ The **Git** tab in the sidebar works with GitHub from the browser:
 In the design tree: arrows to move around, Insert to add a property, F2 to rename, Del to delete, Alt+↑/↓ to reorder, Ctrl+D to duplicate, Ctrl+Z/Y to undo and redo, right-click for all actions. Drag properties to reorder them.
 
 ## Tools
-- **Schema from an airline file** (start page or Tools menu): takes a JSON file with several airlines to a released schema, in five steps on one page.
+- **Create schema from an airline file** (start page, File menu, or **Airline files** in the top bar): takes a JSON file with several airlines to a released schema, in five steps on one page.
   1. **Split by ICAO**: `all-prospects.json` gives `all-prospects/AAL.json`, `all-prospects/ACA.json` and so on, each with exactly what the main file has for that airline. Airlines are found as keys (`"AAL": {…}`) or as items with an `icao` property; untick any you do not want. Splitting again shows what is new and changed first, and asks before it deletes the file of an airline that is gone.
   2. **Create the schema** from those files, or use one you have.
   3. **Check every file** against it. Errors are grouped by cause; click an airline to see them in its file.
   4. **Save the schema**.
   5. **Promote**: the main file, the airline files and the schema are read from disk and compared once more. If anything does not agree, nothing is released. Otherwise the airline files go with the schema, in `<folder>/<version>/examples/`, and are listed in the catalog.
-- **Generate schema from JSON**: infers types, required properties, formats and (optionally) enums from the Data pane or pasted JSON. **List of samples** picks which array holds the samples: the top-level one, or one inside it (objects keyed by a code, such as one entry per airline, count too); the schema then describes a single item. With **Treat names that vary as keys**, objects such as `{ "ACA-Main": {…} }` get one schema for any name instead of one for each name.
+- **Create schema from data** (start page or File menu): infers types, required properties, formats and (optionally) enums from the Data pane or pasted JSON. **List of samples** picks which array holds the samples: the top-level one, or one inside it (objects keyed by a code, such as one entry per airline, count too); the schema then describes a single item. With **Treat names that vary as keys**, objects such as `{ "ACA-Main": {…} }` get one schema for any name instead of one for each name.
 - **Generate sample data**: fills the Data pane with an example that satisfies the schema (handles $ref, allOf/oneOf, if/then/else, formats and simple patterns).
 - **Form view**: the Data pane's Form tab is a live form generated from the schema; edits write back to the JSON, with errors shown inline. For a list, choose the entry to edit; only that entry changes in the file.
 - **Schema Optimiser**: reviews the open schema with fixed rules, in the browser; no AI, and nothing is sent anywhere. The report has a score, findings with their places, recommendations, a comparison and open questions, and can be saved as Markdown. It also makes an optimised version: repeated parts become definitions, and rules that do nothing are removed. That version can be used only after tests, with your open data and with examples and mistakes made from the schema, give the same results as the original.
 - **Migrate**: converts between Draft-07, 2019-09 and 2020-12 (definitions↔$defs, dependencies, tuples, anchors, recursive/dynamic refs, $ref siblings) and lists every change first. Switching draft offers it automatically.
-- **Design view** (Tools or View menu): a tree or diagram of the schema in the Schema panel, for editing without writing JSON.
-- **ADF Registry** (its own page): an overview, and an editor for `registry/catalog.json`: schemas, versions and subscribers. The registry folder is chosen once and remembered separately from the data folder. Mistakes are pointed out, some with a one-click **Fix**, and the changes are shown before they are saved. Released versions open as copies, so Save cannot change them.
+- **Design view** (Tools menu): a tree or diagram of the schema in the Schema panel, for editing without writing JSON.
+- **ADF Registry** (its own page): what needs attention, an overview, and an editor for `registry/catalog.json`: schemas, versions and subscribers. The registry folder is chosen once and remembered separately from the data folder. Mistakes are pointed out, some with a one-click **Fix**, and the changes are shown before they are saved. Released versions open as copies, so Save cannot change them.
 - **Promote** (also in the Schema panel): copies the schema to `<folder>/<version>/` in the registry folder and adds it to the catalog, as a new version or a new schema. If the open data does not match the schema, you have to tick a box to release it anyway. Both this and the registry editor save to disk, then offer **Commit & push**.
 - **$ref**: definitions show how many references they have. The inspector lists "Used by". External refs are resolved from the open folder: by relative path (`../common/address.schema.json`) or by a schema's `$id`. Remote URLs are not fetched. Click a reference to open that file.
 

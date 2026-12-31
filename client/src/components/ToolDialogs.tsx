@@ -49,7 +49,7 @@ export function InferDialog({ dataText, draft, onApply, onClose }: {
   }, [ok, parsed, o, draft, list]);
 
   return (
-    <Modal title="Generate schema from JSON" onClose={onClose} wide>
+    <Modal title="Create schema from data" onClose={onClose} wide>
       <div className="tool-body">
         <div className="tool-cols">
           <div className="tool-opts">
