@@ -46,7 +46,7 @@
     --accent-fill: #5157e8;
     --ok: #0b7040;
     --ok-soft: rgba(20, 148, 90, 0.1);
-    --err: #c02626;
+    --err: #a81f1f;
     --err-soft: rgba(217, 54, 54, 0.08);
     --warn: #8a5508;
     --warn-soft: rgba(183, 121, 31, 0.1);
@@ -99,7 +99,7 @@ button {
     background: var(--raised);
     border: 1px solid transparent;
     border-radius: 7px;
-    padding: 5px 10px;
+    padding: 6px 10px;
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -143,7 +143,7 @@ button.ghost {
     background: transparent;
     border-color: transparent;
     color: var(--muted);
-    padding: 3px 8px;
+    padding: 4px 8px;
     font-size: 12px;
 }
 
@@ -174,7 +174,7 @@ button.icon.danger:hover {
 }
 
 button.small {
-    padding: 3px 9px;
+    padding: 4px 10px;
     font-size: 12px;
 }
 
@@ -184,7 +184,7 @@ input {
     background: var(--panel-2);
     border: 1px solid var(--border);
     border-radius: 7px;
-    padding: 6px 9px;
+    padding: 6px 10px;
 }
 
 .app {
@@ -217,7 +217,7 @@ input {
     background: var(--accent-fill);
     color: #fff;
     font: 700 11px monospace;
-    padding: 4px 5px;
+    padding: 4px 6px;
     border-radius: 6px;
 }
 
@@ -287,8 +287,7 @@ input {
     flex-wrap: wrap;
     align-items: center;
     gap: 6px 10px;
-    padding: 7px 12px;
-    border-bottom: 1px solid var(--border);
+    padding: 8px 12px 4px;
     container-type: inline-size;
 }
 
@@ -361,7 +360,7 @@ input {
 .status {
     white-space: nowrap;
     border-radius: 99px;
-    padding: 2px 9px;
+    padding: 2px 10px;
     font-size: 12px;
     font-weight: 550;
     border: none;
@@ -471,8 +470,8 @@ input {
 .problem {
     display: flex;
     align-items: center;
-    gap: 9px;
-    padding: 5px 14px;
+    gap: 10px;
+    padding: 6px 14px;
     cursor: pointer;
 }
 
@@ -507,7 +506,7 @@ input {
     flex: none;
     min-height: 24px;
     font-size: 12px;
-    padding: 1px 7px;
+    padding: 1px 8px;
     color: var(--muted);
 }
 
@@ -614,7 +613,7 @@ input {
 .kw.open {
     background: var(--panel-2);
     border: 1px solid var(--border);
-    margin: 3px 0;
+    margin: 4px 0;
 }
 
 .kw-head {
@@ -625,7 +624,7 @@ input {
     gap: 8px;
     align-items: baseline;
     text-align: left;
-    padding: 5px 6px;
+    padding: 6px 6px;
     border-radius: 7px;
 }
 
@@ -706,7 +705,7 @@ input {
 
 .badge {
     font-size: 12px;
-    padding: 1px 7px;
+    padding: 1px 8px;
     border-radius: 99px;
 }
 
@@ -898,7 +897,7 @@ input {
     display: flex;
     gap: 8px;
     align-items: center;
-    padding: 7px 12px;
+    padding: 8px 12px;
     font-size: 12px;
     border-bottom: 1px solid var(--border);
 }
@@ -1083,7 +1082,7 @@ input {
     color: var(--muted);
     background: var(--raised);
     border-radius: 4px;
-    padding: 0 5px;
+    padding: 0 6px;
     max-width: 160px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1157,7 +1156,7 @@ input {
     color: var(--t-ref);
     background: transparent;
     border: 1px dashed color-mix(in srgb, var(--t-ref) 50%, transparent);
-    gap: 3px;
+    gap: 4px;
 }
 
 .reflink:hover {
@@ -1343,7 +1342,7 @@ input {
     border-bottom: 2px solid transparent;
     border-radius: 0;
     color: var(--muted);
-    padding: 7px 10px;
+    padding: 8px 10px;
 }
 
 .side-tabs > button.active {
@@ -1431,7 +1430,7 @@ input {
     background: none;
     border: none;
     border-radius: 0;
-    padding: 9px 14px;
+    padding: 10px 14px;
     font-weight: 600;
     font-size: 12px;
     color: var(--muted);
@@ -1496,7 +1495,7 @@ textarea {
     background: var(--panel-2);
     border: 1px solid var(--border);
     border-radius: 7px;
-    padding: 6px 9px;
+    padding: 6px 10px;
     resize: vertical;
 }
 
@@ -1506,7 +1505,7 @@ select {
     background: var(--panel-2);
     border: 1px solid var(--border);
     border-radius: 7px;
-    padding: 5px 7px;
+    padding: 6px 8px;
 }
 
 input.mono {
@@ -1533,11 +1532,11 @@ textarea:focus {
 .type-chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 5px;
+    gap: 6px;
 }
 
 .tchip {
-    padding: 3px 9px;
+    padding: 4px 10px;
     font-size: 12px;
     border-radius: 99px;
     color: var(--muted);
@@ -1607,7 +1606,7 @@ textarea:focus {
 .values {
     display: flex;
     flex-wrap: wrap;
-    gap: 5px;
+    gap: 6px;
     align-items: center;
 }
 
@@ -1618,7 +1617,7 @@ textarea:focus {
     background: var(--raised);
     border: 1px solid var(--border);
     border-radius: 6px;
-    padding: 1px 4px 1px 7px;
+    padding: 1px 4px 1px 8px;
     font-size: 12px;
 }
 
@@ -1639,16 +1638,16 @@ textarea:focus {
 
 .chip.warn {
     color: var(--warn);
-    padding-right: 7px;
+    padding-right: 8px;
 }
 
 .chip-input {
     width: 110px;
-    padding: 3px 6px;
+    padding: 4px 6px;
 }
 
 .toggle-chip {
-    padding: 2px 9px;
+    padding: 2px 10px;
     color: var(--muted);
 }
 
@@ -1713,7 +1712,7 @@ textarea:focus {
     flex: 1;
     border: none;
     background: none;
-    padding: 3px 6px;
+    padding: 4px 6px;
     font-size: 12px;
     color: var(--muted);
     justify-content: center;
@@ -1727,7 +1726,7 @@ textarea:focus {
 
 .pattern {
     display: grid;
-    gap: 5px;
+    gap: 6px;
 }
 
 .pattern-test {
@@ -1746,7 +1745,7 @@ textarea:focus {
     color: var(--ok);
     font-size: 12px;
     display: inline-flex;
-    gap: 3px;
+    gap: 4px;
     align-items: center;
     white-space: nowrap;
 }
@@ -1755,7 +1754,7 @@ textarea:focus {
     color: var(--err);
     font-size: 12px;
     display: inline-flex;
-    gap: 3px;
+    gap: 4px;
     align-items: center;
 }
 
@@ -1766,7 +1765,7 @@ textarea:focus {
 .others {
     display: flex;
     flex-wrap: wrap;
-    gap: 5px;
+    gap: 6px;
 }
 
 /* ── Stage 3 ─────────────────────────────────────────── */
@@ -1795,7 +1794,7 @@ textarea:focus {
     color: var(--t-ref);
     background: color-mix(in srgb, var(--t-ref) 12%, transparent);
     border-radius: 4px;
-    padding: 0 5px;
+    padding: 0 6px;
 }
 
 .uses.none {
@@ -1816,7 +1815,7 @@ textarea:focus {
 
 .isec-head.static {
     cursor: default;
-    padding: 9px 14px;
+    padding: 10px 14px;
     font-weight: 600;
     font-size: 12px;
     color: var(--muted);
@@ -1828,7 +1827,7 @@ textarea:focus {
     justify-content: flex-start;
     background: none;
     border: none;
-    padding: 3px 4px;
+    padding: 4px 4px;
     color: var(--t-ref);
 }
 
@@ -1974,7 +1973,7 @@ textarea:focus {
 .fadd {
     display: flex;
     flex-wrap: wrap;
-    gap: 5px;
+    gap: 6px;
     margin-top: 2px;
 }
 
@@ -2115,6 +2114,7 @@ textarea:focus {
     overflow: hidden;
     outline: none;
     cursor: grab;
+    border-top: 1px solid var(--border);
     background-color: var(--panel);
     background-image: radial-gradient(circle, color-mix(in srgb, var(--border-strong) 70%, transparent) 1px, transparent 1px);
     background-size: 18px 18px;
@@ -2361,7 +2361,7 @@ textarea:focus {
     min-width: 46px;
     justify-content: center;
     color: var(--muted);
-    padding: 3px;
+    padding: 4px;
 }
 
 .dsep {
@@ -2421,7 +2421,7 @@ kbd {
     color: var(--faint);
     border: 1px solid var(--border);
     border-radius: 4px;
-    padding: 1px 5px;
+    padding: 1px 6px;
     background: var(--panel-2);
 }
 
@@ -2436,7 +2436,7 @@ kbd {
     text-transform: uppercase;
     letter-spacing: .07em;
     color: var(--faint);
-    padding: 8px 10px 3px;
+    padding: 8px 10px 4px;
 }
 
 .pal-item {
@@ -2444,7 +2444,7 @@ kbd {
     background: none;
     border: none;
     justify-content: flex-start;
-    padding: 7px 10px;
+    padding: 8px 10px;
     border-radius: 7px;
     gap: 10px;
 }
@@ -2558,7 +2558,7 @@ kbd {
     justify-content: flex-start;
     align-items: flex-start;
     text-align: left;
-    padding: 5px 6px;
+    padding: 6px 6px;
     border-radius: 6px;
 }
 
@@ -2656,7 +2656,7 @@ kbd {
 .files-filter input {
     flex: 1;
     min-width: 0;
-    padding: 5px 0;
+    padding: 6px 0;
     border: 0;
     background: transparent;
 }
@@ -2984,7 +2984,7 @@ kbd {
 .check-bar select {
     flex: 1;
     min-width: 0;
-    padding: 3px 6px;
+    padding: 4px 6px;
     font-size: 12px;
 }
 
@@ -3000,7 +3000,7 @@ kbd {
 .error-nav .icon {
     min-width: 24px;
     justify-content: center;
-    padding: 3px;
+    padding: 4px;
     color: var(--err);
 }
 
@@ -3013,13 +3013,13 @@ kbd {
 }
 
 .gutter-error {
-    margin-left: 3px;
+    margin-left: 4px;
     width: 4px !important;
     background: var(--err);
 }
 
 .gutter-warning {
-    margin-left: 3px;
+    margin-left: 4px;
     width: 4px !important;
     background: var(--warn);
 }
@@ -3044,7 +3044,7 @@ kbd {
 
 .problem .entry {
     margin-right: 8px;
-    padding: 1px 7px;
+    padding: 1px 8px;
     border-radius: 6px;
     background: var(--err-soft);
     color: var(--text);
@@ -3172,7 +3172,7 @@ kbd {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 5px 10px;
+    padding: 6px 10px;
     border-radius: 7px;
     font-size: 13px;
 }
@@ -3268,7 +3268,7 @@ input[aria-invalid='true'] {
 .done-line {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
     margin: 0;
 }
 
@@ -3420,7 +3420,7 @@ button.small {
 }
 
 .verdict > strong {
-    font-size: 14px;
+    font-size: 15px;
 }
 
 .verdict.ok {
@@ -3493,7 +3493,7 @@ button.small {
 
 .problem-cause {
     width: 100%;
-    padding: 5px 14px;
+    padding: 6px 14px;
     border-color: transparent;
     border-radius: 0;
     background: none;
@@ -3999,8 +3999,7 @@ button.link {
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--border);
+    padding: 8px 12px 0;
 }
 
 .entry-bar label {
@@ -4078,8 +4077,8 @@ button.link {
 }
 
 .step-body h2 {
-    margin: 3px 0 0;
-    font-size: 14px;
+    margin: 4px 0 0;
+    font-size: 15px;
 }
 
 .step-body p {
@@ -4261,7 +4260,7 @@ button.link {
 
 .opt-places {
     display: grid;
-    gap: 3px;
+    gap: 4px;
     justify-items: start;
     margin-top: 6px;
 }

@@ -81,7 +81,7 @@ function boxWidth(n: TreeNode): number {
   }
 
   const info = typeInfo(n.schema);
-  const top = 30 + textW(n.label, '600 13px Inter, Segoe UI, sans-serif') + (n.required ? 14 : 0) + (n.role === 'def' ? 58 : 0);
+  const top = 52 + textW(n.label, '600 13px Inter, Segoe UI, sans-serif') + (n.required ? 14 : 0) + (n.role === 'def' ? 58 : 0);
   const bottom = 12 + textW([info.label, ...facets(n.schema).slice(0, 2)].join('   '), '11.5px JetBrains Mono, Consolas, monospace');
   return Math.min(300, Math.max(140, top + 14, bottom + 14));
 
