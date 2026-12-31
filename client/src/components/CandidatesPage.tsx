@@ -1,0 +1,204 @@
+// ----------------------------------------------------------------------------------
+//  Name:    CandidatesPage.tsx
+//  Author:  Mark Casey
+//
+//  Purpose: The Candidates page: the change requests for each schema version, with a tick beside
+//           those that are in the schema.
+//
+//  Exported API:
+//   • CandidatesPage()             → function
+// ----------------------------------------------------------------------------------
+
+// ── Imports ─────────────────────────────────────────────
+import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, FolderOpen, ListRestart, Search } from 'lucide-react';
+import type { Candidates, CandidatesView } from '../hooks/use-candidates';
+import type { RegistryState } from '../hooks/use-registry';
+import { markKey, type Mark } from '../lib/candidate-marks';
+import { askedIn, sectionOf, type Candidate, type CandidateGroup } from '../lib/candidates';
+import type { Seg } from '../lib/schema-model';
+import type { Workspace } from '../lib/workspace';
+import { PlainMarkdown } from './PlainMarkdown';
+
+// ── Types ──────────────────────────────────────────────────
+interface Props {
+  cand:       Candidates;
+  root:       RegistryState;
+  suggest:    Workspace | null;                    // the open folder, when it can be the root folder
+  onSettings(): void;
+  onShow(version: string, path: Seg[]): void;      // opens the schema of a version at a place
+}
+
+type RowProps = Pick<Props, 'cand' | 'onShow'> & { c: Candidate; group: CandidateGroup };
+
+// ── Constants ──────────────────────────────────────────────
+const VERDICTS = { partly: 'Partly applied', unsure: 'Have a look', missing: 'Not applied', applied: 'Found in the schema' };
+const PLACE_PARTS = 3;           // how much of a place is shown
+
+// ── Page ───────────────────────────────────────────────────
+export function CandidatesPage(p: Props) {
+
+  const { cand, root } = p;
+
+  return (
+    <main className="start top">
+      <div className="start-in candidates">
+        <div className="cand-head">
+          <h1>Candidates</h1>
+          {!!cand.groups?.length && <button disabled={cand.busy} title="Checks every request again, also the completed ones" onClick={cand.fullReview}><ListRestart size={14} /> Full Review</button>}
+        </div>
+        {root.ws && root.ready && cand.groups?.length ? <List {...p} groups={cand.groups} /> : <Gate {...p} />}
+      </div>
+    </main>
+  );
+
+}
+
+// What has to be done before there is a list.
+function Gate({ cand, root, suggest, onSettings }: Props) {
+
+  const { ws } = root;
+
+  if (ws && root.needsAccess) {
+
+    return (
+      <div className="gate">
+        <p>The browser needs your OK to use “{ws.name}” again. If offered, choose <strong>Allow on every visit</strong> to stop being asked.</p>
+        <div className="btn-row"><button className="primary" onClick={root.reconnect}><FolderOpen size={14} /> Reconnect “{ws.name}”</button></div>
+      </div>
+    );
+
+  }
+
+  if (ws) {
+
+    return cand.groups === undefined ? <p className="hint">{cand.busy ? 'Reading the change candidates…' : ''}</p> : (
+      <div className="gate">
+        <p>{cand.groups ? `There are no SCR files in “${ws.name}/${cand.folder}”.` : `There is no folder “${cand.folder}” in “${ws.name}”.`} Choose the folder with the change candidates in the settings.</p>
+        <div className="btn-row"><button className="primary" onClick={onSettings}>Open the settings…</button></div>
+      </div>
+    );
+
+  }
+
+  return (
+    <div className="gate">
+      <p>Choose the root folder: the one that contains <code>{cand.folder}</code>, usually <code>adf-schemas</code>. It is remembered for next time, and the files stay on your computer.</p>
+      <div className="btn-row">
+        {suggest && <button className="primary" onClick={() => root.use(suggest)}><FolderOpen size={14} /> Use “{suggest.name}”</button>}
+        <button className={suggest ? '' : 'primary'} onClick={onSettings}><FolderOpen size={14} /> Choose folders…</button>
+      </div>
+    </div>
+  );
+
+}
+
+// ── List ───────────────────────────────────────────────────
+function List({ cand, root, groups, onSettings, onShow }: Props & { groups: CandidateGroup[] }) {
+
+  const { view, marks, change } = cand;
+  const q = view.filter.trim().toLowerCase();
+  const isDone = (c: Candidate) => !!marks[markKey(c)]?.done;
+  const inVersions = groups.filter((g) => g.kind === 'version').flatMap((g) => g.items), done = inVersions.filter(isDone).length;
+
+  const fits = (g: CandidateGroup, c: Candidate) => (view.show === 'all' || (view.show === 'done' ? g.kind === 'version' && isDone(c) : g.kind !== 'closed' && !isDone(c)))
+    && `${c.id} ${c.title} ${c.status}`.toLowerCase().includes(q);
+
+  const shown = groups.map((g) => ({ g, items: g.items.filter((c) => fits(g, c)) })).filter((x) => x.items.length);
+
+  return (
+    <>
+      <p className="hint">Change requests from “{root.ws!.name}/{cand.folder}” · <button className="link" onClick={onSettings}>use another folder</button></p>
+      <p className={`files-verdict ${done === inVersions.length ? 'ok' : ''}`} role="status">
+        {done === inVersions.length ? <CircleCheck size={18} /> : <CircleAlert size={18} />}
+        <strong>{done === inVersions.length ? `All ${inVersions.length} are in their schema` : `${done} of ${inVersions.length} are in their schema`}</strong>
+        <span className="hint">{cand.busy ? 'Checking…' : cand.report || 'A completed one is not checked again until a Full Review.'}</span>
+      </p>
+      <div className="cand-find">
+        <label className="files-filter"><Search size={13} /><input placeholder="Filter by number, title or status" aria-label="Filter the candidates" value={view.filter} onChange={(e) => change({ filter: e.target.value })} /></label>
+        <label>Show <select value={view.show} onChange={(e) => change({ show: e.target.value as CandidatesView['show'] })}>
+          <option value="all">All</option>
+          <option value="todo">Not applied yet</option>
+          <option value="done">Applied</option>
+        </select></label>
+      </div>
+      {shown.map(({ g, items }) => <Group key={g.folder} g={g} items={items} forced={!!q} cand={cand} onShow={onShow} />)}
+      {!shown.length && <p className="hint">{q ? 'Nothing matches the filter.' : view.show === 'todo' ? 'Everything is applied.' : 'Nothing is applied yet.'}</p>}
+    </>
+  );
+
+}
+
+// @param forced - open, whatever the user chose, because something is searched for
+function Group({ g, items, forced, cand, onShow }: Pick<Props, 'cand' | 'onShow'> & { g: CandidateGroup; items: Candidate[]; forced: boolean }) {
+
+  const { closed } = cand.view, open = forced || !closed.includes(g.folder), id = `cand-${g.folder}`;
+  const done = g.items.filter((c) => cand.marks[markKey(c)]?.done).length;
+  const about = g.kind === 'version' ? `${done} of ${g.items.length} applied` : g.kind === 'closed' ? `${g.items.length}, added or dropped before` : `${g.items.length} open, not in a schema version yet`;
+
+  return (
+    <section className="cand-group" aria-labelledby={id}>
+      <h2 id={id}>
+        <button aria-expanded={open} onClick={() => cand.change({ closed: open ? [...closed, g.folder] : closed.filter((x) => x !== g.folder) })}>
+          {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}{g.kind === 'version' ? `Schema ${g.folder}` : g.folder[0].toUpperCase() + g.folder.slice(1)} <span className="hint">{about}</span>
+        </button>
+      </h2>
+      {open && cand.problems[g.folder] && <p className="hint cand-problem"><CircleAlert size={14} /> {cand.problems[g.folder]}</p>}
+      {open && <ul>{items.map((c) => <Row key={c.id + c.file} c={c} group={g} cand={cand} onShow={onShow} />)}</ul>}
+    </section>
+  );
+
+}
+
+function Row({ c, group, cand, onShow }: RowProps) {
+
+  const key = markKey(c), mark = cand.marks[key], { open } = cand.view, isOpen = open.includes(key);
+  const short = c.status.split(/[(.;,]/)[0].trim(), version = group.kind === 'version';
+  const result = !version ? '' : mark?.done ? mark.by === 'hand' ? 'Applied, by hand' : 'Applied' : mark?.by === 'hand' ? 'Not applied, by hand' : mark?.verdict ? VERDICTS[mark.verdict] : 'Not checked';
+
+  return (
+    <li className={isOpen ? 'open' : ''}>
+      <div className="cand-row">
+        {version ? <input type="checkbox" checked={!!mark?.done} aria-label={`${c.id} is applied`} title={mark?.done ? 'Applied. Click to remove the tick.' : 'Click to tick it yourself'} onChange={(e) => cand.setDone(c, e.target.checked)} /> : <span />}
+        <button className="cand-name" aria-expanded={isOpen} onClick={() => cand.change({ open: isOpen ? open.filter((x) => x !== key) : [...open, key] })}><code>{c.id}</code><span>{c.title.replace(/[`*]/g, '')}</span></button>
+        <span className="cand-facts">
+          {c.priority === 'High' && <span className="badge breaking">High</span>}
+          {short && <span className="badge old" title={c.status}>{short}</span>}
+          {result && <span className={`cand-result ${mark?.done ? 'ok' : mark?.verdict === 'missing' || !mark ? '' : 'wait'}`}>{result}</span>}
+        </span>
+      </div>
+      {isOpen && <Details c={c} mark={mark} onShow={onShow} />}
+    </li>
+  );
+
+}
+
+// "links › jira" for /properties/links/properties/jira
+const placeText = (path: Seg[]) => {
+
+  const names = path.filter((x) => x !== 'properties' && x !== 'fields');
+  return (names.length > PLACE_PARTS ? '… › ' : '') + names.slice(-PLACE_PARTS).join(' › ');
+
+};
+
+function Details({ c, mark, onShow }: { c: Candidate; mark?: Mark; onShow: Props['onShow'] }) {
+
+  const asked = askedIn(c.text), decision = sectionOf(c.text, 'decision');
+
+  return (
+    <div className="cand-details">
+      {mark && (
+        <div>
+          <h3>In the schema</h3>
+          {mark.by === 'hand' && <p>You {mark.done ? 'ticked it' : 'removed the tick'} on {new Date(mark.at).toLocaleDateString([], { dateStyle: 'medium' })}.{mark.verdict && ` The check says: ${VERDICTS[mark.verdict].toLowerCase()}.`}</p>}
+          {mark.why.length > 0 && <p>{mark.why.join(' ')}</p>}
+          {mark.places.length > 0 && <ul className="cand-places">{mark.places.map((path) => <li key={path.join('/')}><button className="link" title={path.join('/')} onClick={() => onShow(c.folder, path)}>{placeText(path)}</button></li>)}</ul>}
+        </div>
+      )}
+      {asked && <div><h3>What is asked</h3><PlainMarkdown text={asked} /></div>}
+      {decision && <div><h3>Decision</h3><PlainMarkdown text={decision} /></div>}
+      <details><summary>The whole file, {c.folder}/{c.file}</summary><PlainMarkdown text={c.text} /></details>
+      {(c.priority || c.breaking) && <p className="hint">{[c.priority && `Priority: ${c.priority}`, c.breaking && `Breaking: ${c.breaking}`, c.status && `Status: ${c.status}`].filter(Boolean).join(' · ')}</p>}
+    </div>
+  );
+
+}

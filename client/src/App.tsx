@@ -11,6 +11,7 @@
 //             use-commands     commands, menus and shortcuts
 //             use-layout       what is on screen
 //             use-airlines     splitting a file by ICAO and keeping the schema in step
+//             use-candidates   the change requests, and which are in their schema
 //
 //  Exported API:
 //   • App()                        → function
@@ -21,6 +22,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { FolderOpen, X } from 'lucide-react';
 import { AirlinePage } from './components/AirlinePage';
 import { CommandPalette } from './components/CommandPalette';
+import { CandidatesPage } from './components/CandidatesPage';
 import { CheckFilesPage } from './components/CheckFilesPage';
 import { CompareDialog } from './components/CompareDialog';
 import { DataPane } from './components/DataPane';
@@ -46,6 +48,7 @@ import { InferDialog, MigrateDialog } from './components/ToolDialogs';
 import { Toolbar } from './components/Toolbar';
 import { useAirlines } from './hooks/use-airlines';
 import { useAutosave } from './hooks/use-autosave';
+import { useCandidates } from './hooks/use-candidates';
 import { useCheckFiles } from './hooks/use-check-files';
 import { useCommands } from './hooks/use-commands';
 import { useDataHistory } from './hooks/use-data-history';
@@ -71,6 +74,7 @@ import { exportedErrors, exportName, exportText, type ExportKind } from './lib/r
 import { usagesOf } from './lib/refs';
 import { checkCatalog, needsAttention } from './lib/registry';
 import { joinPath } from './lib/places';
+import type { Seg } from './lib/schema-model';
 import { generateSample } from './lib/sample';
 import { loadSession, nothingOpen, rememberList, type Session } from './lib/session';
 import { count, fileName, pretty } from './lib/text';
@@ -135,6 +139,8 @@ export default function App() {
   const registryTodo = useMemo(() => (catalog ? needsAttention(checkCatalog(catalog, registry.missing)).length : 0), [catalog, registry.missing]);
   const air = useAirlines({ active: page === 'airlines', docs, schema, check, folder, messages });
   const several = useCheckFiles({ workspace, files: wsFiles, registry, schemaFolder, docs, messages });
+  const cand = useCandidates({ active: page === 'candidates', registry, places: places.places, messages });
+  const [toShow, setToShow] = useState<{ schema: string; version: string; path: Seg[] } | null>(null);     // a place in a schema that is being opened
   const [showSplit, setShowSplit] = useState(false);          // off again on the next visit
   const [gitSeen, setGitSeen] = useState(0);                 // counts changes to the Git settings made outside the Git panel
   const [startVisit, setStartVisit] = useState(0);
@@ -202,6 +208,63 @@ export default function App() {
     }
 
   };
+
+  const openCandidates = () => {
+
+    if (!isFolderAccessSupported()) {
+
+      notify('The change candidates are read from a local folder, which needs Chrome or Edge.', 'err'); return;
+
+    }
+
+    setPage('candidates');
+
+    // The question comes straight after the click, as the browser only allows it then.
+    if (registry.needsAccess) {
+
+      registry.reconnect();
+
+    }
+
+  };
+
+  // Opens the schema that change requests are checked with, at one of the places that name them.
+  const showInSchema = (version: string, path: Seg[]) => messages.attempt(async () => {
+
+    const at = `${joinPath(places.places.released, version)}/`;
+
+    for (const s of catalog?.schemas ?? []) {
+
+      const v = s.versions.find((x) => x.version === version && x.source_path?.startsWith(at));
+
+      if (v) {
+
+        if ((released?.schema === s.id && released.version === version) || await docs.openVersion(s, v)) {
+
+          setToShow({ schema: s.id, version, path });
+
+        }
+
+        return;
+
+      }
+
+    }
+
+    throw new Error(`Schema ${version} is not in the registry, so it cannot be opened from here`);
+
+  });
+
+  // Once that schema is in the editor.
+  useEffect(() => {
+
+    if (toShow && released?.schema === toShow.schema && released.version === toShow.version) {
+
+      setToShow(null); setPage('work'); nav.selectPath(toShow.path, true);
+
+    }
+
+  }, [toShow, released, nav, setPage]);
 
   // Without a data folder yet, the one in the root folder is used too.
   const chooseRoot = () => messages.attempt(async () => {
@@ -337,7 +400,7 @@ export default function App() {
   const setData = (text: string) => docs.setText('data', text);
   const history = useDataHistory(docs.data.text, setData);
   const commands = useCommands({ canExport, exportErrors, docs, schema, layout, nav, hasErrors: result.dataProblems.length > 0, openFolder: folder.openFolder, openPalette: () => setPaletteOpen(true),
-    openRegistry, openAirlines, openCheck, compareWithSaved, makeSample, changeDraft, askMigrate: () => setMigrating({ to: docs.draft === '2020-12' ? 'draft-07' : '2020-12', switchOnly: false }) });
+    openRegistry, openAirlines, openCandidates, openCheck, compareWithSaved, makeSample, changeDraft, askMigrate: () => setMigrating({ to: docs.draft === '2020-12' ? 'draft-07' : '2020-12', switchOnly: false }) });
 
   // ── page ────────────────────────────────────────────────
   const folderProps = { workspace, needsAccess: wsNeedsAccess, supported: isFolderAccessSupported(), files: wsFiles, onOpenFolder: folder.openFolder, onReconnect: folder.reconnectFolder, showSplit, onShowSplit: setShowSplit };
@@ -372,7 +435,7 @@ export default function App() {
       <Toolbar page={page} registryDirty={registryDirty} active={layout.active} sideOpen={layout.sideOpen} theme={theme} menus={commands.menus}
         data={{ name: dataName, path: docs.data.path, dirty: docs.dirty.data }}
         schema={{ name: schema.none ? 'No schema' : schemaName, path: docs.schema.path ?? (outside ? `${outside.folder}/${outside.path}` : released?.path), dirty: docs.dirty.schema }}
-        onPage={(to) => (to === 'start' ? openStart() : to === 'registry' ? openRegistry() : to === 'airlines' ? openAirlines() : setPage(to))} onFocus={nav.focusPanel}
+        onPage={(to) => (to === 'start' ? openStart() : to === 'registry' ? openRegistry() : to === 'airlines' ? openAirlines() : to === 'candidates' ? openCandidates() : setPage(to))} onFocus={nav.focusPanel}
         onToggleSide={() => layout.setSideOpen(!layout.sideOpen)} onToggleTheme={layout.toggleTheme} onPalette={() => setPaletteOpen(true)} />
 
       {workspace && wsNeedsAccess && (
@@ -398,6 +461,7 @@ export default function App() {
       }} onSave={() => docs.save('schema')} onPromote={() => openRegistry('promote')} />}
       {page === 'files' && <CheckFilesPage {...folderProps} several={several} schemaFolder={schemaFolder} onBack={openStart} unsaved={docs.dirty.schema ? listKey(docs.schema) : undefined}
         onOpen={(path, use) => docs.startCheck({ path, name: fileName(path) }, use.value)} />}
+      {page === 'candidates' && <CandidatesPage cand={cand} root={registry} suggest={suggestRegistry} onSettings={() => setDialog('settings')} onShow={showInSchema} />}
       {registrySeen.current && <RegistryPage reg={registry} suggest={suggestRegistry} active={page === 'registry'} theme={theme} onDirty={setRegistryDirty} onOpenVersion={docs.openVersion}
         confirm={async (title, message, confirmLabel) => await askUser({ title, message, confirmLabel, danger: true }) === 'confirm'} />}
       <div className="body" style={page === 'work' ? undefined : { display: 'none' }}>

@@ -3586,6 +3586,187 @@ button.small {
     visibility: hidden;
 }
 
+/* ── Candidates ───────────────────────────────────────── */
+.start.top {
+    align-items: start;
+}
+
+.start-in.candidates {
+    justify-items: stretch;
+    gap: 12px;
+}
+
+.cand-head,
+.cand-find,
+.cand-row,
+.cand-facts {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.cand-head {
+    justify-content: space-between;
+}
+
+.cand-find .files-filter {
+    flex: 1;
+    max-width: 420px;
+    margin: 0;
+}
+
+.cand-group h2 {
+    position: sticky;
+    top: -24px;
+    margin: 0;
+    background: var(--bg);
+}
+
+.cand-group h2 button {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 8px 4px;
+    border: 0;
+    border-bottom: 1px solid var(--border-strong);
+    border-radius: 0;
+    background: none;
+    font-weight: 650;
+}
+
+.cand-group h2 .hint {
+    font-weight: 400;
+}
+
+.cand-group > ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cand-group > ul > li {
+    border-bottom: 1px solid var(--border);
+}
+
+.cand-group > ul > li.open {
+    background: var(--panel);
+}
+
+.cand-row {
+    padding: 0 6px;
+}
+
+.cand-row > input,
+.cand-row > span:first-child {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+}
+
+.cand-name {
+    flex: 1;
+    min-width: 0;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 7px 0;
+    border: 0;
+    background: none;
+    text-align: left;
+}
+
+.cand-name code {
+    flex: none;
+    color: var(--muted);
+}
+
+.cand-name span {
+    overflow-wrap: anywhere;
+}
+
+.cand-name:hover:not(:disabled) {
+    background: none;
+}
+
+.cand-name:hover span {
+    text-decoration: underline;
+}
+
+.cand-facts {
+    flex: none;
+    gap: 8px;
+}
+
+.cand-result {
+    min-width: 108px;
+    font-size: 12px;
+    text-align: right;
+    color: var(--muted);
+}
+
+.cand-result.ok {
+    color: var(--ok);
+}
+
+.cand-result.wait {
+    color: var(--warn);
+}
+
+.cand-problem {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 8px 4px;
+    color: var(--warn);
+}
+
+.cand-details {
+    display: grid;
+    gap: 12px;
+    padding: 4px 12px 16px 32px;
+}
+
+.cand-details h3 {
+    margin: 0 0 4px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.cand-details p,
+.cand-places {
+    margin: 0;
+}
+
+.cand-places {
+    padding: 4px 0 0 18px;
+}
+
+.cand-details summary {
+    cursor: pointer;
+    color: var(--muted);
+}
+
+.plain-md {
+    display: grid;
+    gap: 8px;
+    max-width: 760px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.plain-md ul {
+    margin: 0;
+    padding-left: 18px;
+}
+
+.plain-md pre {
+    margin: 0;
+    padding: 8px 10px;
+    overflow: auto;
+    border-radius: 8px;
+    background: var(--raised);
+    font-size: 12px;
+}
+
 /* ── Settings ─────────────────────────────────────────── */
 .settings {
     display: grid;

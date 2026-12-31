@@ -248,13 +248,13 @@ export function useDocuments({ initial, messages, folder, registry, schemas, lay
 
   }, file.path);
 
-  const loadVersion = async (s: CatalogSchema, v: CatalogVersion) => {
+  const loadVersion = async (s: CatalogSchema, v: CatalogVersion): Promise<boolean> => {
 
     const { ws, file } = registry, path = v.source_path;
 
     if (ws && file && path) {
 
-      await attempt(async () => {
+      return attempt(async () => {
 
         load('schema', { text: await ws.read(file.root + path), name: `${s.id} ${v.version}`, released: { schema: s.id, version: v.version, path } });
         setDialog(null);
@@ -262,6 +262,8 @@ export function useDocuments({ initial, messages, folder, registry, schemas, lay
       }, path);
 
     }
+
+    return false;
 
   };
 
@@ -296,15 +298,8 @@ export function useDocuments({ initial, messages, folder, registry, schemas, lay
   const openWsFile = async (file: WorkspaceFile, kind: Kind) => await confirmDiscard(kind) && await loadFile(file, kind);
 
   // Opens a released schema to check data against, or to start a new version from.
-  const openVersion = async (s: CatalogSchema, v: CatalogVersion) => {
-
-    if (await confirmDiscard('schema')) {
-
-      await loadVersion(s, v);
-
-    }
-
-  };
+  // @returns {Promise<boolean>} - whether it is open now
+  const openVersion = async (s: CatalogSchema, v: CatalogVersion) => await confirmDiscard('schema') && loadVersion(s, v);
 
   // A file from anywhere on the computer. It is not in the folder, so Save asks where to put it.
   const openText = (kind: Kind, name: string, text: string) => load(kind, { text, name: name.replace(/\.json$/i, '') });

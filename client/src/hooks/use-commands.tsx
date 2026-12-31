@@ -13,7 +13,7 @@
 // ── Imports ─────────────────────────────────────────────
 import { useEffect } from 'react';
 import {
-  ArrowRightLeft, BookOpen, ChevronLeft, ChevronRight, Download, FilePlus2, Files, FlaskConical, FolderCog, FolderOpen, Gauge, GitBranch, GitCompare, KeyRound, Library, ListTree, Moon, Network,
+  ArrowRightLeft, BookOpen, ChevronLeft, ChevronRight, ClipboardCheck, Download, FilePlus2, Files, FlaskConical, FolderCog, FolderOpen, Gauge, GitBranch, GitCompare, KeyRound, Library, ListTree, Moon, Network,
   PackagePlus, PanelRight, ListChecks, Plane, Plus, Rocket, Save, SlidersHorizontal, Sun, WandSparkles, Workflow,
 } from 'lucide-react';
 import type { Command } from '../components/CommandPalette';
@@ -43,6 +43,7 @@ interface Input {
   openPalette(): void;
   openRegistry(what?: 'registry' | 'promote'): void;
   openAirlines(): void;
+  openCandidates(): void;
   openCheck(): void;
   compareWithSaved(): void;
   makeSample(mode: 'all' | 'required'): void;
@@ -100,6 +101,7 @@ export function useCommands({ docs, schema, layout, nav, hasErrors, canExport, .
     { id: 'optimise', group: 'Tools', label: 'Schema Optimiser', icon: icon(Gauge), disabled: !schema.usable, run: () => layout.setDialog('optimise') },
     { id: 'migrate', group: 'Tools', label: 'Migrate to another draft…', icon: icon(ArrowRightLeft), disabled: !schema.usable, run: on.askMigrate },
     { id: 'registry', group: 'Tools', label: 'ADF Registry', icon: icon(Library), run: () => on.openRegistry() },
+    { id: 'candidates', group: 'Tools', label: 'Change candidates', icon: icon(ClipboardCheck), run: on.openCandidates },
     { id: 'promote', group: 'Tools', label: 'Promote schema to the registry…', icon: icon(Rocket), disabled: !schema.usable, run: () => on.openRegistry('promote') },
     { id: 'settings', group: 'Settings', label: 'Folders and repository…', icon: icon(FolderCog), run: () => layout.setDialog('settings') },
     { id: 'git-settings', group: 'Settings', label: 'Git access token and name…', icon: icon(KeyRound), run: () => layout.setDialog('git-settings') },

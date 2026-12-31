@@ -55,6 +55,7 @@ export function Toolbar(p: ToolbarProps) {
         <button aria-current={p.page === 'work' ? 'page' : undefined} className={p.page === 'work' ? 'on' : ''} onClick={() => p.onPage('work')}>Workspace</button>
         <button aria-current={p.page === 'airlines' ? 'page' : undefined} className={p.page === 'airlines' ? 'on' : ''} onClick={() => p.onPage('airlines')}>Airline files</button>
         <button aria-current={p.page === 'registry' ? 'page' : undefined} className={p.page === 'registry' ? 'on' : ''} onClick={() => p.onPage('registry')}>Registry{p.registryDirty && <span className="dot" title="Unsaved changes" />}</button>
+        <button aria-current={p.page === 'candidates' ? 'page' : undefined} className={p.page === 'candidates' ? 'on' : ''} onClick={() => p.onPage('candidates')}>Candidates</button>
       </nav>
 
       {p.page === 'work' && (

@@ -78,6 +78,11 @@ In the design tree: arrows to move around, Insert to add a property, F2 to renam
 - **Design view** (Tools menu): a tree or diagram of the schema in the Schema panel, for editing without writing JSON.
 - **ADF Registry** (its own page): what needs attention, an overview, and an editor for `registry/catalog.json`: schemas, versions and subscribers. The registry folder is chosen once and remembered separately from the data folder. Mistakes are pointed out, some with a one-click **Fix**, and the changes are shown before they are saved. Released versions open as copies, so Save cannot change them.
 - **Promote** (also in the Schema panel): copies the schema to `<folder>/<version>/` in the registry folder and adds it to the catalog, as a new version or a new schema. If the open data does not match the schema, you have to tick a box to release it anyway. Both this and the registry editor save to disk, then offer **Commit & push**.
+- **Candidates** (top bar): the change requests in `change-candidates` (`SCR-….md`), by the schema version of the folder they are in, newest first. Those in `unassigned` are listed as open, those in `closed` at the end.
+  - Each one is checked against the schema of its version, e.g. `venue-definition-schemas/3.0.0/venue-definition-schema.json`, and gets a tick when **that schema names it**: in the note at the top (`SCR-004, 005, 009; parts of 039`) or in the description or note of one of its parts. Click a request to read it, and click a place to see it in the schema.
+  - **Have a look** means that only the release notes, or names that are new or gone since the version before, point to it. Decide yourself, and tick it.
+  - A completed request is not checked again. New ones are checked when you open the page; **Full Review** checks all of them again and says what changed. A tick you set or removed yourself stays.
+  - The ticks are kept in this browser; the SCR files are only read.
 - **$ref**: definitions show how many references they have. The inspector lists "Used by". External refs are resolved from the open folder: by relative path (`../common/address.schema.json`) or by a schema's `$id`. Remote URLs are not fetched. Click a reference to open that file.
 
 ## Screen sizes

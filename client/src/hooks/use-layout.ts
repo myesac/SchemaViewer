@@ -17,7 +17,7 @@ import { nothingOpen } from '../lib/session';
 import { useMedia } from './use-media';
 
 // ── Types ──────────────────────────────────────────────────
-export type Page = 'start' | 'work' | 'registry' | 'airlines' | 'files';
+export type Page = 'start' | 'work' | 'registry' | 'airlines' | 'files' | 'candidates';
 export type PaneKey = 'design' | 'code' | 'data';
 export type Dialog = 'new' | 'save' | 'save-data' | 'infer' | 'optimise' | 'promote' | 'settings' | 'git-settings' | null;
 export type Layout = ReturnType<typeof useLayout>;

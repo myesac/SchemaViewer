@@ -88,15 +88,17 @@
 
     <!-- Check -->
     <rect class="group" x="648" y="140" width="192" height="274" rx="12"/>
-    <rect class="box" x="656" y="148" width="176" height="48" rx="9"/>
-    <text class="name" x="744" y="177">Check as you type</text>
-    <rect class="box" x="656" y="204" width="176" height="48" rx="9"/>
-    <text class="name" x="744" y="233">Check data files</text>
-    <rect class="box" x="656" y="260" width="176" height="48" rx="9"/>
-    <text class="name" x="744" y="289">Check airline files</text>
-    <rect class="box" x="656" y="316" width="176" height="48" rx="9"/>
-    <text class="name" x="744" y="345">Schema Optimiser</text>
-    <text class="sub" x="744" y="394">Ajv, in web workers</text>
+    <rect class="box" x="656" y="148" width="176" height="40" rx="9"/>
+    <text class="name" x="744" y="173">Check as you type</text>
+    <rect class="box" x="656" y="194" width="176" height="40" rx="9"/>
+    <text class="name" x="744" y="219">Check data files</text>
+    <rect class="box" x="656" y="240" width="176" height="40" rx="9"/>
+    <text class="name" x="744" y="265">Check airline files</text>
+    <rect class="box" x="656" y="286" width="176" height="40" rx="9"/>
+    <text class="name" x="744" y="311">Schema Optimiser</text>
+    <rect class="box" x="656" y="332" width="176" height="40" rx="9"/>
+    <text class="name" x="744" y="357">Change candidates</text>
+    <text class="sub" x="744" y="396">Ajv, in web workers</text>
     <path class="main" d="M840 277H844V175H858" marker-end="url(#main)"/>
     <path class="main" d="M844 277H858" marker-end="url(#main)"/>
 

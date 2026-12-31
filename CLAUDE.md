@@ -30,11 +30,13 @@ ESLint enforces most of it; run `npm run lint:fix`.
   - `use-commands`: every command once; the menus, palette and shortcuts are made from that list
   - `use-airlines`: the Airline files page
   - `use-check-files`: the Check data files page, and its last result
+  - `use-places`: the folders in the root folder (the one of the registry) that can be chosen in the settings
+  - `use-candidates`: the Candidates page; which change requests (SCR files) are in the schema of their version
   - `use-schema-folder`: the folder the schemas to check with come from. A schema that is not in the open folder has `outside` instead of `path`
   - `use-data-history`: undo and redo in the form
   - `use-recent`: the files used last, for the start page
 - `client/src/lib` has the logic, without React, and its tests in `__tests__`. `fake-folder.ts` there stands in for a folder on disk.
-- `lib/config.ts` has the default repository addresses.
+- `lib/config.ts` has the default folders and repository addresses.
 - The splash screen is in `client/index.html`, so it shows before the app is downloaded. Its pixel font has only the characters it uses: add a glyph before using a new one.
 
 ## Easy to get wrong
@@ -44,4 +46,5 @@ ESLint enforces most of it; run `npm run lint:fix`.
 - ESLint adds blank lines around blocks, which separates an `eslint-disable-next-line` from its line. Put `eslint-disable-line` on the line itself.
 - The Schema Optimiser uses fixed rules, no AI. A change that is on by default must not alter which data is valid; `optimiser-check.ts` tests this before the result can be used.
 - A release writes the schema, its examples and the catalog. Use `writeRelease()`, which puts everything back if one of them fails.
+- A change request counts as applied only when the schema itself names it (`candidate-check.ts`). When you add one to a schema, name its SCR in the schema's first `$comment` or in a description.
 - In data files, airlines can be keys (`"AAL": {…}`, also `aal` and `ETD_FFF`) or items with an `icao` property, with other values such as `lastRun` beside them.
