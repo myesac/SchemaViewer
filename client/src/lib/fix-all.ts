@@ -31,6 +31,7 @@ export interface FixRow {
   file?: string;                       // its path, when several files are corrected
   place: string;                       // JSON Pointer to the value
   name:  string;                       // the entry, and the place in it when there can be several
+  codes: string[];                     // what the place is called in a spreadsheet: its entry, or its file
   now:   unknown;                      // the value now; undefined = there is none
 }
 
@@ -117,7 +118,7 @@ export function rowsFor(group: ProblemGroup, value: unknown): FixRow[] {
     const place = encodePointer(segs), inside = decodePointer(p.within ?? p.path);
     // Items of a list have the same property in several places of one entry.
     const at = inside.some((s) => /^\d+$/.test(s)) || p.entry === undefined ? inside.reduce((out, s) => (/^\d+$/.test(s) ? `${out}[${s}]` : out ? `${out}.${s}` : s), '') : '';
-    rows.set(place, { place, name: [p.entry, at].filter(Boolean).join(' › ') || 'The whole file', now: getAt(value, typedPath(value, segs)) });
+    rows.set(place, { place, name: [p.entry, at].filter(Boolean).join(' › ') || 'The whole file', codes: p.entry ? [...new Set([p.entry, p.entry.split(' › ')[0]])] : [], now: getAt(value, typedPath(value, segs)) });
 
   }
 

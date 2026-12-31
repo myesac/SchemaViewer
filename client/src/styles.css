@@ -3685,6 +3685,26 @@ button.small {
     min-width: 0;
 }
 
+.fix-paste {
+    display: grid;
+    gap: 8px;
+}
+
+.fix-paste label {
+    display: grid;
+    gap: 6px;
+}
+
+.fix-paste textarea {
+    width: 100%;
+    resize: vertical;
+    font-family: 'JetBrains Mono', Consolas, monospace;
+}
+
+.fix-paste .err-text {
+    display: block;
+}
+
 .fix-table {
     max-height: 50vh;
     overflow: auto;

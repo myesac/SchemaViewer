@@ -10,10 +10,12 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, Save } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ClipboardPaste, Save } from 'lucide-react';
 import { readInput, type Change, type Fix, type FixInput, type FixRow } from '../lib/fix-all';
+import { readPaste, type Pasted } from '../lib/fix-paste';
 import { count } from '../lib/text';
 import { Modal } from './Dialogs';
+import { Names } from './Names';
 
 // ── Helpers ────────────────────────────────────────────────
 const HINTS: Record<FixInput['kind'], string> = { choice: '', number: 'number', text: 'text', json: 'JSON or text' };
@@ -43,6 +45,52 @@ function ValueInput({ input, label, value, bad, onChange }: { input: FixInput; l
 
 }
 
+// Values copied from a spreadsheet. They fill the table and are not used until that is confirmed.
+function PasteBox({ fix, onValues }: { fix: Fix; onValues(v: Pasted['values'], before: Pasted['values']): void }) {
+
+  const [text, setText] = useState('');
+  const [said, setSaid] = useState<Pasted | string>('');
+
+  const before = typeof said === 'string' ? new Map<number, string>() : said.values;
+
+  const use = (t: string) => {
+
+    setText(t);
+
+    if (!t.trim()) {
+
+      onValues(new Map(), before); setSaid(''); return;
+
+    }
+
+    try {
+
+      const p = readPaste(t, fix);
+      onValues(p.values, before); setSaid(p);
+
+    } catch (e) {
+
+      onValues(new Map(), before); setSaid((e as Error).message);
+
+    }
+
+  };
+
+  const left = typeof said === 'string' ? [] : [['Not in the table', said.unknown], ['Two different values, so not used', said.twice], ['Not a value the schema allows', said.unfit]] as const;
+  return (
+    <div className="fix-paste">
+      <label>Copy two columns in Excel, the airline code and the new value, and paste them here
+        <textarea autoFocus rows={3} spellCheck={false} placeholder={`AAL\t${fix.what}`} value={text} onChange={(e) => use(e.target.value)} />
+      </label>
+      <div role="status">
+        {typeof said === 'string' ? said && <span className="err-text">{said}</span> : <>Filled in {said.values.size} of {count(fix.rows.length, 'row')}.</>}
+        {left.map(([label, codes]) => codes.length > 0 && <div key={label} className="err-text">{label}: <Names names={[...codes]} /></div>)}
+      </div>
+    </div>
+  );
+
+}
+
 // ── Component ──────────────────────────────────────────────
 interface Props {
   fix:       Fix;
@@ -60,6 +108,8 @@ export function FixAllDialog({ fix, message, unlisted, fileLabel, busy, onApply,
   const [values, setValues] = useState(() => rows.map((r) => (r.now === undefined ? fix.suggest : '')));      // never replaces a value unasked
   const [ticked, setTicked] = useState(() => rows.map(() => true));
   const [forAll, setForAll] = useState(fix.suggest);
+  const [pasting, setPasting] = useState(false);
+  const canPaste = rows.some((r) => r.codes.length);
   const [confirming, setConfirming] = useState(false);
   const read = useMemo(() => values.map((v) => readInput(v, input)), [values, input]);
   const all = readInput(forAll, input);
@@ -105,8 +155,10 @@ export function FixAllDialog({ fix, message, unlisted, fileLabel, busy, onApply,
           <div className="fix-for-all">
             <ValueInput input={input} label={`${what} for all`} value={forAll} bad={all && 'error' in all ? all.error : undefined} onChange={setForAll} />
             <button disabled={!all || 'error' in all} onClick={() => setValues(rows.map(() => forAll))}>Use for all</button>
+            {canPaste && <button aria-expanded={pasting} onClick={() => setPasting(!pasting)}><ClipboardPaste size={14} /> Paste from Excel…</button>}
           </div>
         )}
+        {pasting && <PasteBox fix={fix} onValues={(v, before) => setValues((now) => now.map((x, i) => v.get(i) ?? (before.get(i) === x ? '' : x)))} />}
         <div className="fix-table">
           <table>
             <thead><tr>{remove && <th><input type="checkbox" aria-label="Remove all" checked={ticked.every(Boolean)} onChange={(e) => setTicked(rows.map(() => e.target.checked))} /></th>}{fileLabel && <th>File</th>}<th>Where</th><th>Now</th>{!remove && <th>New value</th>}</tr></thead>

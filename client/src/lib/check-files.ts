@@ -16,6 +16,7 @@ import { fixFor, rowsFor, type Fix } from './fix-all';
 import { groupProblems, type ProblemGroup } from './problem-groups';
 import { resultRows, toCsv, type Row } from './results-csv';
 import { findSampleLists, guessList } from './sample-lists';
+import { fileName } from './text';
 import { parseJson, validateAll, type Problem, type ValidationResult } from './validator';
 
 // ── Types ──────────────────────────────────────────────────
@@ -114,7 +115,7 @@ export async function checkDataFiles({ files, schema: s, listId }: FilesToCheck,
 
           const found = rowsFor(g, data);
           f.places += found.length;
-          f.fix.rows.push(...found.slice(0, MAX_PLACES - f.fix.rows.length).map((x) => ({ ...x, file: path })));
+          f.fix.rows.push(...found.slice(0, MAX_PLACES - f.fix.rows.length).map((x) => ({ ...x, file: path, codes: [...x.codes, fileName(path).replace(/\.json$/i, '')] })));
 
         }
 
