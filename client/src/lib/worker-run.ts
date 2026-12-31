@@ -16,14 +16,25 @@ export type WorkerReply<T> = { progress: number } | { result: T } | { error: str
 // ── On the page ────────────────────────────────────────────
 //
 // @param worker - made for this job; it is stopped afterwards
+// @param signal - stops the worker at once, and rejects
 //
-export const runWorker = <T>(worker: Worker, job: unknown, onProgress?: (done: number) => void) => new Promise<T>((resolve, reject) => {
+export const runWorker = <T>(worker: Worker, job: unknown, onProgress?: (done: number) => void, signal?: AbortSignal) => new Promise<T>((resolve, reject) => {
 
   const finish = (run: () => void) => {
 
-    worker.terminate(); run();
+    worker.terminate(); signal?.removeEventListener('abort', stop); run();
 
   };
+
+  const stop = () => finish(() => reject(new Error('Cancelled')));
+
+  signal?.addEventListener('abort', stop);
+
+  if (signal?.aborted) {
+
+    stop(); return;
+
+  }
 
   worker.onerror = () => finish(() => reject(new Error('The check could not be run. Reload the page and try again.')));
 

@@ -62,7 +62,7 @@ function Choose({ several: s, files, workspace, unsaved, onOpenFolder }: Props) 
       </div>
       {s.asLast && <p className="hint">Ticked as last time, with the new files in folders that were ticked completely.</p>}
       {unsaved && unsaved === s.schema?.id && <p className="hint">This schema has changes that are not saved. The files are checked with the saved one.</p>}
-      <div className="actions"><button className="primary" disabled={!picked.length || !s.schema || !!s.busy} onClick={() => s.run(picked, s.schema!)}>{s.busy || (picked.length ? `Check ${count(picked.length, 'file')}` : 'Check the files')} <ArrowRight size={14} /></button></div>
+      <div className="actions">{s.cancel && <button onClick={s.cancel}>Cancel</button>}<button className="primary" disabled={!picked.length || !s.schema || !!s.busy} onClick={() => s.run(picked, s.schema!)}>{s.busy || (picked.length ? `Check ${count(picked.length, 'file')}` : 'Check the files')} <ArrowRight size={14} /></button></div>
     </>
   );
 
@@ -146,6 +146,7 @@ function Results({ several: s, done, onOpen }: Props & { done: NonNullable<Check
       <div className="btn-row">
         <button disabled={!!s.busy} onClick={s.again}><ArrowLeft size={14} /> Choose other files</button>
         <button disabled={!!s.busy} onClick={() => s.run(files.map((f) => f.path), schema)}><RefreshCw size={14} /> {s.busy || 'Check again'}</button>
+        {s.cancel && <button onClick={s.cancel}>Cancel</button>}
         {wrong.length > 0 && <button disabled={!!s.busy} onClick={s.exportCsv}><Download size={14} /> Export CSV</button>}
       </div>
       {s.saved && <p className="files-saved" role="status">Changed {count(s.saved.places, 'place')} in {count(s.saved.changes.length, 'file')} and saved {s.saved.changes.length === 1 ? 'it' : 'them'}. <button disabled={!!s.busy} onClick={s.putBack}><Undo2 size={14} /> Put {s.saved.changes.length === 1 ? 'the file' : 'the files'} back</button></p>}

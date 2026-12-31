@@ -11,7 +11,7 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { schemaOptions, type SchemaChoice } from '../components/StartPage';
 import type { SchemaToCheck } from '../lib/airline-files';
 import type { FilesCheck, FilesToCheck } from '../lib/check-files';
@@ -46,6 +46,8 @@ export function useCheckFiles({ workspace, files: inFolder, registry, docs, mess
   const [ticked, setPicked] = useState<string[] | null>(null);       // null = as last time
   const [chosen, setSchema] = useState<PickedSchema>();
   const [busy, setBusy] = useState('');
+  const running = useRef<AbortController | null>(null);     // the check that can be cancelled
+  const [canCancel, setCanCancel] = useState(false);
   const [done, setDone] = useState<(FilesCheck & { schema: PickedSchema; texts: Map<string, string>; at: number }) | null>(null);
   const [saved, setSaved] = useState<{ changes: TextChange[]; places: number } | null>(null);      // the last correction, to put back
 
@@ -54,6 +56,9 @@ export function useCheckFiles({ workspace, files: inFolder, registry, docs, mess
     setOf(workspace); setPicked(null); setSchema(undefined); setDone(null); setSaved(null);
 
   }
+
+  // The files of another folder are not worth waiting for.
+  useEffect(() => () => running.current?.abort(), [workspace]);
 
   // What was checked last in this folder is ticked again, so that a regular check takes one click.
   const dataPaths = useMemo(() => inFolder.filter((f) => f.kind === 'data').map((f) => f.path), [inFolder]);
@@ -72,6 +77,26 @@ export function useCheckFiles({ workspace, files: inFolder, registry, docs, mess
 
   };
 
+  const check = async (ws: Workspace, paths: string[], use: PickedSchema, signal: AbortSignal) => {
+
+    const { value } = use, files: FilesToCheck['files'] = [];
+    const key = listKey('file' in value ? { path: value.file.path } : { released: { schema: value.schema.id, version: value.version.version, path: value.version.source_path! } });
+    const toCheck = await readSchema(ws, value);
+
+    for (const path of paths) {
+
+      signal.throwIfAborted();
+      files.push({ path, text: plain(await ws.read(path)) });
+
+    }
+
+    const r = await runWorker<FilesCheck>(new Worker(new URL('../lib/check-files.worker.ts', import.meta.url), { type: 'module' }),
+      { files, schema: toCheck, listId: key ? rememberedList(key) : undefined } satisfies FilesToCheck, (n) => setBusy(`Checking ${n + 1} of ${paths.length}…`), signal);
+    signal.throwIfAborted();
+    setDone({ ...r, schema: use, texts: new Map(files.map((f) => [f.path, f.text])), at: Date.now() });
+
+  };
+
   // Reads everything from disk again, so changes made since the last check count.
   const run = async (paths: string[], use: PickedSchema) => {
 
@@ -87,25 +112,19 @@ export function useCheckFiles({ workspace, files: inFolder, registry, docs, mess
 
     }
 
-    setBusy('Reading the files…');
-    await attempt(async () => {
+    const stop = running.current = new AbortController();
+    setBusy('Reading the files…'); setCanCancel(true);
+    await attempt(() => check(workspace, paths, use, stop.signal).catch((e: unknown) => {
 
-      const { value } = use, files: FilesToCheck['files'] = [];
-      const key = listKey('file' in value ? { path: value.file.path } : { released: { schema: value.schema.id, version: value.version.version, path: value.version.source_path! } });
-      const toCheck = await readSchema(workspace, value);
+      // The last result stays, as nothing has replaced it.
+      if (!stop.signal.aborted) {
 
-      for (const path of paths) {
-
-        files.push({ path, text: plain(await workspace.read(path)) });
+        throw e;
 
       }
 
-      const r = await runWorker<FilesCheck>(new Worker(new URL('../lib/check-files.worker.ts', import.meta.url), { type: 'module' }),
-        { files, schema: toCheck, listId: key ? rememberedList(key) : undefined } satisfies FilesToCheck, (n) => setBusy(`Checking ${n + 1} of ${paths.length}…`));
-      setDone({ ...r, schema: use, texts: new Map(files.map((f) => [f.path, f.text])), at: Date.now() });
-
-    });
-    setBusy('');
+    }));
+    setBusy(''); setCanCancel(false);
 
   };
 
@@ -181,6 +200,6 @@ export function useCheckFiles({ workspace, files: inFolder, registry, docs, mess
 
   });
 
-  return { picked, setPicked, asLast: !ticked && picked.length > 0, schemas, schema, setSchema, busy, done, run, again: chooseOthers, exportCsv, saved, fix, putBack };
+  return { picked, setPicked, asLast: !ticked && picked.length > 0, schemas, schema, setSchema, busy, cancel: canCancel ? () => running.current?.abort() : undefined, done, run, again: chooseOthers, exportCsv, saved, fix, putBack };
 
 }
