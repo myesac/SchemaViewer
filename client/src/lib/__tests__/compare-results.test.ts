@@ -71,7 +71,7 @@ describe('compareResults', () => {
 
     for (const text of ['Entry,Place,Problem\na,b,c', '', 'null', '[]', '{"files":[]}', '{"format":"viasat-schema-hub/errors","version":1,"files":[{}]}']) {
 
-      expect(() => readExport(text, 'a.json')).toThrow('Export JSON');
+      expect(() => readExport(text, 'a.json')).toThrow('Export, as JSON');
 
     }
 

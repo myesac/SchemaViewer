@@ -106,7 +106,7 @@
     <text class="sub" x="948" y="189">schemas and catalog</text>
     <rect class="box" x="860" y="250" width="176" height="54" rx="9"/>
     <text class="name" x="948" y="273">Results</text>
-    <text class="sub" x="948" y="291">errors (JSON), summary (PDF)</text>
+    <text class="sub" x="948" y="291">CSV, JSON or a PDF summary</text>
     <rect class="box" x="860" y="352" width="176" height="54" rx="9"/>
     <text class="name" x="948" y="375">Git</text>
     <text class="sub" x="948" y="393">pull, commit and push</text>

@@ -79,7 +79,7 @@ export function CompareDialog({ dataName, dataPath, files, read, checkOther, all
   return (
     <Modal wide title="Compare results" onClose={onClose}>
       <div className="tool-body compare">
-        <p>See what is fixed, new or still there in <strong>{dataName}</strong>. Choose the earlier version of the data, or a file you made with Export JSON.</p>
+        <p>See what is fixed, new or still there in <strong>{dataName}</strong>. Choose the earlier version of the data, or a file you made with Export, as JSON.</p>
         <OptionList title="The earlier data" icon={<FileJson size={14} />} options={files.map(fileOption)} none="There are no data files in the open folder." onPick={(o) => busy || run(async () => ({ name: o.name, rows: rowsOf(await checkOther(plain(await read(o.value.path)))) }))} />
         <div className="btn-row"><button disabled={busy} onClick={() => run(async () => {
 

@@ -21,6 +21,7 @@ import type { MenuItem } from '../components/MenuButton';
 import { DRAFTS, type Draft } from '../lib/drafts';
 import { KEYWORDS } from '../lib/keywords';
 import { addDefinition, addProperty } from '../lib/schema-edits';
+import type { ExportKind } from '../lib/results-json';
 import { typeInfo } from '../lib/schema-model';
 import type { Documents } from './use-documents';
 import type { Layout } from './use-layout';
@@ -37,7 +38,7 @@ interface Input {
   nav:    Navigation;
   hasErrors: boolean;                          // the data has errors to step through
   canExport: boolean;                          // the errors belong to the data as it is now
-  exportErrors(): void;
+  exportErrors(kind: ExportKind): void;
   openFolder(): void;
   openPalette(): void;
   openRegistry(what?: 'registry' | 'promote'): void;
@@ -74,7 +75,8 @@ export function useCommands({ docs, schema, layout, nav, hasErrors, canExport, .
     { id: 'save-as', group: 'File', label: 'Save schema as…', icon: icon(Save), run: () => docs.askWhere('schema') },
     { id: 'save-data-as', group: 'File', label: 'Save data as…', icon: icon(Save), disabled: noData, run: () => docs.askWhere('data') },
     { id: 'download', group: 'File', label: 'Download schema', icon: icon(Download), run: () => docs.download('schema') },
-    { id: 'export', group: 'File', label: 'Export the errors as JSON…', icon: icon(Download), disabled: !canExport, run: on.exportErrors },
+    { id: 'export-csv', group: 'File', label: 'Export the errors as CSV, for Excel…', icon: icon(Download), disabled: !canExport, run: () => on.exportErrors('csv') },
+    { id: 'export-json', group: 'File', label: 'Export the errors as JSON…', icon: icon(Download), disabled: !canExport, run: () => on.exportErrors('json') },
     { id: 'compare', group: 'File', label: 'Compare with the file on disk', icon: icon(GitCompare), disabled: !docs.schema.path, run: on.compareWithSaved },
     { id: 'design', group: 'View', label: designOpen ? 'Hide Design view' : 'Show Design view', keys: 'Ctrl+1', icon: icon(Network), run: layout.toggleDesign },
     { id: 'tree', group: 'View', label: 'Show design as a tree', icon: icon(ListTree), run: () => layout.showDesign('tree') },

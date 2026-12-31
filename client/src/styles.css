@@ -520,8 +520,16 @@ input {
     margin-left: auto;
 }
 
+.problems-tabs .menu-button {
+    align-self: center;
+}
+
+.problems-tabs .menu button {
+    color: var(--text);
+}
+
 .problems-tabs button.compare-btn,
-.problems-tabs button.export {
+.problems-tabs .menu-button > button {
     align-self: center;
     border: 0;
     border-radius: 6px;

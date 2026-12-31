@@ -21,7 +21,7 @@ import { applyFixes, type Change } from '../lib/fix-all';
 import { loadLast, saveLast, tickedAgain } from '../lib/last-files';
 import { changesSince, forgetResults, loadResults, saveResults, withResults, type LastResults, type Since } from '../lib/last-results';
 import { baseUriFor, loadExternals } from '../lib/refs';
-import { exportName, resultsJson } from '../lib/results-json';
+import { exportName, exportText, type ExportKind } from '../lib/results-json';
 import { rememberedList } from '../lib/session';
 import { count, plain } from '../lib/text';
 import { parseJson } from '../lib/validator';
@@ -254,9 +254,9 @@ export function useCheckFiles({ workspace, files: inFolder, registry, schemaFold
 
   });
 
-  const exportErrors = () => attempt(async () => {
+  const exportErrors = (kind: ExportKind) => attempt(async () => {
 
-    if (done && await saveLocalFile(exportName(count(done.files.length, 'file'), done.schema.name), resultsJson(done.exported, done.schema.name, new Date(done.at)))) {
+    if (done && await saveLocalFile(exportName(count(done.files.length, 'file'), done.schema.name, kind), exportText(kind, done.exported, done.schema.name, new Date(done.at)))) {
 
       notify(`Saved ${count(done.files.reduce((n, f) => n + f.errors, 0), 'error')}`);
 

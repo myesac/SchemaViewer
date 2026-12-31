@@ -11,7 +11,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, Braces, CircleCheck, CircleX, Download, FileText, RefreshCw, Search, Undo2, WandSparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Braces, CircleCheck, CircleX, FileText, RefreshCw, Search, Undo2, WandSparkles } from 'lucide-react';
 import type { SchemaFolder } from '../hooks/use-schema-folder';
 import type { CheckFiles, PickedSchema } from '../hooks/use-check-files';
 import { folderOf } from '../lib/last-files';
@@ -24,6 +24,7 @@ import { dataFiles, isSplit } from '../lib/split-files';
 import type { WorkspaceFile } from '../lib/workspace';
 import { CommitBox } from './CommitBox';
 import { ChangeParts } from './ChangeParts';
+import { ExportButton } from './ExportButton';
 import { FixAllDialog } from './FixAllDialog';
 import { DataFolder, InFolder } from './InFolder';
 import { Names } from './Names';
@@ -220,7 +221,7 @@ function Results({ several: s, workspace, done, onOpen }: Props & { done: NonNul
         <button disabled={!!s.busy} onClick={s.again}><ArrowLeft size={14} /> Choose other files</button>
         <button disabled={!!s.busy} onClick={() => s.run(files.map((f) => f.path), schema)}><RefreshCw size={14} /> {s.busy || 'Check again'}</button>
         {s.cancel && <button onClick={s.cancel}>Cancel</button>}
-        {wrong.length > 0 && <button disabled={!!s.busy} onClick={s.exportErrors}><Download size={14} /> Export JSON</button>}
+        {wrong.length > 0 && <ExportButton disabled={!!s.busy} onExport={s.exportErrors} />}
         <button disabled={!!s.busy} title="One page to share. In the print window, choose “Save as PDF”." onClick={summary}><FileText size={14} /> Summary (PDF)…</button>
       </div>
       <NewerWork ws={workspace!} asked={done.at} changed={s.toCommit.paths.length > 0} disabled={!!s.busy} onPulled={s.pulled} />

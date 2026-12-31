@@ -10,11 +10,13 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { AlertTriangle, BookOpen, ChevronDown, ChevronRight, CircleCheck, CircleX, Crosshair, Download, GitCompare, WandSparkles } from 'lucide-react';
+import { AlertTriangle, BookOpen, ChevronDown, ChevronRight, CircleCheck, CircleX, Crosshair, GitCompare, WandSparkles } from 'lucide-react';
 import { canFixAll } from '../lib/fix-all';
 import { getKeyword } from '../lib/keywords';
 import type { ProblemGroup } from '../lib/problem-groups';
+import type { ExportKind } from '../lib/results-json';
 import type { Problem, ValidationResult } from '../lib/validator';
+import { ExportButton } from './ExportButton';
 
 interface Props {
   result: ValidationResult;
@@ -30,7 +32,7 @@ interface Props {
   noSchema: boolean;               // no schema has been chosen yet
   groups: ProblemGroup[];          // the data problems by cause
   compact?: boolean;               // nothing to list: show the result beside the tabs
-  onExport(): void;
+  onExport(kind: ExportKind): void;
   onCompare(): void;
   onFixAll(g: ProblemGroup): void;
   canExport: boolean;              // the data errors belong to the data as it is now
@@ -125,7 +127,7 @@ export function ProblemsPanel({ result, checking, tab, onTab, onSchemaProblem, o
           </button>
         </div>
         {tab === 'data' && hasData && result.dataValid !== null && <button className="ghost small compare-btn" disabled={checking} title="See what is fixed, new or still there since an earlier version" onClick={onCompare}><GitCompare size={13} /> Compare…</button>}
-        {tab === 'data' && result.dataProblems.length > 0 && <button className="ghost small export" disabled={!canExport} title="Save the errors as a JSON file, to share or to compare with later" onClick={onExport}><Download size={13} /> Export JSON</button>}
+        {tab === 'data' && result.dataProblems.length > 0 && <ExportButton quiet disabled={!canExport} onExport={onExport} />}
         {compact && list.length === 0 && <Empty checking={checking} tab={tab} result={result} hasData={hasData} noSchema={noSchema} />}
       </div>
       {!compact && <div className="problems-list" role="tabpanel" aria-label={tab === 'schema' ? 'Schema problems' : 'Data validation'} ref={box}>

@@ -56,8 +56,8 @@ describe('exportName', () => {
 
   it('names the data and the schema', () => {
 
-    expect(exportName('ACA.json', 'venue-definition 2.1.0')).toBe('ACA errors (venue-definition 2.1.0).json');
-    expect(exportName('', 'a/b.schema.json')).toBe('data errors (a-b).json');
+    expect(exportName('ACA.json', 'venue-definition 2.1.0', 'json')).toBe('ACA errors (venue-definition 2.1.0).json');
+    expect(exportName('', 'a/b.schema.json', 'csv')).toBe('data errors (a-b).csv');
 
   });
 

@@ -46,7 +46,7 @@ function partFor(files: ErrorExport['files'], path: string) {
 }
 
 //
-// Reads a file that was made with Export JSON.
+// Reads errors that were exported as JSON.
 // @param path - the data to compare with, to find its part when the export is about several files
 // @throws when it is another kind of file, or not about this data
 //
@@ -62,7 +62,7 @@ export function readExport(text: string, path: string): ResultRow[] {
 
   if (v?.format !== ERROR_EXPORT || !Array.isArray(v.files) || !v.files.every((f) => typeof f?.file === 'string' && Array.isArray(f.errors))) {
 
-    throw new Error('This is not a file that was made with Export JSON.');
+    throw new Error('This is not a file that was made with Export, as JSON.');
 
   }
 

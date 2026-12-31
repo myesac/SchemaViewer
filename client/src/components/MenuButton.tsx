@@ -33,10 +33,12 @@ interface Props {
   sections:  MenuItem[][];
   title?:    string;
   compact?:  boolean;               // only the icon, for panel headers
+  quiet?:    boolean;               // small and without a frame
+  disabled?: boolean;
 }
 
 // ── Component ──────────────────────────────────────────────
-export function MenuButton({ label, icon, sections, title, compact }: Props) {
+export function MenuButton({ label, icon, sections, title, compact, quiet, disabled }: Props) {
 
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -62,8 +64,10 @@ export function MenuButton({ label, icon, sections, title, compact }: Props) {
 
     if (open && button.current && menu.current) {
 
-      const r = button.current.getBoundingClientRect();
-      setPos({ top: r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - menu.current.offsetWidth - 8)) });
+      // Above the button when there is more room there than it needs below.
+      const r = button.current.getBoundingClientRect(), height = menu.current.scrollHeight + 2;
+      const below = window.innerHeight - r.bottom - 12, up = height > below && r.top - 12 > below;
+      setPos({ top: up ? Math.max(8, r.top - 4 - height) : r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - menu.current.offsetWidth - 8)) });
 
     }
 
@@ -96,7 +100,7 @@ export function MenuButton({ label, icon, sections, title, compact }: Props) {
 
   return (
     <div className="menu-button" ref={wrap}>
-      <button ref={button} className={`${open ? 'on' : ''} ${compact ? 'ghost' : ''}`} title={title ?? label} aria-label={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
+      <button ref={button} className={`${open ? 'on' : ''} ${compact || quiet ? 'ghost' : ''} ${quiet ? 'small' : ''}`} disabled={disabled} title={title ?? label} aria-label={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
         onClick={() => setOpen(!open)}
         onKeyDown={(e) => {
 

@@ -3,13 +3,15 @@
 //  Author:  Mark Casey
 //
 //  Purpose: The errors in the data as a JSON file, to send to whoever owns the data, or to compare
-//           with later.
+//           with later. For Excel there is a CSV file with the same errors, see results-csv.ts.
 //
 //  Exported API:
+//   • ExportKind                   → type ('json' | 'csv')
 //   • ExportedError, ExportedFile, ErrorExport → interfaces
 //   • placeText()                  → string
 //   • exportedErrors()             → ExportedError[]
 //   • resultsJson()                → string
+//   • exportText()                 → string
 //   • exportName()                 → string
 // ----------------------------------------------------------------------------------
 
@@ -17,12 +19,15 @@
 import { ERROR_EXPORT } from './config';
 import { placeOfProblem } from './form-places';
 import { decodePointer } from './json-paths';
+import { resultsCsv } from './results-csv';
 import { getAt } from './schema-model';
 import { typedPath } from './schema-paths';
 import { pretty } from './text';
 import { parseJson, type Problem } from './validator';
 
 // ── Types ──────────────────────────────────────────────────
+export type ExportKind = 'json' | 'csv';
+
 export interface ExportedError {
   entry?: string;                      // when the entries of a list were checked, such as an airline
   place:  string;                      // e.g. risks[0].category; '' = the whole entry or file
@@ -91,12 +96,14 @@ export function exportedErrors(problems: Problem[], text: string): ExportedError
 export const resultsJson = (files: ExportedFile[], schema: string, at = new Date()) =>
   pretty({ format: ERROR_EXPORT, version: 1, created: at.toISOString(), schema, files } satisfies ErrorExport) + '\n';
 
+export const exportText = (kind: ExportKind, files: ExportedFile[], schema: string, at?: Date) => (kind === 'csv' ? resultsCsv(files) : resultsJson(files, schema, at));
+
 //
 // @returns {string} - e.g. "ACA errors (venue-definition 2.1.0).json"
 //
-export function exportName(data: string, schema: string): string {
+export function exportName(data: string, schema: string, kind: ExportKind): string {
 
   const base = (s: string) => s.replace(/(\.schema)?\.json$/i, '').replace(/[\\/:*?"<>|]/g, '-');
-  return `${base(data) || 'data'} errors${schema ? ` (${base(schema)})` : ''}.json`;
+  return `${base(data) || 'data'} errors${schema ? ` (${base(schema)})` : ''}.${kind}`;
 
 }
