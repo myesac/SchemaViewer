@@ -313,6 +313,7 @@ function lintKeywords(value: unknown, tree: Node | undefined, draft: Draft): Pro
 // At the root we flag every unknown key; deeper down only things that look like a typo of a keyword ($-prefixed or camelCase near-miss).
 const looksLikeKeyword = (k: string) => k.startsWith('$');
 
+const STORED = '_assets';
 const NO_EXTERNALS: Record<string, External> = Object.freeze({}) as Record<string, External>;
 export type Validate = ((d: unknown) => boolean) & { errors?: ErrorObject[] | null };
 
@@ -466,6 +467,17 @@ export function compileSchema(schemaText: string, draft: Draft, externals: Recor
 
 }
 
+//
+// The tool that stores the definitions adds "_assets" to them. That is not a mistake in the data, so
+// it is left out when the schema does not know it.
+//
+function withoutAssets(value: unknown, errors: Validate['errors']): unknown {
+
+  const unknown = errors?.some((e) => !e.instancePath && [e.params.additionalProperty, e.params.unevaluatedProperty].includes(STORED));
+  return unknown && isObj(value) ? Object.fromEntries(Object.entries(value).filter(([k]) => k !== STORED)) : null;
+
+}
+
 function withData(result: ValidationResult, dataText: string, validate: Validate | null, listId = '', max = MAX_PROBLEMS): ValidationResult {
 
   if (!dataText.trim()) {
@@ -494,6 +506,14 @@ function withData(result: ValidationResult, dataText: string, validate: Validate
   const check = (value: unknown, prefix: string[], entry?: string): boolean => {
 
     if (validate(value)) {
+
+      return true;
+
+    }
+
+    const rest = withoutAssets(value, validate.errors);
+
+    if (rest && validate(rest)) {
 
       return true;
 

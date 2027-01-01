@@ -58,6 +58,19 @@ describe('checkDataFiles', () => {
 
   });
 
+  it('does not count "_assets", unless the schema has it', async () => {
+
+    const strict = { type: 'object', additionalProperties: false, properties: { region: { type: 'string' }, seats: { type: 'integer' }, name: { type: 'string' } } };
+    const data = [file('list.json', { lastRun: 'x', airlines: { AAL: { region: 'US', seats: 1, name: 'x', _assets: { logo: 1 } }, BAW: { region: 2, seats: 1, name: 'x', _assets: {} }, KLM: { region: 'EU', seats: 1, name: 'x', _other: 1, _assets: {} } } })];
+    const r = await checkDataFiles({ files: data, schema: { ...schema, text: JSON.stringify(strict) } });
+    expect(r.files[0]).toMatchObject({ errors: 2, entries: { total: 3, invalid: 2 } });
+    expect(r.exported[0].errors.map((e) => [e.entry, e.place])).toEqual([['BAW', 'region'], ['KLM', '_other']]);
+
+    const known = { ...strict, properties: { ...strict.properties, _assets: { type: 'string' } } };
+    expect((await checkDataFiles({ files: data, schema: { ...schema, text: JSON.stringify(known) } })).files[0].entries?.invalid).toBe(3);
+
+  });
+
   it('uses the list that was chosen for the schema', async () => {
 
     const r = await checkDataFiles({ files: [files[2]], schema, listId: '' });

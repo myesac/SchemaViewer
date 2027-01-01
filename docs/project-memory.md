@@ -1,6 +1,6 @@
 # Project memory
 
-Decisions and working notes for Viasat Schema Hub, for working on it from any computer. The rules, the code map and the pitfalls are in `CLAUDE.md`; what the app does is in `README.md`. This file says what was decided and why. Last updated: 2027-01-01 (version 1.2.0).
+Decisions and working notes for Viasat Schema Hub, for working on it from any computer. The rules, the code map and the pitfalls are in `CLAUDE.md`; what the app does is in `README.md`. This file says what was decided and why. Last updated: 2027-01-01 (version 1.2.1).
 
 **This repository is public.** Write nothing here about people, customers, subscribers, tokens or the content of the schema data.
 
@@ -61,6 +61,7 @@ Not in git, so choose or copy again: the folders, settings and GitHub token that
 ### Checking data
 - One **Check data files** page for one or many files, with its own folder for schemas. `splitfiles` folders are hidden at every visit.
 - Entries are found at any depth. One cause can be corrected everywhere, after the user confirms the list.
+- `_assets`, which the tool that stores the definitions adds, does not count as an error anywhere. The schemas themselves must not allow it.
 - Errors are exported as CSV (for Excel) or JSON (to compare). The print page has no values, as it is for people outside the app.
 - The Schema Optimiser uses fixed rules, no AI.
 
@@ -76,7 +77,5 @@ The scripts are not in this repository, so write them again on a new computer. W
 - The offer to reload only works in a built app: build to another folder and serve that.
 
 ## Open
-- Should `_assets` in data count as an error in both **Check data files** and the impact report, or in neither? Now only the first one counts it. The venue definition schemas themselves must not allow it.
-- Links in `adf-schemas` that broke when the change requests moved: `venue-definition-schemas/3.0.0/RELEASE-NOTES.md` needs `../change-candidates/` instead of `../../change-candidates/`, and SCR-024 should link to SCR-017 in `closed`.
 - Suggested, not chosen yet: check route groups and tags against the lists in the same file; export the errors of one airline; add the airlines to the print summary.
 - Not tested yet: a push from inside the app with a real token, a real Outlook, Firefox, a screen reader, updating the app on its server, and the "On GitHub" step of the map on a real repository.
