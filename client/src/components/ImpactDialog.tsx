@@ -4,7 +4,7 @@
 //
 //  Purpose: Makes the impact report of a schema version: which definitions in the data files get new
 //           errors with it. The report can be printed, saved beside the change requests, and compared
-//           with an earlier one.
+//           with an earlier one. The Candidates page and the Promote window open it.
 //
 //  Exported API:
 //   • ImpactDialog()               → function
@@ -13,13 +13,11 @@
 // ── Imports ─────────────────────────────────────────────
 import { useState } from 'react';
 import { ArrowLeft, CircleCheck, Printer, Save } from 'lucide-react';
-import type { Candidates } from '../hooks/use-candidates';
-import { useImpact } from '../hooks/use-impact';
+import { useImpact, type ImpactOf } from '../hooks/use-impact';
 import { impactHtml } from '../lib/impact-report';
 import { printPage } from '../lib/print-page';
 import { dataFiles } from '../lib/split-files';
 import { count } from '../lib/text';
-import type { Workspace } from '../lib/workspace';
 import { BranchNote } from './CandidateNotes';
 import { Modal } from './Dialogs';
 import { DataFolder } from './InFolder';
@@ -27,18 +25,18 @@ import { PlainMarkdown } from './PlainMarkdown';
 import { FolderGate, type GateProps } from './StartPage';
 import { TickList } from './TickList';
 
-interface Props { cand: Candidates; root: Workspace; version: string; data: GateProps; onClose(): void }
+interface Props { of: ImpactOf; data: GateProps; onClose(): void }
 
 // ── Dialog ─────────────────────────────────────────────────
-export function ImpactDialog({ cand, root, version, data, onClose }: Props) {
+export function ImpactDialog({ of, data, onClose }: Props) {
 
-  const impact = useImpact(cand, root, version), { done } = impact;
-  const draft = !!cand.schemas[version]?.draft, usable = data.workspace && !data.needsAccess;
+  const impact = useImpact(of), { done } = impact, { version } = of;
+  const usable = data.workspace && !data.needsAccess;
 
   return (
-    <Modal full title={`Impact of schema ${version}${draft ? ', a draft' : ''}`} onClose={onClose}>
+    <Modal full title={`Impact of schema ${version}${of.draft ? ', a draft' : ''}`} onClose={onClose}>
       <div className="tool-body impact">
-        {done ? <Report cand={cand} version={version} impact={impact} done={done} onClose={onClose} /> : (
+        {done ? <Report of={of} impact={impact} done={done} onClose={onClose} /> : (
           <>
             {impact.saved.length > 0 && <p className="impact-saved">Saved reports: {impact.saved.map((name) => <button type="button" key={name} className="link" disabled={!!impact.busy} onClick={() => impact.open(name)}>{name}</button>)}</p>}
             {usable ? <Choose version={version} impact={impact} data={data} onClose={onClose} /> : <FolderGate {...data} />}
@@ -80,7 +78,7 @@ function Choose({ version, impact, data, onClose }: { version: string; impact: R
 }
 
 // ── The result ─────────────────────────────────────────────
-function Report({ cand, version, impact, done, onClose }: { cand: Candidates; version: string; impact: ReturnType<typeof useImpact>; done: NonNullable<ReturnType<typeof useImpact>['done']>; onClose(): void }) {
+function Report({ of: { version, requests, branch, sending }, impact, done, onClose }: { of: ImpactOf; impact: ReturnType<typeof useImpact>; done: NonNullable<ReturnType<typeof useImpact>['done']>; onClose(): void }) {
 
   const [busy, setBusy] = useState(false);
   const { impact: made, name, since = '' } = done;
@@ -110,8 +108,8 @@ function Report({ cand, version, impact, done, onClose }: { cand: Candidates; ve
   }
 
   const hint = !made ? <span className="hint">{name}, as it was saved.</span>
-    : name ? <span className="hint done-line" role="status"><CircleCheck size={14} /> Saved as {name}. On the Candidates page you can send it to GitHub.</span>
-      : <span className="hint">Saving makes a new file in {cand.folder}/{version}. An earlier report there stays as it is.</span>;
+    : name ? <span className="hint done-line" role="status"><CircleCheck size={14} /> Saved as {name}. {sending}</span>
+      : <span className="hint">Saving makes a new file in {requests}/{version}. An earlier report there stays as it is.</span>;
 
   return (
     <>
@@ -125,7 +123,7 @@ function Report({ cand, version, impact, done, onClose }: { cand: Candidates; ve
       )}
       {impact.error && <div className="err-text" role="alert">{impact.error}</div>}
       <div className="impact-report" role="region" aria-label="The report" tabIndex={0}><PlainMarkdown text={done.report} /></div>
-      {made && <BranchNote branch={cand.otherBranch} />}
+      {made && <BranchNote branch={branch} />}
       <div className="actions">
         {hint}
         {back}

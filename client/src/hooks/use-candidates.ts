@@ -21,9 +21,9 @@ import { INDEX_FILE } from '../lib/candidate-index';
 import { browserMarks, byHand, changeTicks, checked, forgetBrowserMarks, markKey, readTicks, reviewText, toCheck, type Mark, type Marks } from '../lib/candidate-marks';
 import type { NewRequest, Outcome } from '../lib/candidate-text';
 import { parseCandidate, readCandidates, type Candidate, type CandidateGroup } from '../lib/candidates';
-import { DRAFT_FOLDER, MAIN_BRANCH, TICKS_FILE } from '../lib/config';
+import { DRAFT_FOLDER, TICKS_FILE } from '../lib/config';
 import type { Entry } from '../lib/decisions';
-import { GitRepo, loadGitSettings } from '../lib/git/git';
+import { GitRepo, loadGitSettings, otherBranch } from '../lib/git/git';
 import { joinPath, type Places } from '../lib/places';
 import { isVersion, today } from '../lib/registry';
 import { NOTES_FILE, releasedAs, releaseNotes, titleOf } from '../lib/release-notes';
@@ -121,7 +121,7 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
       let before: Marks = {}, blocked = '';
 
       const repo = new GitRepo((await ws.folder(base) ?? ws).root);
-      const isRepo = await repo.isRepo(), on = isRepo ? await repo.branch() ?? '' : MAIN_BRANCH, branch = on === MAIN_BRANCH ? null : on;
+      const isRepo = await repo.isRepo(), branch = await otherBranch(repo);
 
       try {
 
@@ -468,7 +468,6 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
     blocked:   read?.blocked ?? '',
     index:     read?.index ?? '',
     notes:     read?.notes ?? {},
-    releasedVersions: read?.released ?? [],
     schemaTitle: titleOf(file?.catalog, places.released),
     otherBranch: read?.branch ?? null,
     folders: {                             // the one without a version, and the closed ones
@@ -483,6 +482,8 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
     targets:   (c: Pick<Candidate, 'folder' | 'breaking'>) => targetsFor(c, read?.groups?.map((g) => g.folder) ?? [], read?.released ?? []),
     planEdit:  (c: Candidate, to: Edit) => planEdit(ws!, folder, released, c, to),
     pushed:    () => setChanged(NOTHING),
+    // These went to GitHub from another window.
+    sent:      (paths: string[]) => setChanged((c) => (c.paths.every((p) => paths.includes(p)) ? NOTHING : { ...c, paths: c.paths.filter((p) => !paths.includes(p)) })),
   };
 
 }

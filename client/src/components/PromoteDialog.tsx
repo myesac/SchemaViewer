@@ -11,23 +11,28 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Bell, CircleCheck, CircleX, Plane, Rocket } from 'lucide-react';
 import { CommitBox } from './CommitBox';
 import { Modal } from './Dialogs';
 import { NotifyDialog } from './NotifyDialog';
 import { EditTextDialog } from './EditTextDialog';
+import { ImpactDialog } from './ImpactDialog';
 import { RegistryGate } from './RegistryGate';
 import { ReleaseRequests } from './ReleaseRequests';
+import type { GateProps } from './StartPage';
 import { SubscribersTable } from './SubscribersTable';
 import type { RegistryState } from '../hooks/use-registry';
+import type { Candidates } from '../hooks/use-candidates';
 import { useReleaseRequests } from '../hooks/use-release-requests';
+import { GitRepo, otherBranch } from '../lib/git/git';
 import { checkCatalog, compareVersions, highestVersion, nextVersion, promote, slug, today, versionBefore, versionDefaults, writeRelease, type CatalogFile, type Promotion } from '../lib/registry';
+import { reportNames } from '../lib/impact-compare';
 import { joinPath, type Places } from '../lib/places';
-import { NOTES_FILE, releaseNotes } from '../lib/release-notes';
+import { NOTES_FILE, releaseNotes, titleOf } from '../lib/release-notes';
 import { findRefs } from '../lib/schema-edits';
 import type { Doc } from '../lib/session';
-import type { SplitItem } from '../lib/airline-files';
+import type { SchemaToCheck, SplitItem } from '../lib/airline-files';
 import { count, fileName } from '../lib/text';
 import type { Workspace } from '../lib/workspace';
 import { writeTexts } from '../lib/write-texts';
@@ -38,12 +43,14 @@ interface Props {
   places:      Places;                                    // where the change requests and released schemas are
   suggest:     Workspace | null;
   doc:         Doc;
-  schemaText:  string;
+  schema:      SchemaToCheck;                             // the one in the Schema panel
   schemaValue: unknown;
   valid:       boolean;                                   // the schema has no errors
   checking:    boolean;                                   // the last check is not finished
   data:        { ok: boolean; text: string; fails: string } | null;      // how the open data compares with it
   release?:    Release;                                   // the airline files that go with the schema
+  folder:      GateProps;                                 // the data files, for an impact report
+  cand:        Pick<Candidates, 'saveReport' | 'toCommit' | 'sent'>;       // the change requests, which the report is saved with
   onPromoted(schemaId: string, name: string): void;
   onOpenRegistry(): void;
   onClose(): void;
@@ -67,9 +74,9 @@ export function PromoteDialog(p: Props) {
 
 }
 
-function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking, data, release, onPromoted, onOpenRegistry, onClose }: Props & { file: CatalogFile }) {
+function Form({ reg, places, file, doc, schema, schemaValue, valid, checking, data, release, folder: dataFolder, cand, onPromoted, onOpenRegistry, onClose }: Props & { file: CatalogFile }) {
 
-  const { catalog } = file;
+  const { catalog } = file, schemaText = schema.text;
   const info = (schemaValue && typeof schemaValue === 'object' ? schemaValue : {}) as { title?: unknown; description?: unknown };
   const base = (doc.path?.split('/').pop() ?? doc.name).replace(/(\.schema)?\.json$/i, '');
 
@@ -97,16 +104,19 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
   const [error, setError] = useState('');
   const [hasNotes, setHasNotes] = useState(false);              // there are release notes for it already
   const [notifying, setNotifying] = useState(false);
+  const [impactOn, setImpactOn] = useState<{ branch: string | null } | null>(null);      // the report is being made
+  const checks = useRef<HTMLDivElement>(null);
   const [withNotes, setWithNotes] = useState(true);
   const [editing, setEditing] = useState<string | null>(null);         // the text of the release notes, as they are on disk
-  const [done, setDone] = useState<{ id: string; paths: string[]; name: string; notes: string } | null>(null);
+  const [done, setDone] = useState<{ id: string; paths: string[]; name: string; notes: string; reports: string[] } | null>(null);
 
   const promotion: Promotion = { schema: target, details: { id, title, description, owner, source_path: folder ?? `${id}-schemas` }, version, released, breaking, latest, subscribers };
   const next = promote(catalog, promotion);
   const at = target ?? catalog.schemas.length;
   const path = file.root + versionDefaults(catalog, next.schemas[at], version).source_path;
   const errors = checkCatalog(next, reg.missing).filter((i) => i.schema === at && i.severity === 'error').map((i) => i.message);
-  const requests = useReleaseRequests(path.startsWith(`${joinPath(file.root, places.released, version)}/`) ? reg.ws : null, joinPath(file.root, places.candidates), joinPath(file.root, places.released), version, schemaValue);
+  const candidates = joinPath(file.root, places.candidates);
+  const requests = useReleaseRequests(path.startsWith(`${joinPath(file.root, places.released, version)}/`) ? reg.ws : null, candidates, version, schemaValue);
   const notesPath = joinPath(path.slice(0, path.lastIndexOf('/')), NOTES_FILE);
   const included = requests?.items.filter((c) => !requests.left.some((x) => x.c === c)) ?? [];
   const canNotes = included.length > 0 && !hasNotes;
@@ -152,6 +162,9 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
 
     try {
 
+      // The impact reports of this version that are not on GitHub yet go with it.
+      const reports = cand.toCommit.paths.filter((x) => x.startsWith(`${joinPath(candidates, version)}/`) && reportNames([fileName(x)]).length > 0);
+
       // Read from disk and checked now, so what is released is what was checked.
       const items = await release?.verify() ?? [];
       const folder = `${path.slice(0, path.lastIndexOf('/'))}/examples`;
@@ -160,11 +173,11 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
 
       const notes = canNotes && withNotes ? [{ path: notesPath, content: releaseNotes({
         title: next.schemas[at].title, version, previous: versionBefore(existing?.versions.map((v) => v.version) ?? [], version), released: promotion.released, breaking, url: versionDefaults(catalog, next.schemas[at], version).url, path: notesPath, catalog: file.path,
-        folder: joinPath(file.root, places.candidates), items: included,
+        folder: candidates, items: included,
       }) }] : [];
 
       await writeRelease(reg.ws, path, schemaText.endsWith('\n') ? schemaText : `${schemaText}\n`, replace, () => reg.save(released), examples, notes);
-      setDone({ id: next.schemas[at].id, notes: notes[0]?.path ?? '', paths: [path, file.path, ...examples.map((x) => x.path), ...notes.map((x) => x.path)], name: `${next.schemas[at].id} ${version}` });
+      setDone({ id: next.schemas[at].id, notes: notes[0]?.path ?? '', reports, paths: [path, file.path, ...examples.map((x) => x.path), ...notes.map((x) => x.path), ...reports], name: `${next.schemas[at].id} ${version}` });
       onPromoted(next.schemas[at].id, `${next.schemas[at].id} ${version}`);
 
     } catch (e) {
@@ -194,7 +207,9 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
 
   };
 
-  const examplePaths = done?.paths.slice(2).filter((x) => x !== done.notes) ?? [];
+  const makeImpact = async () => setImpactOn({ branch: await otherBranch(new GitRepo((await reg.ws!.folder(file.root) ?? reg.ws!).root)).catch(() => null) });
+
+  const examplePaths = done?.paths.slice(2).filter((x) => x !== done.notes && !done.reports.includes(x)) ?? [];
 
   if (done && reg.ws) {
 
@@ -202,10 +217,10 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
     return (
       <div className="tool-body">
         <p className="done-line"><CircleCheck size={16} /> {done.name} is in the registry.</p>
-        <ul className="promoted">{done.paths.slice(0, 2).map((x) => <li key={x}><code>{reg.ws!.name}/{x}</code></li>)}{examplePaths.length > 0 && <li>{count(examplePaths.length, 'airline file')} in <code>{reg.ws.name}/{examplePaths[0].slice(0, examplePaths[0].lastIndexOf('/'))}</code></li>}{done.notes && <li><code>{reg.ws.name}/{done.notes}</code></li>}</ul>
+        <ul className="promoted">{done.paths.slice(0, 2).map((x) => <li key={x}><code>{reg.ws!.name}/{x}</code></li>)}{examplePaths.length > 0 && <li>{count(examplePaths.length, 'airline file')} in <code>{reg.ws.name}/{examplePaths[0].slice(0, examplePaths[0].lastIndexOf('/'))}</code></li>}{[done.notes, ...done.reports].filter(Boolean).map((x) => <li key={x}><code>{reg.ws!.name}/{x}</code></li>)}</ul>
         {done.notes && <div className="btn-row"><span className="hint">The release notes are a draft.</span><button onClick={openNotes}>Edit the release notes…</button></div>}
         {error && <div className="err-text" role="alert">{error}</div>}
-        <CommitBox ws={reg.ws} paths={done.paths} suggested={`Promote ${done.name}`} />
+        <CommitBox ws={reg.ws} paths={done.paths} suggested={`Promote ${done.name}`} onPushed={() => cand.sent(done.paths)} />
         {told > 0 && <div className="btn-row"><button onClick={() => setNotifying(true)}><Bell size={14} /> Tell {count(told, 'subscriber')}…</button><span className="hint">Do this after the release notes are complete and everything is pushed.</span></div>}
         {notifying && <NotifyDialog ws={reg.ws} file={file} schema={done.id} onClose={() => setNotifying(false)} />}
         <div className="actions"><button onClick={onOpenRegistry}>Open the registry</button><button onClick={onClose}>Done</button></div>
@@ -224,18 +239,18 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
   const mismatch = !release && data && !data.ok ? data.fails : '';
   const older = highest && compareVersions(version, highest) < 0;
 
-  return (
+  return (<>
     <form className="tool-body promote" onSubmit={(e) => {
 
       e.preventDefault(); run();
 
     }}>
-      <div className="promote-checks">
+      <div className="promote-checks" ref={checks} tabIndex={-1}>
         <span className={valid ? 'ok' : 'bad'}>{valid ? <CircleCheck size={14} /> : <CircleX size={14} />} {valid ? 'The schema is valid' : 'Fix the schema errors before promoting it'}</span>
         {release && <span className="ok"><Plane size={14} /> Released together with the airline files of {fileName(release.main)}, after they are checked once more</span>}
         {!release && data && <span className={data.ok ? 'ok' : 'warn'}>{data.ok ? <CircleCheck size={14} /> : <AlertTriangle size={14} />} {data.text}</span>}
         {relative.length > 0 && <span className="warn"><AlertTriangle size={14} /> It refers to other files ({relative[0].ref}), which are not copied</span>}
-        {requests && <ReleaseRequests of={requests} version={version} />}
+        {requests && <ReleaseRequests of={requests} version={version} onImpact={valid && !checking ? makeImpact : undefined} />}
       </div>
 
       <div className="seg" role="radiogroup" aria-label="Promote as">
@@ -314,6 +329,21 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
         <button className="primary" disabled={!valid || checking || busy || errors.length > 0 || (exists && !replace) || (!!mismatch && !accepted)}><Rocket size={14} /> {busy ? 'Promoting…' : checking ? 'Checking…' : 'Promote'}</button>
       </div>
     </form>
-  );
+    {impactOn && requests && <ImpactDialog data={dataFolder} of={{
+      root: reg.ws!, released: joinPath(file.root, places.released), requests: candidates, version, title: titleOf(catalog, places.released), draft: true, schema, items: requests.items,
+      branch: impactOn.branch, sending: 'It goes to GitHub with the release, or from the Candidates page.', save: async (text) => {
+
+        const name = await cand.saveReport(version, text);
+        requests.reload();
+        return name;
+
+      },
+    }} onClose={() => {
+
+      // The button that opened it is gone when there is a report now.
+      setImpactOn(null); checks.current?.focus();
+
+    }} />}
+  </>);
 
 }

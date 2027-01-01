@@ -12,7 +12,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useEffect, useMemo, useState } from 'react';
-import { findSchema, notIn } from '../lib/candidate-check';
+import { notIn } from '../lib/candidate-check';
 import { approvalGap } from '../lib/candidate-files';
 import { INDEX_FILE } from '../lib/candidate-index';
 import { markKey, readTicks, type Marks } from '../lib/candidate-marks';
@@ -29,7 +29,7 @@ export interface ReleaseRequests {
   left:  { c: Candidate; partly: boolean }[];         // those that are not in the schema
   open:  { c: Candidate; why: string }[];             // those that are not approved
   report?: LastReport | null;                         // null = there is none; undefined = not read yet
-  draft:  boolean;                                    // the schema is where the Candidates page can find it
+  reload(): void;                                     // looks for the report again
 }
 
 // The impact report of the version: the one about this schema, else the newest.
@@ -41,11 +41,10 @@ export interface LastReport {
 
 // ── Hook ───────────────────────────────────────────────────
 //
-// @param folder   - the change candidates folder, in the root folder
-// @param released - the folder with the released schemas
+// @param folder - the change candidates folder, in the root folder
 // @returns null when there are no requests for the version
 //
-export function useReleaseRequests(ws: Workspace | null, folder: string, released: string, version: string, schema: unknown): ReleaseRequests | null {
+export function useReleaseRequests(ws: Workspace | null, folder: string, version: string, schema: unknown): ReleaseRequests | null {
 
   const [read, setRead] = useState<{ groups: CandidateGroup[]; marks: Marks; index: string } | null>(null);
 
@@ -72,7 +71,7 @@ export function useReleaseRequests(ws: Workspace | null, folder: string, release
   }, [ws, folder]);
 
   const [report, setReport] = useState<LastReport | null>();
-  const [draft, setDraft] = useState(true);
+  const [turn, setTurn] = useState(0);
 
   useEffect(() => {
 
@@ -90,11 +89,9 @@ export function useReleaseRequests(ws: Workspace | null, folder: string, release
 
       }
 
-      const there = await findSchema(from, released, folder, version);
-
       if (live) {
 
-        setReport(found.find((r) => r.about) ?? found[0] ?? null); setDraft(!!there);
+        setReport(found.find((r) => r.about) ?? found[0] ?? null);
 
       }
 
@@ -112,18 +109,18 @@ export function useReleaseRequests(ws: Workspace | null, folder: string, release
 
     };
 
-  }, [ws, folder, released, version, schema]);
+  }, [ws, folder, version, schema, turn]);
 
   return useMemo(() => {
 
     const items = read?.groups.find((g) => g.kind === 'version' && g.folder === version)?.items;
-    return items ? { items, report, draft, open: items.map((c) => ({ c, why: approvalGap(c, read!.index) })).filter((x) => x.why), left: notIn(items, schema, (c) => {
+    return items ? { items, report, reload: () => setTurn((n) => n + 1), open: items.map((c) => ({ c, why: approvalGap(c, read!.index) })).filter((x) => x.why), left: notIn(items, schema, (c) => {
 
       const mark = read!.marks[markKey(c)];
       return mark?.by ? mark.done : undefined;
 
     }) } : null;
 
-  }, [read, version, schema, report, draft]);
+  }, [read, version, schema, report]);
 
 }

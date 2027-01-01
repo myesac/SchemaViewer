@@ -3602,6 +3602,15 @@ input[aria-invalid='true'] {
     display: inline;
 }
 
+.promote-impact {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin-bottom: 4px;
+    padding-left: 22px;
+}
+
 .promote-checks .ok,
 .done-line {
     color: var(--ok);

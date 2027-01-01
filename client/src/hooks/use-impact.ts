@@ -7,27 +7,45 @@
 //           were saved, and compares two of them.
 //
 //  Exported API:
+//   • ImpactOf                     → interface
 //   • useImpact()                  → what the window needs
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
 import { useEffect, useRef, useState } from 'react';
+import type { SchemaToCheck } from '../lib/airline-files';
 import { findSchema } from '../lib/candidate-check';
+import type { Candidate } from '../lib/candidates';
 import { printOf } from '../lib/fingerprint';
 import type { Impact, ImpactJob, VersionSchema } from '../lib/impact';
 import { reportNames, withChanges } from '../lib/impact-compare';
 import { impactReport } from '../lib/impact-report';
 import { joinPath } from '../lib/places';
+import { isVersion } from '../lib/registry';
 import { schemaToCheck } from '../lib/schema-to-check';
 import { plain } from '../lib/text';
 import { runWorker } from '../lib/worker-run';
 import type { Workspace } from '../lib/workspace';
-import type { Candidates } from './use-candidates';
 
 // ── Constants ──────────────────────────────────────────────
 const KEY = 'schema-explorer.impact.v1';
 
 // ── Types ──────────────────────────────────────────────────
+// What the report is about, and where it goes.
+export interface ImpactOf {
+  root:     Workspace;                 // the root folder, with the schemas
+  released: string;                    // the folder in it with the released schemas
+  requests: string;                    // the one with the change requests
+  version:  string;
+  title:    string;                    // what the schemas are called
+  draft:    boolean;                   // the version is not released yet
+  schema?:  SchemaToCheck;             // the schema itself, when it is not the one on disk that counts
+  items:    Candidate[];               // the change requests for the version
+  branch:   string | null;             // see BranchNote
+  sending:  string;                    // how a saved report gets to GitHub, for people
+  save(text: string): Promise<string>;           // resolves with the name of the file
+}
+
 interface Shown {
   report:  string;                     // as Markdown
   impact?: Impact;                     // when it was made just now
@@ -63,12 +81,9 @@ function saveSkip(skip: string): void {
 }
 
 // ── Hook ───────────────────────────────────────────────────
-//
-// @param root    - the root folder, with the schemas
-// @param version - the one to look at
-//
-export function useImpact(cand: Candidates, root: Workspace, version: string) {
+export function useImpact(of: ImpactOf) {
 
+  const { root, released, version } = of;
   const [skip, setSkip] = useState(loadSkip);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -79,7 +94,7 @@ export function useImpact(cand: Candidates, root: Workspace, version: string) {
   // Nobody waits for it once the window is closed.
   useEffect(() => () => running.current?.abort(), []);
 
-  const dir = joinPath(cand.folder, version);
+  const dir = joinPath(of.requests, version);
 
   useEffect(() => {
 
@@ -97,7 +112,7 @@ export function useImpact(cand: Candidates, root: Workspace, version: string) {
   // A version without a schema file, or with one that cannot be read, is left out. The new one has to be there.
   const read = async (v: string): Promise<VersionSchema | null> => {
 
-    const at = await findSchema(root, cand.released, cand.folder, v);
+    const at = await findSchema(root, released, of.requests, v);
     return at ? { version: v, ...await schemaToCheck(plain(await root.read(at.path)), at.path, root, '2020-12') } : null;
 
   };
@@ -109,7 +124,7 @@ export function useImpact(cand: Candidates, root: Workspace, version: string) {
 
     try {
 
-      const target = await read(version);
+      const target = of.schema ? { ...of.schema, version } : await read(version);
 
       if (!target) {
 
@@ -117,7 +132,8 @@ export function useImpact(cand: Candidates, root: Workspace, version: string) {
 
       }
 
-      const others = (await Promise.all(cand.releasedVersions.filter((v) => v !== version).map((v) => read(v).catch(() => null)))).filter((s) => s !== null);
+      const versions = (await (await root.folder(released))?.topFolders() ?? []).filter((v) => isVersion(v) && v !== version);
+      const others = (await Promise.all(versions.map((v) => read(v).catch(() => null)))).filter((s) => s !== null);
       const files: ImpactJob['files'] = [];
 
       for (const path of paths) {
@@ -129,8 +145,8 @@ export function useImpact(cand: Candidates, root: Workspace, version: string) {
 
       const impact = await runWorker<Impact>(new Worker(new URL('../lib/impact.worker.ts', import.meta.url), { type: 'module' }), { files, target, others, skip } satisfies ImpactJob, (n) => setBusy(`Checking… ${n + 1} done`), stop.signal);
       setDone({ impact, report: impactReport({
-        impact, version, title: cand.schemaTitle, draft: !!cand.schemas[version]?.draft, at: Date.now(), print: await printOf(target.text), data: data.name, skip,
-        folder: dir, requests: cand.folder, items: cand.groups?.find((g) => g.folder === version)?.items ?? [],
+        impact, version, title: of.title, draft: of.draft, at: Date.now(), print: await printOf(target.text), data: data.name, skip,
+        folder: dir, requests: of.requests, items: of.items,
       }) });
 
     } catch (e) {
@@ -168,7 +184,7 @@ export function useImpact(cand: Candidates, root: Workspace, version: string) {
 
   const save = () => attempt(async () => {
 
-    const name = await cand.saveReport(version, done!.report);
+    const name = await of.save(done!.report);
     setDone({ ...done!, name }); setSaved(reportNames([...saved, name]));
 
   });

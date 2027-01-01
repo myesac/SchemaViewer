@@ -16,11 +16,12 @@
 //   • repoUrl()                    → string
 //   • splitRepoUrl()               → { root, repo } | null
 //   • GitRepo                      → class
+//   • otherBranch()                → Promise<string | null>
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
 import { folderFs, withLineEndings, type FolderFs } from './folder-fs';
-import { DEFAULT_GIT_ROOT, DEFAULT_REPO } from '../config';
+import { DEFAULT_GIT_ROOT, DEFAULT_REPO, MAIN_BRANCH } from '../config';
 
 // ── Types ──────────────────────────────────────────────────
 export interface GitSettings {
@@ -467,4 +468,15 @@ export class GitRepo {
     return new TextDecoder().decode(blob);
 
   }
+}
+
+//
+// The branch the files are on when it is not the main one: its name, '' = on none. Null when it is, or
+// when there is no git.
+//
+export async function otherBranch(repo: GitRepo): Promise<string | null> {
+
+  const on = await repo.isRepo() ? await repo.branch() ?? '' : MAIN_BRANCH;
+  return on === MAIN_BRANCH ? null : on;
+
 }

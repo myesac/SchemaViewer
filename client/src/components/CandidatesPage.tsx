@@ -171,7 +171,10 @@ function List({ cand, root, data, groups, onSettings, onShow }: Props & { groups
       {landing && <LandDialog items={toLand} branch={cand.otherBranch} onSave={cand.land} onClose={() => setLanding(false)} />}
       {moving && <MoveDialog c={moving} cand={cand} onClose={() => setMoving(null)} />}
       {deciding && <DecideDialog c={deciding} cand={cand} onClose={() => setDeciding(null)} />}
-      {impactOf && <ImpactDialog cand={cand} root={root.ws!} version={impactOf} data={data} onClose={() => setImpactOf(null)} />}
+      {impactOf && <ImpactDialog data={data} onClose={() => setImpactOf(null)} of={{
+        root: root.ws!, released: cand.released, requests: cand.folder, version: impactOf, title: cand.schemaTitle, draft: !!cand.schemas[impactOf]?.draft, branch: cand.otherBranch,
+        items: cand.groups?.find((g) => g.folder === impactOf)?.items ?? [], sending: 'On this page you can send it to GitHub.', save: (text) => cand.saveReport(impactOf, text),
+      }} />}
       <EditText cand={cand} root={root.ws!.name} />
     </>
   );
