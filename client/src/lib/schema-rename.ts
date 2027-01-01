@@ -2,9 +2,9 @@
 //  Name:    schema-rename.ts
 //  Author:  Mark Casey
 //
-//  Purpose: What else has to change when the ID of a schema in the registry does: the folder with its
-//           change requests gets the new name, links to the files in it are corrected, and the record of
-//           what its subscribers were told goes along. All of it is saved with the catalog, or nothing.
+//  Purpose: What else has to change when a schema in the registry gets another ID or folder: its change
+//           requests move to the new folder, links to them are corrected, and the record of what its
+//           subscribers were told goes along. All of it is saved with the catalog, or nothing.
 //
 //  Exported API:
 //   • FolderMove, RenamePlan       → interfaces
@@ -35,7 +35,7 @@ export interface RenamePlan {
 
 // ── Which schemas ──────────────────────────────────────────
 //
-// The schemas with another ID. An edited schema keeps the lists that were not edited, which tells it
+// The schemas with another ID or folder. An edited schema keeps the lists that were not edited, which tells it
 // from a new one.
 //
 export function renamed(before: Catalog, after: Catalog): { from: string; to: string }[] {
@@ -45,7 +45,7 @@ export function renamed(before: Catalog, after: Catalog): { from: string; to: st
   return before.schemas.flatMap((old) => {
 
     const now = after.schemas.some((s) => s === old) ? undefined : after.schemas.find((s) => same(old, s));
-    return now && old.id && now.id && now.id !== old.id ? [{ from: old.id, to: now.id }] : [];
+    return now && old.id && now.id && (now.id !== old.id || now.source_path !== old.source_path) ? [{ from: old.id, to: now.id }] : [];
 
   });
 
@@ -80,7 +80,7 @@ export async function planRename(ws: Workspace, file: CatalogFile, places: Place
 
     const a = old.find((t) => t.id === from), b = now.find((t) => t.id === to);
 
-    // The requests of the schema in the settings are not in a folder with its name.
+    // The folder of the schema in the settings is chosen there.
     if (!a || !b || a.main || b.main || a.candidates === b.candidates) {
 
       continue;
@@ -91,7 +91,7 @@ export async function planRename(ws: Workspace, file: CatalogFile, places: Place
 
     if (files.length && (await filesIn(ws, at(b.candidates))).length) {
 
-      throw new Error(`There is a folder ${at(b.candidates)} already, so the change requests of “${from}” cannot go there. Choose another ID.`);
+      throw new Error(`There is a folder ${at(b.candidates)} already, so the change requests of “${from}” cannot go there. Choose another folder.`);
 
     }
 
@@ -107,7 +107,7 @@ export async function planRename(ws: Workspace, file: CatalogFile, places: Place
 
   if (plan.moves.length) {
 
-    const folders = [...new Set([places.candidates, ...old.map((t) => t.released)].map(at))];
+    const folders = [...new Set(old.map((t) => at(t.released)))];
     const all = [...new Set((await Promise.all(folders.map(async (d) => (await filesIn(ws, d)).map((f) => joinPath(d, f))))).flat())].filter((f) => /\.md$/i.test(f));
 
     for (const path of all) {
@@ -134,7 +134,7 @@ export async function planRename(ws: Workspace, file: CatalogFile, places: Place
 
     const before = await ws.read(record), value = JSON.parse(before) as { schemas?: Record<string, unknown> }, name = (id: string) => ids.find((x) => x.from === id)?.to ?? id;
 
-    if (value.schemas && ids.some((x) => Object.hasOwn(value.schemas!, x.from))) {
+    if (value.schemas && ids.some((x) => x.from !== x.to && Object.hasOwn(value.schemas!, x.from))) {
 
       const schemas = Object.fromEntries(Object.entries(value.schemas).map(([id, x]) => [name(id), x] as const).sort(([a], [b]) => (a < b ? -1 : 1)));
       plan.changes.push({ path: record, before, after: `${JSON.stringify({ ...value, schemas }, null, 2)}\n` });
@@ -206,7 +206,7 @@ export async function saveRename(ws: Workspace, { moves, texts, changes }: Renam
 
   if (left.length) {
 
-    throw new Error(`Everything is saved under the new ID, but these old files could not be removed: ${left.join(', ')}. Delete them yourself, as the new folder has a copy.`);
+    throw new Error(`Everything is saved in the new place, but these old files could not be removed: ${left.join(', ')}. Delete them yourself, as the new folder has a copy.`);
 
   }
 

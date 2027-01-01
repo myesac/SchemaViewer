@@ -49,8 +49,7 @@ interface RowProps {
 
 // ── Constants ──────────────────────────────────────────────
 const INSIDE: [PlaceKey, string, string][] = [
-  ['candidates', 'Change requests', 'The SCR files, in a folder for each version.'],
-  ['released', 'Released schemas', 'A folder for each version. The candidates are checked against these.'],
+  ['released', 'Main schema', 'Its versions, and its SCR files in change-candidates. The catalog names the folders of the other schemas.'],
   ['registry', 'Registry', 'The folder with catalog.json.'],
 ];
 
@@ -94,7 +93,7 @@ export function SettingsDialog({ root, suggest, registryDirty, data, schemas, pl
               ok={!!found?.[key]?.ok} note={!here ? '' : !found ? 'Looking…' : found[key]?.note ?? `There is no such folder in “${joinPath(here.name, base)}”`}
               onChoose={() => attempt(() => places.choose(key, here!, base))} />
           ))}
-          {places.reset && <button className="link" disabled={registryDirty} onClick={places.reset}>Back to the usual three folders</button>}
+          {places.reset && <button className="link" disabled={registryDirty} onClick={places.reset}>Back to the usual folders</button>}
         </div>
         <Row name="Data" what="The files you work with. It can be anywhere on this computer." where={data.label} ok={!!data.label && !data.needsAccess} onChoose={data.onChoose}
           note={data.needsAccess ? 'The browser needs your OK to use it again' : data.label ? count(data.files, 'data file') : 'Not chosen yet'}

@@ -89,7 +89,8 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
   const type = types.find((t) => t.id === typeId) ?? types[0];      // the schema whose requests are on screen
   const folder = joinPath(base, type.candidates), released = joinPath(base, type.released), ticks = joinPath(folder, TICKS_FILE);
   const place = ws ? [ws.name, folder, released].join('|') : '';
-  const shared = ws ? [ws.name, joinPath(base, places.candidates)].join('|') : '';         // the same for all schemas
+  const first = joinPath(base, types[0].candidates, INDEX_FILE);     // the index with the rules and the template
+  const shared = ws ? [ws.name, first].join('|') : '';         // the same for all schemas
   const elsewhere = useMemo(() => types.filter((t) => t !== type).map((t) => joinPath(base, t.candidates)), [types, type, base]);
   const [last, setRead] = useState<Read | null>(null);
   const read = last?.place === place ? last : null;                 // null until it is read; never that of another schema
@@ -232,9 +233,9 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
 
       }))).flat());
 
-      const others = (await Promise.all(elsewhere.map((f) => idsIn(ws, f)))).flat(), main = joinPath(base, places.candidates, INDEX_FILE);
+      const others = (await Promise.all(elsewhere.map((f) => idsIn(ws, f)))).flat();
       const versions = (await (await ws.folder(released))?.topFolders() ?? []).filter(isVersion);
-      setRead({ place, others, rules: main !== index && await ws.has(main) ? await ws.read(main) : '', groups, marks, findings, schemas, problems, blocked, branch, notes, released: versions, index: await ws.has(index) ? await ws.read(index) : '' });
+      setRead({ place, others, rules: first !== index && await ws.has(first) ? await ws.read(first) : '', groups, marks, findings, schemas, problems, blocked, branch, notes, released: versions, index: await ws.has(index) ? await ws.read(index) : '' });
       setReport(full ? reviewText(ids, before, marks, findings) : '');
 
       // Ticks that were saved before, but never sent, are offered too. Without git there is nothing to send.
@@ -252,7 +253,7 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
 
     }
 
-  }, [ws, ready, known, base, folder, released, ticks, place, places.candidates, elsewhere, attempt, withSchema, note]);
+  }, [ws, ready, known, base, folder, released, ticks, place, first, elsewhere, attempt, withSchema, note]);
 
   useEffect(() => {
 
@@ -383,8 +384,8 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
 
   const create = async (r: NewRequest) => {
 
-    const main = joinPath(base, places.candidates, INDEX_FILE), index = joinPath(folder, INDEX_FILE);
-    note(await saveNew(ws!, folder, r, { folders: elsewhere, template: read?.rules, first: type.main ? '' : newIndex(type.title, relativeLink(index, main)) }), `add ${r.id}`);
+    const index = joinPath(folder, INDEX_FILE);
+    note(await saveNew(ws!, folder, r, { folders: elsewhere, template: read?.rules, first: type.main ? '' : newIndex(type.title, relativeLink(index, first)) }), `add ${r.id}`);
     setUnfinished(null);
     await review(false);
     goTo(markKey(r));

@@ -31,8 +31,10 @@ export const DEFAULT_SCHEMA_FOLDER = 'proposed-schemas/Commair';
 // The folder in that repository with the data, used when a root folder is chosen before a data folder.
 export const DEFAULT_DATA_FOLDER = 'proposed-datafiles';
 
-// The other folders in that repository, until the user chooses others in the settings.
+// The change requests of a schema, in the folder of that schema, beside its versions.
 export const CANDIDATES_FOLDER = 'change-candidates';
+
+// The other folders in that repository, until the user chooses others in the settings.
 export const REGISTRY_FOLDER = 'registry';
 export const RELEASED_FOLDER = 'venue-definition-schemas';
 

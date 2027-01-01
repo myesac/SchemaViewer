@@ -2,8 +2,8 @@
 //  Name:    places.ts
 //  Author:  Mark Casey
 //
-//  Purpose: Where things are in the root folder (the repository, usually adf-schemas): the change
-//           candidates, the registry and the released schemas. Remembered in this browser.
+//  Purpose: Where things are in the root folder (the repository, usually adf-schemas): the registry,
+//           and the folder of the main schema. Remembered in this browser.
 //
 //  Exported API:
 //   • Places, PlaceKey, Found      → types
@@ -22,9 +22,8 @@ import type { Workspace } from './workspace';
 // ── Types ──────────────────────────────────────────────────
 // Paths in the root folder, '/'-separated; '' is the root folder itself.
 export interface Places {
-  candidates: string;
-  registry:   string;
-  released:   string;
+  registry: string;
+  released: string;                // of the main schema: its versions and its change requests
 }
 
 export type PlaceKey = keyof Places;
@@ -34,7 +33,7 @@ export interface Found { note: string; ok: boolean }
 
 // ── Constants ──────────────────────────────────────────────
 const KEY = 'schema-explorer.places.v1';
-export const DEFAULT_PLACES: Places = { candidates: CANDIDATES_FOLDER, registry: REGISTRY_FOLDER, released: RELEASED_FOLDER };
+export const DEFAULT_PLACES: Places = { registry: REGISTRY_FOLDER, released: RELEASED_FOLDER };
 
 // ── Load and save ──────────────────────────────────────────
 export function loadPlaces(): Places {
@@ -91,19 +90,17 @@ export async function lookAtPlaces(ws: Workspace, base: string, places: Places):
 
   };
 
-  const counted = (n: number, thing: string): Found => ({ note: count(n, thing), ok: n > 0 });
+  const [registry, released] = await Promise.all([
+    look('registry', async (dir) => (await dir.has('catalog.json') ? { note: 'catalog.json found', ok: true } : { note: 'no catalog.json in it', ok: false })),
+    look('released', async (dir) => {
 
-  const [candidates, registry, released] = await Promise.all([
-    look('candidates', async (dir) => {
-
-      const lists = await Promise.all(['', ...await dir.topFolders()].map((d) => dir.list(d)));
-      return counted(lists.flat().filter((f) => CANDIDATE_FILE.test(f)).length, 'change request');
+      const versions = (await dir.topFolders()).filter(isVersion).length, inside = await dir.folder(CANDIDATES_FOLDER);
+      const files = inside ? (await Promise.all(['', ...await inside.topFolders()].map((d) => inside.list(d)))).flat() : [];
+      return { note: `${count(versions, 'version')}, ${inside ? count(files.filter((f) => CANDIDATE_FILE.test(f)).length, 'change request') : `no folder ${CANDIDATES_FOLDER}`}`, ok: versions > 0 && !!inside };
 
     }),
-    look('registry', async (dir) => (await dir.has('catalog.json') ? { note: 'catalog.json found', ok: true } : { note: 'no catalog.json in it', ok: false })),
-    look('released', async (dir) => counted((await dir.topFolders()).filter(isVersion).length, 'version')),
   ]);
 
-  return { candidates, registry, released };
+  return { registry, released };
 
 }

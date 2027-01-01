@@ -305,7 +305,7 @@ function Editor({ reg, file, active, theme, places, confirm, onOpenVersion, onOp
   };
 
   const renames = renamed(file.catalog, draft), moved = rename.plan?.moves ?? [], relinked = rename.plan?.changes.filter((c) => /\.md$/i.test(c.path)).length ?? 0;
-  const waitFor = rename.error ? 'Choose another ID first' : renames.length && !rename.plan ? 'Reading the change requests…' : lost.length && !sure ? 'Tick the box about the subscribers first' : undefined;
+  const waitFor = rename.error ? 'Choose another folder first' : renames.length && !rename.plan ? 'Reading the change requests…' : lost.length && !sure ? 'Tick the box about the subscribers first' : undefined;
 
   const save = async () => {
 
@@ -329,7 +329,7 @@ function Editor({ reg, file, active, theme, places, confirm, onOpenVersion, onOp
 
       }
 
-      renames.forEach((r) => onRenamed(r.from, r.to));
+      renames.filter((r) => r.from !== r.to).forEach((r) => onRenamed(r.from, r.to));
 
       setSaved({ text: serializeCatalog(stamped, file.text), paths: [file.path, ...paths], message: 'Update the ADF schemas catalog', added }); setError('');
 

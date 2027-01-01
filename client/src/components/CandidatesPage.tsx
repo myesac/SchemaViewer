@@ -101,7 +101,7 @@ function None({ cand, onNew }: { cand: Candidates; onNew(): void }) {
 
   return (
     <div className="gate">
-      <p>There are no change requests for {cand.type.title} yet. The first one makes the folder <code>{cand.folder}</code>, with its own index.</p>
+      <p>There are no change requests for {cand.type.title} yet. The first one goes in <code>{cand.folder}</code>, with its own index.</p>
       <div className="btn-row"><button className="primary" disabled={cand.busy} onClick={onNew}><Plus size={14} /> New SCR…</button></div>
       {cand.toCommit.paths.length > 0 && <p className="hint">Changes to the requests of another schema are not on GitHub yet. Choose that schema above to send them.</p>}
     </div>
@@ -129,7 +129,7 @@ function Gate({ cand, root, suggest, onSettings }: Props) {
 
     return cand.groups === undefined ? <p className="hint">{cand.busy ? 'Reading the change requests…' : ''}</p> : (
       <div className="gate">
-        <p>{cand.groups ? `There are no SCR files in “${ws.name}/${cand.folder}”.` : `There is no folder “${cand.folder}” in “${ws.name}”.`} Choose the folder with the change requests in the settings.</p>
+        <p>{cand.groups ? `There are no SCR files in “${ws.name}/${cand.folder}”.` : `There is no folder “${cand.folder}” in “${ws.name}”.`} The change requests of a schema belong in its own folder, beside its versions. Move them there, or choose another folder in the settings.</p>
         <div className="btn-row"><button className="primary" onClick={onSettings}>Open the settings…</button></div>
       </div>
     );

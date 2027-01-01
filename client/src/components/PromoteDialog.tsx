@@ -32,7 +32,7 @@ import { reportNames } from '../lib/impact-compare';
 import { lostKey, manyLost, withThem } from '../lib/lost-subscribers';
 import { joinPath, type Places } from '../lib/places';
 import { NOTES_FILE, releaseNotes } from '../lib/release-notes';
-import { typeOf } from '../lib/schema-types';
+import { requestsIn, typeOf } from '../lib/schema-types';
 import { findRefs } from '../lib/schema-edits';
 import type { Doc } from '../lib/session';
 import type { SchemaToCheck, SplitItem } from '../lib/airline-files';
@@ -119,7 +119,7 @@ function Form({ reg, places, file, doc, schema, schemaValue, valid, checking, da
   const at = target ?? catalog.schemas.length;
   const path = file.root + versionDefaults(catalog, next.schemas[at], version).source_path;
   const errors = checkCatalog(next, reg.missing).filter((i) => i.schema === at && i.severity === 'error').map((i) => i.message);
-  const type = typeOf(next, places, next.schemas[at].id), candidates = joinPath(file.root, type?.candidates ?? places.candidates), releasedIn = joinPath(file.root, type?.released ?? places.released);
+  const type = typeOf(next, places, next.schemas[at].id), candidates = joinPath(file.root, type?.candidates ?? requestsIn(places.released)), releasedIn = joinPath(file.root, type?.released ?? places.released);
   const requests = useReleaseRequests(path.startsWith(`${joinPath(releasedIn, version)}/`) ? reg.ws : null, candidates, version, schemaValue);
   const notesPath = joinPath(path.slice(0, path.lastIndexOf('/')), NOTES_FILE);
   const included = requests?.items.filter((c) => !requests.left.some((x) => x.c === c)) ?? [];

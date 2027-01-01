@@ -25,20 +25,20 @@ const request = { question: false, title: 'A new sheet', folder: 'unassigned', w
 // ── Tests ──────────────────────────────────────────────────
 describe('the schemas as types', () => {
 
-  it('leaves the requests of the schema in the settings where they are, and gives the others a folder', () => {
+  it('finds the requests of each schema beside its versions, in the folder that the catalog names', () => {
 
-    const all = schemaTypes(catalog(schema('tam-spreadsheet'), schema('venue-definition', { source_path: 'venue-definition-schemas' }), schema('closed', { source_path: 'x/' })), DEFAULT_PLACES);
+    const all = schemaTypes(catalog(schema('tam-spreadsheet'), schema('venue-definition', { source_path: 'venue-definition-schemas' }), schema('other', { source_path: 'x/' })), DEFAULT_PLACES);
     expect(all.map((t) => [t.id, t.candidates, t.released, t.main])).toEqual([
-      ['venue-definition', 'change-candidates', 'venue-definition-schemas', true],
-      ['tam-spreadsheet', 'change-candidates/tam-spreadsheet', 'tam-spreadsheet-schemas', false],
-      ['closed', 'change-candidates/closed-schema', 'x', false],
+      ['venue-definition', 'venue-definition-schemas/change-candidates', 'venue-definition-schemas', true],
+      ['tam-spreadsheet', 'tam-spreadsheet-schemas/change-candidates', 'tam-spreadsheet-schemas', false],
+      ['other', 'x/change-candidates', 'x', false],
     ]);
 
   });
 
   it('has the folders of the settings without a catalog', () => {
 
-    expect(schemaTypes(undefined, DEFAULT_PLACES)).toEqual([{ id: '', title: 'Schema', candidates: 'change-candidates', released: 'venue-definition-schemas', main: true }]);
+    expect(schemaTypes(undefined, DEFAULT_PLACES)).toEqual([{ id: '', title: 'Schema', candidates: 'venue-definition-schemas/change-candidates', released: 'venue-definition-schemas', main: true }]);
 
   });
 

@@ -27,7 +27,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const REPO = {
-  'change-candidates/README.md': '', 'change-candidates/2.1.0/SCR-004-a.md': '', 'change-candidates/2.1.0/impact-report.md': '', 'change-candidates/closed/SCR-017-b.md': '',
+  'venue-definition-schemas/change-candidates/README.md': '', 'venue-definition-schemas/change-candidates/2.1.0/SCR-004-a.md': '', 'venue-definition-schemas/change-candidates/2.1.0/impact-report.md': '', 'venue-definition-schemas/change-candidates/closed/SCR-017-b.md': '',
   'venue-definition-schemas/2.1.0/venue-definition-schema.json': '{}', 'venue-definition-schemas/3.0.0/venue-definition-schema.json': '{}', 'venue-definition-schemas/drafts/x.json': '{}',
   'registry/catalog.json': CATALOG,
 };
@@ -38,10 +38,10 @@ describe('places', () => {
   it('are the usual ones until others are saved, and survive nonsense', () => {
 
     expect(loadPlaces()).toEqual(DEFAULT_PLACES);
-    savePlaces({ ...DEFAULT_PLACES, candidates: 'requests' });
-    expect(loadPlaces()).toEqual({ ...DEFAULT_PLACES, candidates: 'requests' });
+    savePlaces({ ...DEFAULT_PLACES, released: 'x-schemas' });
+    expect(loadPlaces()).toEqual({ ...DEFAULT_PLACES, released: 'x-schemas' });
 
-    for (const bad of ['{', 'null', '[]', '{"candidates":3}']) {
+    for (const bad of ['{', 'null', '[]', '{"released":3}']) {
 
       store.set('schema-explorer.places.v1', bad);
       expect(loadPlaces()).toEqual(DEFAULT_PLACES);
@@ -50,14 +50,22 @@ describe('places', () => {
 
   });
 
+  it('do not use the folder for change requests that earlier versions remembered', () => {
+
+    store.set('schema-explorer.places.v1', '{"candidates":"change-candidates","registry":"reg"}');
+    expect(loadPlaces()).toEqual({ ...DEFAULT_PLACES, registry: 'reg' });
+
+  });
+
   it('say what is in each folder, and which is not there', async () => {
 
     const ws = new Workspace(fakeFolder(REPO).root);
-    expect(await lookAtPlaces(ws, '', DEFAULT_PLACES)).toEqual({ candidates: { note: '2 change requests', ok: true }, registry: { note: 'catalog.json found', ok: true }, released: { note: '2 versions', ok: true } });
-    expect(await lookAtPlaces(ws, '', { candidates: 'gone', registry: 'change-candidates', released: 'registry' })).toEqual({ candidates: null, registry: { note: 'no catalog.json in it', ok: false }, released: { note: '0 versions', ok: false } });
+    expect(await lookAtPlaces(ws, '', DEFAULT_PLACES)).toEqual({ registry: { note: 'catalog.json found', ok: true }, released: { note: '2 versions, 2 change requests', ok: true } });
+    expect(await lookAtPlaces(ws, '', { registry: 'venue-definition-schemas', released: 'registry' })).toEqual({ registry: { note: 'no catalog.json in it', ok: false }, released: { note: '0 versions, no folder change-candidates', ok: false } });
+    expect((await lookAtPlaces(ws, '', { ...DEFAULT_PLACES, released: 'gone' })).released).toBeNull();
 
     const above = new Workspace(fakeFolder(Object.fromEntries(Object.entries(REPO).map(([k, v]) => [`adf/${k}`, v]))).root);
-    expect((await lookAtPlaces(above, 'adf/', DEFAULT_PLACES)).candidates?.note).toBe('2 change requests');
+    expect((await lookAtPlaces(above, 'adf/', DEFAULT_PLACES)).released?.note).toBe('2 versions, 2 change requests');
 
   });
 
@@ -76,8 +84,8 @@ describe('choosing a folder in the root folder', () => {
   it('gives its path, and nothing when it is cancelled', async () => {
 
     const ws = new Workspace(fakeFolder(REPO).root);
-    pick(async () => (await ws.folder('change-candidates/2.1.0'))!.root);
-    expect(await pickInside(ws, 'gone')).toBe('change-candidates/2.1.0');
+    pick(async () => (await ws.folder('venue-definition-schemas/change-candidates/2.1.0'))!.root);
+    expect(await pickInside(ws, 'gone')).toBe('venue-definition-schemas/change-candidates/2.1.0');
 
     pick(() => {
 
