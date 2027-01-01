@@ -15,11 +15,13 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Bell, ChevronDown, ChevronRight, CircleCheck, CircleX, FolderOpen, Plus, Trash2, Undo2, WandSparkles } from 'lucide-react';
 import { CommitBox } from './CommitBox';
 import { DiffDialog } from './DiffDialog';
+import { LostSubscribers } from './LostSubscribers';
 import { NotifyDialog } from './NotifyDialog';
 import { RegistryGate } from './RegistryGate';
 import { SubscribersTable } from './SubscribersTable';
 import { useNotices, type Notices } from '../hooks/use-notices';
 import type { RegistryState } from '../hooks/use-registry';
+import { lostKey, manyLost, withThem } from '../lib/lost-subscribers';
 import { schemaOfFolder } from '../lib/notices';
 import {
   checkCatalog, findMissing, highestVersion, needsAttention, nextVersion, otherVersion, serializeCatalog, today, versionDefaults,
@@ -68,7 +70,9 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
   const notices = useNotices(reg.ws, file, active);
   const [error, setError] = useState('');
   const [removed, setRemoved] = useState<Removed | null>(null);
+  const [agreed, setAgreed] = useState('');               // to losing these subscribers; see lostKey()
   const dirty = draft !== file.catalog;
+  const lost = useMemo(() => manyLost(file.catalog, draft), [file, draft]), sure = agreed === lostKey(lost);
   // Files are looked up for the edited catalog, so a corrected path is checked at once.
   const [missing, setMissing] = useState(reg.missing);
   const issues = useMemo(() => checkCatalog(draft, missing), [draft, missing]);
@@ -353,7 +357,9 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
 
       {notify && reg.ws && file.catalog.schemas.some((s) => s.id === notify.schema) && <NotifyDialog ws={reg.ws} file={file} schema={notify.schema} only={notify.only} onChange={notices.reload} onClose={() => setNotify(null)} />}
       {review && <DiffDialog title="Review changes to catalog.json" theme={theme} left={{ label: 'On disk', text: file.text }} right={{ label: 'Your changes', text: serializeCatalog(stamped, file.text) }}
-        action={{ label: 'Save catalog.json', run: save }} onClose={() => setReview(false)} />}
+        action={{ label: 'Save catalog.json', run: save, wait: lost.length && !sure ? 'Tick the box about the subscribers first' : undefined }}
+        note={<LostSubscribers lost={lost} sure={sure} onSure={(yes) => setAgreed(yes ? lostKey(lost) : '')}
+          onKeep={(l) => change({ ...draft, schemas: draft.schemas.map((s) => (s.id === l.schema ? { ...s, subscribers: withThem(s.subscribers, l) } : s)) })} />} onClose={() => setReview(false)} />}
     </div>
   );
 

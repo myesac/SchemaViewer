@@ -2826,6 +2826,10 @@ kbd {
     flex-wrap: wrap;
 }
 
+.diff-bar .seg button {
+    white-space: nowrap;
+}
+
 .diff-bar select {
     max-width: 320px;
 }
@@ -4275,6 +4279,46 @@ button.small {
     background: var(--panel-2);
 }
 
+/* ── Subscribers who would be removed ─────────────────── */
+.lost-people {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 7px;
+    font-size: 13px;
+    background: var(--warn-soft);
+}
+
+.diff-modal .lost-people {
+    flex: none;
+    max-height: 35vh;
+    margin: 0 16px 10px;
+    overflow: auto;
+}
+
+.lost-from {
+    display: flex;
+    align-items: start;
+    gap: 8px;
+}
+
+.lost-from > svg {
+    flex: none;
+    margin-top: 3px;
+    color: var(--warn);
+}
+
+.lost-from p {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+}
+
+.lost-from button.small {
+    flex: none;
+}
+
 /* ── Settings ─────────────────────────────────────────── */
 .settings {
     display: grid;
@@ -4502,7 +4546,7 @@ button.small {
     color: var(--muted);
 }
 
-.airline-table td[colspan] {
+.airline-table tr > td[colspan] {
     padding: 4px 10px 10px 32px;
     white-space: normal;
 }

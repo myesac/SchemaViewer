@@ -18,6 +18,7 @@ import { Modal } from './Dialogs';
 import { NotifyDialog } from './NotifyDialog';
 import { EditTextDialog } from './EditTextDialog';
 import { ImpactDialog } from './ImpactDialog';
+import { LostSubscribers } from './LostSubscribers';
 import { RegistryGate } from './RegistryGate';
 import { ReleaseRequests } from './ReleaseRequests';
 import type { GateProps } from './StartPage';
@@ -28,6 +29,7 @@ import { useReleaseRequests } from '../hooks/use-release-requests';
 import { GitRepo, otherBranch } from '../lib/git/git';
 import { checkCatalog, compareVersions, highestVersion, nextVersion, promote, slug, today, versionBefore, versionDefaults, writeRelease, type CatalogFile, type Promotion } from '../lib/registry';
 import { reportNames } from '../lib/impact-compare';
+import { lostKey, manyLost, withThem } from '../lib/lost-subscribers';
 import { joinPath, type Places } from '../lib/places';
 import { NOTES_FILE, releaseNotes, titleOf } from '../lib/release-notes';
 import { findRefs } from '../lib/schema-edits';
@@ -97,6 +99,7 @@ function Form({ reg, places, file, doc, schema, schemaValue, valid, checking, da
   const [description, setDescription] = useState(typeof info.description === 'string' ? info.description : '');
   const [owner, setOwner] = useState('');
   const [subscribers, setSubscribers] = useState(existing?.subscribers ?? []);
+  const [agreed, setAgreed] = useState('');                    // to losing these subscribers; see lostKey()
   const [replace, setReplace] = useState(false);
   const [accepted, setAccepted] = useState(false);              // releasing it although the data does not match
   const [exists, setExists] = useState(false);
@@ -112,6 +115,7 @@ function Form({ reg, places, file, doc, schema, schemaValue, valid, checking, da
 
   const promotion: Promotion = { schema: target, details: { id, title, description, owner, source_path: folder ?? `${id}-schemas` }, version, released, breaking, latest, subscribers };
   const next = promote(catalog, promotion);
+  const lost = manyLost(catalog, next), sure = agreed === lostKey(lost);
   const at = target ?? catalog.schemas.length;
   const path = file.root + versionDefaults(catalog, next.schemas[at], version).source_path;
   const errors = checkCatalog(next, reg.missing).filter((i) => i.schema === at && i.severity === 'error').map((i) => i.message);
@@ -317,6 +321,7 @@ function Form({ reg, places, file, doc, schema, schemaValue, valid, checking, da
         <SubscribersTable value={subscribers} onChange={setSubscribers} others={catalog.schemas.filter((_, i) => i !== target)} />
       </details>
 
+      <LostSubscribers lost={lost} sure={sure} onSure={(yes) => setAgreed(yes ? lostKey(lost) : '')} onKeep={(l) => setSubscribers(withThem(subscribers, l))} />
       {errors.map((m) => <div key={m} className="reg-issue error"><CircleX size={14} /> {m}</div>)}
       <p className="hint">Saves the schema to <code>{reg.ws?.name}/{path}</code> and adds it to <code>{file.path}</code>.{release && <> The airline files go in <code>examples</code> beside it.</>} Your working file is not changed.</p>
       {mismatch && <label className="check release-anyway"><input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />Release it although {mismatch}</label>}
@@ -326,7 +331,7 @@ function Form({ reg, places, file, doc, schema, schemaValue, valid, checking, da
       {error && <div className="err-text">{error}</div>}
       <div className="actions">
         <button type="button" onClick={onClose}>Cancel</button>
-        <button className="primary" disabled={!valid || checking || busy || errors.length > 0 || (exists && !replace) || (!!mismatch && !accepted)}><Rocket size={14} /> {busy ? 'Promoting…' : checking ? 'Checking…' : 'Promote'}</button>
+        <button className="primary" disabled={!valid || checking || busy || errors.length > 0 || (exists && !replace) || (!!mismatch && !accepted) || (lost.length > 0 && !sure)}><Rocket size={14} /> {busy ? 'Promoting…' : checking ? 'Checking…' : 'Promote'}</button>
       </div>
     </form>
     {impactOn && requests && <ImpactDialog data={dataFolder} of={{

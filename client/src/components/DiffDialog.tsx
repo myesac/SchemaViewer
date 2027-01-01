@@ -11,7 +11,7 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, CircleMinus, CirclePlus, PenLine, X } from 'lucide-react';
 import { monaco } from '../lib/monaco';
 import { diffJson, short } from '../lib/json-diff';
@@ -30,7 +30,8 @@ interface Props {
   left:   Side;
   right:  Side;
   theme:  'dark' | 'light';
-  action?: { label: string; run(): void };   // e.g. save the right-hand side
+  action?: { label: string; wait?: string; run(): void };      // e.g. save the right-hand side; wait = why that is not possible yet
+  note?:  ReactNode;                         // what to look at first
   onClose(): void;
 }
 
@@ -137,6 +138,7 @@ export function DiffDialog(p: Props) {
           <h2 id="diff-title">{p.title}</h2>
           <button className="icon" onClick={p.onClose} aria-label="Close"><X size={16} /></button>
         </header>
+        {p.note}
         <div className="diff-bar">
           <span className="diff-side">{p.left.label}</span>
           <ArrowRight size={15} />
@@ -146,7 +148,7 @@ export function DiffDialog(p: Props) {
             <button aria-pressed={!inline} className={!inline ? 'on' : ''} onClick={() => setInline(false)}>Side by side</button>
             <button aria-pressed={inline} className={inline ? 'on' : ''} onClick={() => setInline(true)}>Inline</button>
           </div>
-          {p.action && <button className="primary" onClick={p.action.run}>{p.action.label}</button>}
+          {p.action && <button className="primary" disabled={!!p.action.wait} title={p.action.wait} onClick={p.action.run}>{p.action.label}</button>}
         </div>
         <div className="diff-body">
           <div className="diff-changes">
