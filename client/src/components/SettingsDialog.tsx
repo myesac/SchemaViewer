@@ -3,7 +3,8 @@
 //  Author:  Mark Casey
 //
 //  Purpose: The settings window: every folder the app uses, with what was found in it, and the
-//           address of the git repository. A change is used and remembered at once.
+//           address of the git repository. A change is used and remembered at once. The version of the
+//           app is at the bottom.
 //
 //  Exported API:
 //   • SettingsDialog()             → function
@@ -19,6 +20,7 @@ import { loadGitSettings, repoUrl, saveGitSettings, splitRepoUrl } from '../lib/
 import { joinPath, lookAtPlaces, type Found, type PlaceKey } from '../lib/places';
 import { count } from '../lib/text';
 import type { Workspace } from '../lib/workspace';
+import { VersionLine } from './AppVersion';
 import { Modal } from './Dialogs';
 
 // ── Types ──────────────────────────────────────────────────
@@ -101,6 +103,7 @@ export function SettingsDialog({ root, suggest, registryDirty, data, schemas, pl
           note={schemas.waiting ? `The browser needs your OK to use “${schemas.waiting.name}” again` : schemas.label ? count(schemas.files.length, 'schema') : 'Not chosen yet'}
           more={schemas.waiting ? <button className="primary" onClick={schemas.waiting.reconnect}>Reconnect</button> : schemas.forget && <button onClick={schemas.forget}>Use the usual one</button>} />
         <Repository />
+        <VersionLine />
         <div className="actions"><button className="primary" onClick={onClose}>Done</button></div>
       </div>
     </Modal>

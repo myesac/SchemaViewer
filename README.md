@@ -14,6 +14,10 @@ npm run build && npm start   # production: built client served by the API on :30
 npm run lint       # check code style (npm run lint:fix to apply)
 ```
 
+The **version** is under the app name in the top bar; point at it to see when and from which commit it was built. **Settings › Folders and repository…** has it at the bottom, with **Copy** to paste it in a message about a problem. When the server has a newer version than the tab you have open, a line under the top bar offers to **Reload**. The app never reloads by itself, and asks first if something would be lost.
+
+The number is in `package.json` in the root folder. To raise it: `npm version patch --no-git-tag-version` for fixes, `minor` for something new, `major` for a big change.
+
 The server listens on all interfaces, port 3001. Set `HOST` / `PORT` to change it. The API has no authentication.
 
 ## Files
@@ -111,6 +115,7 @@ The **View** menu shows and hides the panels and sidebar tabs. The panel in use 
 - `client/src/lib/validator.ts`: Ajv validation, plain-English errors, and mapping errors to text positions.
 - `client/src/lib/schema-model.ts`, `schema-edits.ts`: the design-view tree, and text-preserving edits.
 - `client/src/lib/optimiser.ts`, `optimiser-steps.ts`, `optimiser-check.ts`: the Schema Optimiser's rules, its changes, and the test that both versions agree.
+- `client/build-info.ts` and `client/src/lib/app-version.ts`: the version of the app. The build also writes it to `version.json`, which open tabs compare with their own.
 - `client/src/lib/find-airlines.ts`: finding the airlines in a file, and which airline a part of it is about.
 - `client/src/lib/airline-files.ts`: splitting a file by ICAO, and checking that the files, the main file and the schema agree.
 - `server/src/app.ts`: serves the built app, the git relay (`/git-proxy`) and a health check (`/api/health`).

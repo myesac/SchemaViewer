@@ -2,7 +2,7 @@
 //  Name:    Toolbar.tsx
 //  Author:  Mark Casey
 //
-//  Purpose: The top bar: pages, menus, and the open data file and schema.
+//  Purpose: The top bar: the name and version of the app, pages, menus, and the open data file and schema.
 //
 //  Exported API:
 //   • ToolbarProps                 → interface
@@ -15,6 +15,7 @@ import logoDark from '../../images/ApplicationLogo-DarkMode.png';
 import logoLight from '../../images/ApplicationLogo-LightMode.png';
 import { Braces, Eye, File, FileJson, Moon, PanelRight, Search, Settings, Sun, Wrench, type LucideIcon } from 'lucide-react';
 import type { Page } from '../hooks/use-layout';
+import { BUILD, buildText } from '../lib/app-version';
 import { MenuButton, type MenuItem } from './MenuButton';
 
 // ── Types ──────────────────────────────────────────────────
@@ -52,7 +53,7 @@ export function Toolbar(p: ToolbarProps) {
 
   return (
     <header className="toolbar">
-      <button className="brand" onClick={() => p.onPage('start')} title="Start page" aria-label="Viasat Schema Hub, start page"><img className="logo" src={p.theme === 'dark' ? logoDark : logoLight} width={46} height={32} alt="" /><span className="lbl">Viasat Schema Hub</span></button>
+      <button className="brand" onClick={() => p.onPage('start')} title={`Start page\nVersion ${BUILD.version} · ${buildText(BUILD)}`} aria-label={`Viasat Schema Hub v${BUILD.version}, start page`}><img className="logo" src={p.theme === 'dark' ? logoDark : logoLight} width={46} height={32} alt="" /><span className="lbl">Viasat Schema Hub<span className="app-version">v{BUILD.version}</span></span></button>
       <nav className="pages" aria-label="Pages">
         <button aria-current={p.page === 'work' ? 'page' : undefined} className={p.page === 'work' ? 'on' : ''} onClick={() => p.onPage('work')}>Workspace</button>
         <button aria-current={p.page === 'airlines' ? 'page' : undefined} className={p.page === 'airlines' ? 'on' : ''} onClick={() => p.onPage('airlines')}>Airline files</button>

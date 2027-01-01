@@ -9,6 +9,7 @@ Run these from the repository root.
 
 ## Rules
 - **Ask before every `git push`.** Commit each tested stage locally, then ask once.
+- **Raise the version before every push**, in a commit: `npm version patch --no-git-tag-version` for fixes, `minor` for something new, `major` for a big change. It is only in `package.json` and `package-lock.json` in the root folder.
 - **Nothing is stored on the server.** Files stay in folders on the user's computer (File System Access API). The server serves the app and relays git to github.com (`/git-proxy`). No login or token gate.
 - **Do not change the `adf-schemas` folder** next to this one: it holds real data. Test with copies.
 - **Keep the `schema-explorer…` storage names** (localStorage keys and the IndexedDB name). Renaming them loses people's folders, settings and open work.
@@ -38,6 +39,7 @@ ESLint enforces most of it; run `npm run lint:fix`.
   - `use-schema-folder`: the folder the schemas to check with come from. A schema that is not in the open folder has `outside` instead of `path`
   - `use-data-history`: undo and redo in the form
   - `use-recent`: the files used last, for the start page
+  - `use-new-version`: whether the server has another version than this tab; works only in a built app, as `npm run dev` has no `version.json`
 - `client/src/lib` has the logic, without React, and its tests in `__tests__`. `fake-folder.ts` there stands in for a folder on disk.
 - `lib/config.ts` has the default folders and repository addresses.
 - `client/images` has the logo of the top bar, one version for dark and one for light mode, and the icon of the browser tab.
@@ -45,6 +47,7 @@ ESLint enforces most of it; run `npm run lint:fix`.
 
 ## Easy to get wrong
 - The check runs in a worker, so `result` can belong to an earlier text. Look at `current` or `checking` from `use-validation` before you act on it or call the data valid.
+- A reload brings back the open files, but not what is only in memory. When you add something like that, such as a form that is kept after its window is closed, name it in `lostOnReload()`, so that the offer to reload asks first.
 - Autosave starts again whenever a value of the session changes. Objects in the session have to stay the same between renders (`useMemo`), or saving is delayed.
 - Preparing a very large schema can take many seconds. Do it in a worker (`validator.worker.ts`, `airline-check.worker.ts`, `check-files.worker.ts`, `impact.worker.ts`, `optimiser.worker.ts`), never on the page.
 - ESLint adds blank lines around blocks, which separates an `eslint-disable-next-line` from its line. Put `eslint-disable-line` on the line itself.

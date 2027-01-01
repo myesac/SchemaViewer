@@ -21,6 +21,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FolderOpen, X } from 'lucide-react';
 import { AirlinePage } from './components/AirlinePage';
+import { NewVersionBanner } from './components/AppVersion';
 import { CommandPalette } from './components/CommandPalette';
 import { CandidatesPage } from './components/CandidatesPage';
 import { CheckFilesPage } from './components/CheckFilesPage';
@@ -56,6 +57,7 @@ import { listKey, useDocuments } from './hooks/use-documents';
 import { useLayout, type PaneKey } from './hooks/use-layout';
 import { useMessages } from './hooks/use-messages';
 import { useNavigation } from './hooks/use-navigation';
+import { useNewVersion } from './hooks/use-new-version';
 import { usePlaces } from './hooks/use-places';
 import { useRecent } from './hooks/use-recent';
 import { useRegistry } from './hooks/use-registry';
@@ -63,6 +65,7 @@ import { useSchema } from './hooks/use-schema';
 import { useValidation } from './hooks/use-validation';
 import { useSchemaFolder } from './hooks/use-schema-folder';
 import { useWorkspace } from './hooks/use-workspace';
+import { lostOnReload } from './lib/app-version';
 import { draftLabel, type Draft } from './lib/drafts';
 import { DEFAULT_DATA_FOLDER } from './lib/config';
 import { loadGitSettings, saveGitSettings } from './lib/git/git';
@@ -76,7 +79,7 @@ import { checkCatalog, needsAttention } from './lib/registry';
 import { joinPath } from './lib/places';
 import type { Seg } from './lib/schema-model';
 import { generateSample } from './lib/sample';
-import { loadSession, nothingOpen, rememberList, type Session } from './lib/session';
+import { loadSession, nothingOpen, rememberList, saveSession, type Session } from './lib/session';
 import { count, fileName, pretty } from './lib/text';
 import { parseJson } from './lib/validator';
 import { isFolderAccessSupported } from './lib/workspace';
@@ -97,6 +100,7 @@ export default function App() {
   const folder = useWorkspace(notify, () => layout.showSide('files'));
   const { workspace, wsNeedsAccess, wsFiles, wsReady } = folder;
   const places = usePlaces();
+  const newVersion = useNewVersion();
   const registry = useRegistry(notify, places.places.registry);
 
   const schemaFolder = useSchemaFolder(folder, registry, messages);
@@ -169,6 +173,20 @@ export default function App() {
     dataText: docs.data.text, dataSaved: docs.data.saved, dataPath, dataList: docs.chosenList, dataReload: docs.reloadPath !== undefined,
     theme, helpOpen: layout.sideOpen, sideTab: layout.sideTab, designOpen: layout.designOpen, dataOpen: layout.dataOpen, designView: layout.designView,
   };
+
+  // For a new version. The registry page asks by itself when it has unsaved changes.
+  const reloadApp = async () => {
+
+    const lost = lostOnReload({ saved: saveSession(session), dirty: docs.dirty, request: !!cand.unfinished, decisions: Object.keys(cand.entered?.rows ?? {}).length });
+
+    if (!lost.length || await askUser({ title: 'Reload now?', message: `This would lose ${lost.join(', and ')}. Save first, or reload later.`, confirmLabel: 'Reload anyway', danger: true }) === 'confirm') {
+
+      location.reload();
+
+    }
+
+  };
+
   useAutosave(session, () => notify('Your changes to this data are too large to keep in the browser. Save the file (Ctrl+S) before you close the page.', 'err'));
 
   useEffect(() => {
@@ -458,6 +476,7 @@ export default function App() {
         onPage={(to) => (to === 'start' ? openStart() : to === 'registry' ? openRegistry() : to === 'airlines' ? openAirlines() : to === 'candidates' ? openCandidates() : setPage(to))} onFocus={nav.focusPanel}
         onToggleSide={() => layout.setSideOpen(!layout.sideOpen)} onToggleTheme={layout.toggleTheme} onPalette={() => setPaletteOpen(true)} />
 
+      <NewVersionBanner ready={newVersion.ready} onReload={reloadApp} onLater={newVersion.later} />
       {workspace && wsNeedsAccess && (
         <div className="banner folder-banner">
           <FolderOpen size={14} />

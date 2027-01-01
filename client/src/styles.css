@@ -1201,6 +1201,11 @@ input {
     background: var(--accent-soft);
 }
 
+.version-banner > svg,
+.version-banner button {
+    flex: none;
+}
+
 .design {
     flex: 1;
     overflow: auto;
@@ -4391,6 +4396,25 @@ button.small {
     margin: 0;
 }
 
+.settings-version {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 12px 0;
+    border-top: 1px solid var(--border);
+}
+
+.settings-version p {
+    flex: 1;
+    min-width: 260px;
+    margin: 0;
+}
+
+.settings-version .hint {
+    margin-left: 6px;
+}
+
 /* ── Check data files ────────────────────────────────── */
 .start-in.check-files {
     justify-items: stretch;
@@ -4689,6 +4713,24 @@ button.small {
 }
 
 /* ── Start page ────────────────────────────────────────── */
+/* The version, under the name. */
+.brand .lbl {
+    display: grid;
+    line-height: 1.2;
+    text-align: left;
+}
+
+.app-version {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--muted);
+}
+
+.brand:hover .app-version {
+    color: var(--text);
+}
+
 button.brand {
     flex: none;
     padding: 0 6px;
