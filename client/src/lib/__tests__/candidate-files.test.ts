@@ -8,7 +8,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { describe, expect, it } from 'vitest';
-import { approvalAfter, nextId, planEdit, planLanded, saveEdit, saveLanded, saveNew, targetsFor } from '../candidate-files';
+import { approvalAfter, approvalGap, nextId, planEdit, planLanded, saveEdit, saveLanded, saveNew, targetsFor } from '../candidate-files';
 import { landedStatus, type Decision, type NewRequest } from '../candidate-text';
 import { parseCandidate } from '../candidates';
 import { Workspace } from '../workspace';
@@ -230,6 +230,34 @@ describe('a decision', () => {
     const { f, ws, read } = open(), c = await read('unassigned', 'SCR-007-q.md');
     f.files.set('cc/unassigned/SCR-007-q.md', { data: new TextEncoder().encode('new'), mtime: 1 });
     await expect(planEdit(ws, 'cc', 'rel', c, { decision: ok })).rejects.toThrow('was changed by something else');
+
+  });
+
+});
+
+describe('a decision on a request that has landed', () => {
+
+  it('leaves its status as it is, in the file and the index', async () => {
+
+    const text = win('# SCR-002 — B\n\n- **Status:** Landed (2.1.0)\n'), { f, ws, read } = open({ 'cc/2.1.0/SCR-002-b.md': text });
+    await saveEdit(ws, await planEdit(ws, 'cc', 'rel', await read('2.1.0', 'SCR-002-b.md'), { decision: { outcome: 'Approved', who: 'Mark', on: '2027-01-01', reason: '' } }));
+    expect(f.text('cc/2.1.0/SCR-002-b.md')).toBe(text + win('\n## Decision\n\n**Approved**, Mark, 2027-01-01.\n'));
+    expect(f.text('cc/README.md')).toBe(INDEX.replace('| Landed (2.1.0) | |', '| Landed (2.1.0) | Mark 2027-01-01 |'));
+
+  });
+
+});
+
+describe('what is not approved', () => {
+
+  const why = (status: string, cells?: string) => approvalGap(parseCandidate(`# SCR-001\n\n- **Status:** ${status}\n`, '2.1.0', 'SCR-001-a.md'), cells ? `${HEAD}| [SCR-001](2.1.0/SCR-001-a.md) | A | ${cells} |\n` : '');
+
+  it('goes by the status, and by the table of the index', () => {
+
+    expect([why('Approved', 'Approved | Mark 2026-12-01'), why('Landed (2.1.0)'), why('Approved with changes (x)')]).toEqual(['', '', '']);
+    expect([why('Raised; for 3.1.0', 'Approved | Mark'), why('', ''), why('Approved', 'Question | Mark')]).toEqual(['Raised', 'it has no status', 'approved in its file, but “Question” in README.md']);
+    expect([why('Approved', 'Approved | '), why('Approved', 'Approved | 🟥')]).toEqual(Array(2).fill('approved, but README.md does not say by whom'));
+    expect([why('Approved; changes proposed'), why('Approved', 'Approved | Mark; **Needs Mark**')]).toEqual(Array(2).fill('changed after it was approved'));
 
   });
 

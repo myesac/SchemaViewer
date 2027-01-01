@@ -8,8 +8,8 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { describe, expect, it } from 'vitest';
-import { addRow, rowOf, setCells, tableOf } from '../candidate-index';
-import { decisionLine, fileFor, isPending, newText, statusAfter, templateIn, withDecision, type NewRequest } from '../candidate-text';
+import { addRow, rowOf, setCells } from '../candidate-index';
+import { decidedStatus, decisionLine, fileFor, isPending, newText, shortStatus, stateOf, statusAfter, templateIn, withDecision, type NewRequest } from '../candidate-text';
 import { askedIn, parseCandidate, sectionOf } from '../candidates';
 
 // ── Tests ──────────────────────────────────────────────────
@@ -18,6 +18,24 @@ describe('a status', () => {
   it('keeps what a longer one says', () => {
 
     expect([['', 'Approved'], ['Question', 'Approved'], ['approved with changes', 'Approved'], ['Raised; for 3.1.0', 'Held']].map(([was, next]) => statusAfter(was, next))).toEqual(['Approved', 'Approved', 'Approved', 'Held. Earlier: Raised; for 3.1.0']);
+
+  });
+
+});
+
+describe('what a status means', () => {
+
+  it('goes by its first words, not by what it said earlier', () => {
+
+    expect(['Approved (x)', 'Landed (3.0.0). Earlier: Question', '**Approved** with changes', 'Approved; changes proposed', 'Approved. Earlier: Changes proposed', 'Deferred', 'Closed (no change)', 'Rejected', 'Raised (needs more)', ''].map(stateOf))
+      .toEqual(['approved', 'approved', 'approved', 'changed', 'approved', 'deferred', 'closed', 'closed', 'open', 'open']);
+    expect(['Landed (3.0.0). Earlier: x', 'Raised; for 3.1.0', ''].map(shortStatus)).toEqual(['Landed', 'Raised', '']);
+
+  });
+
+  it('stays Landed after a decision that is written down later', () => {
+
+    expect([decidedStatus('Landed (3.0.0). Earlier: Question', 'Approved'), decidedStatus('Question', 'Approved')]).toEqual(['Landed (3.0.0). Earlier: Question', 'Approved']);
 
   });
 
@@ -110,7 +128,6 @@ describe('the index', () => {
     expect(add('3.1.0', 'SCR-005')).toEqual({ row: 'new table', text: index.replace('## Closed', '## 3.1.0\n\n| ID | Change | Status |\n|---|---|---|\n| SCR-005 | N | S |\n\n## Closed') });
     expect(add('closed', 'SCR-005').text).toBe(`${index}\n| ID | Change | Status |\n|---|---|---|\n| SCR-005 | N | S |\n`);
     expect(addRow('| A | B |\n|---|---|\n', 'x', {}).row).toBe('none');
-    expect([tableOf(index, '3.0.0').length, tableOf(index, 'closed')]).toEqual([4, []]);
 
   });
 

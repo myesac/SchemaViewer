@@ -14,7 +14,7 @@
 //   • isBreaking()                 → boolean
 //   • Target, targetsFor()         → interface, Target[]
 //   • Edit, EditPlan               → interfaces
-//   • approvalAfter()              → string
+//   • approvalAfter(), approvalGap() → string
 //   • planEdit()                   → Promise<EditPlan>
 //   • saveEdit()                   → Promise<string[]>
 //   • nextId()                     → string
@@ -23,7 +23,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { addRow, INDEX_FILE, moveRow, rowOf, setCells, type RowChange } from './candidate-index';
-import { decisionLine, fileFor, landedIn, landedStatus, newText, setStatus, statusAfter, templateIn, withDecision, type Decision, type NewRequest } from './candidate-text';
+import { decidedStatus, decisionLine, fileFor, landedIn, landedStatus, newText, setStatus, shortStatus, stateOf, statusAfter, templateIn, withDecision, type Decision, type NewRequest } from './candidate-text';
 import { parseCandidate, type Candidate } from './candidates';
 import { relink } from './md-links';
 import { joinPath } from './places';
@@ -154,6 +154,36 @@ export function approvalAfter(was: string, { outcome, who, on }: Decision): stri
 
 }
 
+//
+// Why a request is not approved; '' = it is. The index counts too: a release goes by its table, where an
+// empty "Approved" column means not approved.
+//
+export function approvalGap(c: Candidate, index: string): string {
+
+  const row = rowOf(index, pathOf(c)), state = stateOf(c.status);
+
+  if (state === 'changed' || (row && Object.values(row).some((cell) => stateOf(cell) === 'changed'))) {
+
+    return 'changed after it was approved';
+
+  }
+
+  if (state !== 'approved') {
+
+    return shortStatus(c.status) || 'it has no status';
+
+  }
+
+  if (row?.status && stateOf(row.status) !== 'approved') {
+
+    return `approved in its file, but “${shortStatus(row.status)}” in ${INDEX_FILE}`;
+
+  }
+
+  return row?.approved !== undefined && !row.approved.replace('🟥', '').trim() ? `approved, but ${INDEX_FILE} does not say by whom` : '';
+
+}
+
 // All Markdown files that can link to a request.
 async function notesIn(ws: Workspace, folder: string, released: string): Promise<string[]> {
 
@@ -172,6 +202,7 @@ export async function planEdit(ws: Workspace, folder: string, released: string, 
 
   const from = joinPath(folder, pathOf(c)), path = joinPath(folder, to, c.file), indexPath = joinPath(folder, INDEX_FILE), moves = to !== c.folder;
   const before = await ws.read(from), changes: TextChange[] = [], next = decision?.outcome ?? status;
+  const after = (was: string) => (decision ? decidedStatus(was, decision.outcome) : statusAfter(was, status!));
   let row: RowChange = 'none', own = before;
 
   if (before !== c.text) {
@@ -182,7 +213,7 @@ export async function planEdit(ws: Workspace, folder: string, released: string, 
 
   if (next) {
 
-    own = setStatus(own, (was) => statusAfter(was, next));
+    own = setStatus(own, after);
 
   }
 
@@ -197,26 +228,26 @@ export async function planEdit(ws: Workspace, folder: string, released: string, 
   for (const file of files.filter((f) => f !== from)) {
 
     const text = await ws.read(file);
-    let after = text;
+    let now = text;
 
     if (file === indexPath) {
 
       const cells = rowOf(text, pathOf(c));
-      after = setCells(text, pathOf(c), { ...(next && { status: statusAfter(cells?.status ?? '', next) }), ...(decision && { approved: approvalAfter(cells?.approved ?? '', decision) }) });
+      now = setCells(text, pathOf(c), { ...(next && { status: after(cells?.status ?? '') }), ...(decision && { approved: approvalAfter(cells?.approved ?? '', decision) }) });
 
     }
 
-    after = moves ? relink(after, file, file, from, path) : after;
+    now = moves ? relink(now, file, file, from, path) : now;
 
     if (file === indexPath && moves) {
 
-      ({ text: after, row } = moveRow(after, `${to}/${c.file}`, to));
+      ({ text: now, row } = moveRow(now, `${to}/${c.file}`, to));
 
     }
 
-    if (after !== text) {
+    if (now !== text) {
 
-      changes.push({ path: file, before: text, after });
+      changes.push({ path: file, before: text, after: now });
 
     }
 

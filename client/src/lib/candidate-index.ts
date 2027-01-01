@@ -12,7 +12,6 @@
 //   • rowOf()                      → Record<string, string> | null
 //   • setCells()                   → string
 //   • moveRow(), addRow()          → { text, row }
-//   • tableOf()                    → string[]
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
@@ -73,6 +72,9 @@ export function rowOf(index: string, path: string): Record<string, string> | nul
 
 }
 
+// A cell is one line, and a "|" in it needs a "\".
+const written = (value: string) => value.replace(/\s*\n\s*/g, ' ').replace(/(?<!\\)\|/g, '\\|');
+
 // Changes cells in the row about a file. Columns that are not in the table are skipped.
 export function setCells(index: string, path: string, values: Record<string, string>): string {
 
@@ -84,7 +86,7 @@ export function setCells(index: string, path: string, values: Record<string, str
 
   }
 
-  const now = (cell: string, name: string) => (Object.hasOwn(values, name) && values[name] !== cell.trim() ? ` ${values[name]} ` : cell);
+  const now = (cell: string, name: string) => (Object.hasOwn(values, name) && written(values[name]) !== cell.trim() ? ` ${written(values[name])} ` : cell);
   lines[row.at] = row.cells.map((cell, i) => now(cell, row.columns[i])).join('|');
   return lines.join('\n');
 
@@ -177,30 +179,7 @@ export function addRow(index: string, folder: string, values: Record<string, str
 
   }
 
-  const columns = columnsOf(lines[like - 1]), cell = (name: string) => (values[name] ?? '').replace(/\s*\n\s*/g, ' ').replace(/(?<!\\)\|/g, '\\|');
-  return insert(lines, lines.slice(like - 1, like + 1), columns.map((name, i) => (i && i < columns.length - 1 ? ` ${cell(name)} ` : '')).join('|'), folder);
-
-}
-
-// The lines of the table of a folder, for use in another file; none if there is no table.
-export function tableOf(index: string, folder: string): string[] {
-
-  const lines = index.split('\n'), { sep } = partOf(lines, folder);
-
-  if (sep < 0) {
-
-    return [];
-
-  }
-
-  let end = sep + 1;
-
-  while (lines[end]?.startsWith('|')) {
-
-    end++;
-
-  }
-
-  return lines.slice(sep - 1, end);
+  const columns = columnsOf(lines[like - 1]);
+  return insert(lines, lines.slice(like - 1, like + 1), columns.map((name, i) => (i && i < columns.length - 1 ? ` ${written(values[name] ?? '')} ` : '')).join('|'), folder);
 
 }

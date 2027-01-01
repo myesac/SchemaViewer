@@ -8,7 +8,8 @@
 //  Exported API:
 //   • OPEN_STATUSES, OUTCOMES      → string[]
 //   • Outcome, Decision            → types
-//   • statusAfter(), landedStatus(), landedIn() → status texts
+//   • State, stateOf(), shortStatus() → what a status means, and its first words
+//   • statusAfter(), decidedStatus(), landedStatus(), landedIn() → status texts
 //   • setStatus()                  → string
 //   • decisionLine(), withDecision(), isPending() → string, string, boolean
 //   • NewRequest                   → interface
@@ -22,6 +23,9 @@ import { slug } from './registry';
 
 // ── Types ──────────────────────────────────────────────────
 export type Outcome = (typeof OUTCOMES)[number];
+
+// What a status means: "changed" is approved earlier, with a later change that is not approved yet.
+export type State = 'approved' | 'changed' | 'deferred' | 'closed' | 'open';
 
 export interface Decision {
   outcome: Outcome;
@@ -89,6 +93,23 @@ Pending.
 `;
 
 // ── Status ─────────────────────────────────────────────────
+export function stateOf(status: string): State {
+
+  const now = status.replace(/\*\*/g, '').split(/\bearlier:/i)[0].trim();
+
+  if (/\b(changes proposed|needs mark)\b/i.test(now)) {
+
+    return 'changed';
+
+  }
+
+  return /^(approved|landed)\b/i.test(now) ? 'approved' : /^deferred\b/i.test(now) ? 'deferred' : /^(rejected|answered|closed)\b/i.test(now) ? 'closed' : 'open';
+
+}
+
+// "Landed" for "Landed (3.0.0). Earlier: …"
+export const shortStatus = (status: string) => status.split(/[(.;,]/)[0].trim();
+
 // The version a status says it is in; undefined = it does not say.
 export const landedIn = (status: string) => /landed (?:in |\()(\d+\.\d+\.\d+)/i.exec(status)?.[1];
 
@@ -119,6 +140,9 @@ export function statusAfter(status: string, next: string): string {
   return !was || PLAIN.has(was.toLowerCase().replace(/\.$/, '')) ? next : `${next}. Earlier: ${was}`;
 
 }
+
+// The status after a decision. One that is written down later does not undo that a request has landed.
+export const decidedStatus = (status: string, outcome: Outcome) => (/^\W*landed\b/i.test(status) ? status.trim() : statusAfter(status, outcome));
 
 // ── Parts of a file ────────────────────────────────────────
 //

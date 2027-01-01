@@ -3,7 +3,7 @@
 //  Author:  Mark Casey
 //
 //  Purpose: The change requests for the version that is about to be released, and which of them are
-//           not in the schema.
+//           not in the schema or not approved.
 //
 //  Exported API:
 //   • ReleaseRequests              → interface
@@ -13,6 +13,7 @@
 // ── Imports ─────────────────────────────────────────────
 import { useEffect, useMemo, useState } from 'react';
 import { notIn } from '../lib/candidate-check';
+import { approvalGap } from '../lib/candidate-files';
 import { INDEX_FILE } from '../lib/candidate-index';
 import { markKey, readTicks, type Marks } from '../lib/candidate-marks';
 import { readCandidates, type Candidate, type CandidateGroup } from '../lib/candidates';
@@ -24,7 +25,7 @@ import type { Workspace } from '../lib/workspace';
 export interface ReleaseRequests {
   items: Candidate[];                                 // all requests for the version
   left:  { c: Candidate; partly: boolean }[];         // those that are not in the schema
-  index: string;                                      // the text of the index; '' = there is none
+  open:  { c: Candidate; why: string }[];             // those that are not approved
 }
 
 // ── Hook ───────────────────────────────────────────────────
@@ -61,7 +62,7 @@ export function useReleaseRequests(ws: Workspace | null, folder: string, version
   return useMemo(() => {
 
     const items = read?.groups.find((g) => g.kind === 'version' && g.folder === version)?.items;
-    return items ? { items, index: read!.index, left: notIn(items, schema, (c) => {
+    return items ? { items, open: items.map((c) => ({ c, why: approvalGap(c, read!.index) })).filter((x) => x.why), left: notIn(items, schema, (c) => {
 
       const mark = read!.marks[markKey(c)];
       return mark?.by ? mark.done : undefined;

@@ -155,7 +155,7 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
 
       const notes = canNotes && withNotes ? [{ path: notesPath, content: releaseNotes({
         title: next.schemas[at].title, version, previous: existing?.versions.map((v) => v.version).filter((v) => compareVersions(v, version) < 0).sort(compareVersions).at(-1) ?? '', released: promotion.released, breaking, url: versionDefaults(catalog, next.schemas[at], version).url, path: notesPath, catalog: file.path,
-        folder: joinPath(file.root, places.candidates), index: requests!.index, items: included,
+        folder: joinPath(file.root, places.candidates), items: included,
       }) }] : [];
 
       await writeRelease(reg.ws, path, schemaText.endsWith('\n') ? schemaText : `${schemaText}\n`, replace, () => reg.save(released), examples, notes);
