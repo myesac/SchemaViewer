@@ -106,7 +106,7 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
   const at = target ?? catalog.schemas.length;
   const path = file.root + versionDefaults(catalog, next.schemas[at], version).source_path;
   const errors = checkCatalog(next, reg.missing).filter((i) => i.schema === at && i.severity === 'error').map((i) => i.message);
-  const requests = useReleaseRequests(path.startsWith(`${joinPath(file.root, places.released, version)}/`) ? reg.ws : null, joinPath(file.root, places.candidates), version, schemaValue);
+  const requests = useReleaseRequests(path.startsWith(`${joinPath(file.root, places.released, version)}/`) ? reg.ws : null, joinPath(file.root, places.candidates), joinPath(file.root, places.released), version, schemaValue);
   const notesPath = joinPath(path.slice(0, path.lastIndexOf('/')), NOTES_FILE);
   const included = requests?.items.filter((c) => !requests.left.some((x) => x.c === c)) ?? [];
   const canNotes = included.length > 0 && !hasNotes;

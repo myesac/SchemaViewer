@@ -238,7 +238,8 @@ export default function App() {
 
       const key = `outside:${registry.ws.name}/${draft.path}`;
 
-      if (listKey(docs.schema) === key || await docs.openOutside({ path: draft.path, name: fileName(draft.path) }, { ws: registry.ws, label: registry.ws.name })) {
+      // Read again when it is open already, as it can have changed on disk; not over unsaved changes.
+      if ((docs.dirty.schema && listKey(docs.schema) === key) || await docs.openOutside({ path: draft.path, name: fileName(draft.path) }, { ws: registry.ws, label: registry.ws.name })) {
 
         setToShow({ key, path });
 

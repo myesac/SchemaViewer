@@ -32,7 +32,7 @@ ESLint enforces most of it; run `npm run lint:fix`.
   - `use-check-files`: the Check data files page, and its last result
   - `use-places`: the folders in the root folder (the one of the registry) that can be chosen in the settings
   - `use-candidates`: the Candidates page; which change requests (SCR files) are in the schema of their version, and the ticks, statuses, moves, decisions, texts, release notes and new requests that it saves
-  - `use-release-requests`: the change requests of the version that is being promoted, and those that are not in the schema yet or not approved
+  - `use-release-requests`: the change requests of the version that is being promoted, and those that are not in the schema yet or not approved; also whether there is an impact report about this schema
   - `use-impact`: the impact report of a version, while its window is open
   - `use-notices`: for each schema in the registry, what its subscribers were not told yet
   - `use-schema-folder`: the folder the schemas to check with come from. A schema that is not in the open folder has `outside` instead of `path`
@@ -56,7 +56,7 @@ ESLint enforces most of it; run `npm run lint:fix`.
 - The ticks are in `applied.json` beside the SCR files, which the team shares through git. Change them only with `changeTicks()`, and write nothing in it that differs from person to person for the same result, or git gets conflicts.
 - The SCR files and their index are changed only after the user saw what changes (`candidate-files.ts`), and everything else in them stays as it is. `candidate-index.ts` has the tables of the index, `candidate-text.ts` the text of one request, `md-links.ts` the links, `text-gaps.ts` what is still to write.
 - Several requests are changed together with `planEdits()` and `saveEdits()`, never one by one: they share the index and link to each other, and all of them are saved or none. `decisions.ts` has the rules for a decision, for one request and for many.
-- The impact report (`impact.ts`) finds definitions at any depth by the names of their properties, and checks each with the version it names, else with the version before. Releases, and top-level names that start with `_`, do not count. A saved report never replaces an earlier one.
+- The impact report (`impact.ts`) finds definitions at any depth by the names of their properties, and checks each with the version it names, else with the version before. Releases, and top-level names that start with `_`, do not count. A saved report never replaces an earlier one. `impact-compare.ts` reads saved reports back from their Markdown: when you change the columns or the last line of a report, change it there too. Reports that a person wrote are shown, but not compared.
 - Subscribers are told through the user's own mail program: `NotifyDialog` copies the email and opens a `mailto:` link, and the app itself sends nothing. `notices.ts` finds the changes by comparing the catalog and the schema files with `announced.json`; `emails.ts` has the templates and fill-ins.
 - `announced.json` is shared through git: no names or addresses in it. It changes only after the user says the email was sent to every subscriber.
 - Text in an email goes through `emailHtml()`, which puts the styles on each element, as Outlook ignores others.
