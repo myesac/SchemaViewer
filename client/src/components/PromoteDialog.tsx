@@ -16,9 +16,11 @@ import { AlertTriangle, CircleCheck, CircleX, Plane, Rocket } from 'lucide-react
 import { CommitBox } from './CommitBox';
 import { Modal } from './Dialogs';
 import { RegistryGate } from './RegistryGate';
+import { ReleaseRequests } from './ReleaseRequests';
 import { SubscribersTable } from './SubscribersTable';
 import type { RegistryState } from '../hooks/use-registry';
 import { checkCatalog, compareVersions, highestVersion, nextVersion, promote, slug, today, versionDefaults, writeRelease, type CatalogFile, type Promotion } from '../lib/registry';
+import { joinPath, type Places } from '../lib/places';
 import { findRefs } from '../lib/schema-edits';
 import type { Doc } from '../lib/session';
 import type { SplitItem } from '../lib/airline-files';
@@ -28,6 +30,7 @@ import type { Workspace } from '../lib/workspace';
 // ── Types ──────────────────────────────────────────────────
 interface Props {
   reg:         RegistryState;
+  places:      Places;                                    // where the change requests and released schemas are
   suggest:     Workspace | null;
   doc:         Doc;
   schemaText:  string;
@@ -59,7 +62,7 @@ export function PromoteDialog(p: Props) {
 
 }
 
-function Form({ reg, file, doc, schemaText, schemaValue, valid, checking, data, release, onPromoted, onOpenRegistry, onClose }: Props & { file: CatalogFile }) {
+function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking, data, release, onPromoted, onOpenRegistry, onClose }: Props & { file: CatalogFile }) {
 
   const { catalog } = file;
   const info = (schemaValue && typeof schemaValue === 'object' ? schemaValue : {}) as { title?: unknown; description?: unknown };
@@ -184,6 +187,7 @@ function Form({ reg, file, doc, schemaText, schemaValue, valid, checking, data, 
         {release && <span className="ok"><Plane size={14} /> Released together with the airline files of {fileName(release.main)}, after they are checked once more</span>}
         {!release && data && <span className={data.ok ? 'ok' : 'warn'}>{data.ok ? <CircleCheck size={14} /> : <AlertTriangle size={14} />} {data.text}</span>}
         {relative.length > 0 && <span className="warn"><AlertTriangle size={14} /> It refers to other files ({relative[0].ref}), which are not copied</span>}
+        {reg.ws && path.startsWith(`${joinPath(file.root, places.released, version)}/`) && <ReleaseRequests ws={reg.ws} folder={joinPath(file.root, places.candidates)} version={version} schema={schemaValue} />}
       </div>
 
       <div className="seg" role="radiogroup" aria-label="Promote as">

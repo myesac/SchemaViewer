@@ -568,7 +568,7 @@ export default function App() {
           docs.setText('schema', text); setDialog(null); nav.clearSelection(); notify('The optimised schema is in the editor. Save to keep it, or press Ctrl+Z in the editor to go back.');
 
         }} />}
-      {dialog === 'promote' && <PromoteDialog reg={registry} suggest={suggestRegistry} doc={docs.schema} schemaText={docs.schema.text} schemaValue={schema.value}
+      {dialog === 'promote' && <PromoteDialog reg={registry} places={places.places} suggest={suggestRegistry} doc={docs.schema} schemaText={docs.schema.text} schemaValue={schema.value}
         valid={schema.syntaxOk && check.schemaErrors === 0 && result.schemaUsable}
         checking={!check.current || (hasData && result.loadingRefs)}
         data={!hasData || result.dataValid === null ? null : { ok: result.dataValid,
