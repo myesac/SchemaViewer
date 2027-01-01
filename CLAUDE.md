@@ -1,6 +1,6 @@
 # Viasat Schema Hub
 
-A web app to create, edit, check and release JSON Schemas. React 19, Vite, Monaco and Ajv in `client`; a small Express server in `server`. The repository and folder keep older names (SchemaViewer, SchemaExplorer). See `README.md` for what the app does.
+A web app to create, edit, check and release JSON Schemas. React 19, Vite, Monaco and Ajv in `client`; a small Express server in `server`. The repository and folder keep older names (SchemaViewer, SchemaExplorer). See `README.md` for what the app does. `docs/project-memory.md` has the decisions made so far and what is open: read it before you plan something, and keep it up to date. This repository is public, so write nothing private in either file.
 
 ## Commands
 Run these from the repository root.
