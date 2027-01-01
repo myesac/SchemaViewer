@@ -17,7 +17,7 @@
 
     <title>Viasat Schema Hub</title>
 
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%236366f1'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='monospace'>{}</text></svg>">
+    <link rel="icon" type="image/png" href="./images/TabIcon.png">
 
     <style>
         /* ── Splash screen: a home computer loading from tape ── */
@@ -69,6 +69,13 @@
             max-width: 100%;
             height: auto;
             fill: currentColor;
+        }
+
+        /* The logo in 69 x 48 pixels, in the page itself so that it is there at once */
+        #splash .logo {
+            width: clamp(138px, 32vmin, 276px);
+            height: auto;
+            image-rendering: pixelated;
         }
 
         #splash .team {
@@ -168,6 +175,7 @@
     <div id="splash">
         <div class="tape"></div>
         <div class="paper">
+            <img class="logo" alt="" width="69" height="48" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEUAAAAwBAMAAAC1TKpoAAAAMFBMVEUAAAD///9Abv8AyOb/jDIoUL4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADTv7QQAAAAAXRSTlMAQObYZgAAAhJJREFUeNqFlb2K3DAUhT9Ldm+TFxAm3bIgMOm3SLfNEJindDMPkGJfwEGw5ZBBTcpkTFqv5BSyNLLHQ24li+P7d869gsWKmrU16VSmm5ktaB7DQWx/yiy6DpiCXStWfiA6lt1ycU3QgKkTBI2+geq1n8UkyG3IiBl30hk3mAcmO32P0eCyT4fUW0znDAb4+rJcDEauMC3CGeeAMvU/5wIQtJhwfNmtC1Cd9ruJ/6cu2NTlsOn8kd1m+VhQAVR+vN36bnI/nsvy9fJ2C+VWsYTHquCG3E2IVcRgXtD+VZ+/J8Y6t6kdsC1aRDfztcNETM0Mbcipk9pGMiU/Y38aGBFSq6Cf99AWidR/ijpwURBmQi6/6KGLNY0U+31eOBva3yZxOi+FOcAD+AG6QWCXCCKK2ztjA/AZYBDqEkdBBOEWcLGArAdnAIS6UCySFkB1a5D+AV4EyEpjr6fA16daOi7eCvVLnUMXo36qU+RGhjheTOeNxl63xR8CtRkmukkyOuJF264whzWkOk4nbKfzuaimVYuP9KFCZfdmxw1UB/p7csrUHagOTCeURcghkz8lHE5cgSOGHqovVqhzm09aUcWcjZ5OwDekOcd9GDZXmVJ+6gGqd23Od/n0R3DG28ejWkK/u52J2/Beh9Oze3qwiJumTn1Oe75p8jVd1LcFnb8X1yzWvO9+XuVz3YWMDx6QnbfpH4roqAmRr9AMAAAAAElFTkSuQmCC">
             <h1 data-pixel="11" data-rainbow>Viasat Schema Hub</h1>
             <p class="team" data-pixel="3">Viasat Solutions Architecture Team - 2027</p>
             <p class="motto" data-pixel="2.5">Turning Nodal JSON into Definition Framework Schemas</p>
