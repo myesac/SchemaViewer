@@ -9,6 +9,7 @@
 //   • ReviewGroup                  → interface
 //   • groupName(), reviewGroups()  → string, ReviewGroup[]
 //   • toWrite()                    → string[]
+//   • breakingText()               → string
 //   • reviewName(), reviewHtml()   → string
 // ----------------------------------------------------------------------------------
 
@@ -94,6 +95,9 @@ function othersOf(c: Candidate): Part[] {
 
 }
 
+// Without the remarks that can be behind it.
+export const breakingText = (c: Candidate) => (isBreaking(c) ? 'Breaking' : /^\W*non/i.test(c.breaking) ? 'Non-breaking' : 'Not known yet');
+
 // The headings that have no text yet.
 export const toWrite = (c: Candidate) => partsOf(c).filter((p) => !isWritten(p.text)).map((p) => p.heading);
 
@@ -123,7 +127,7 @@ function requestHtml(c: Candidate): string {
 export function reviewHtml(groups: Pick<ReviewGroup, 'folder' | 'version' | 'open'>[], at: number): string {
 
   const all = groups.flatMap((g) => g.open), breaking = all.filter(isBreaking).length, title = (c: Candidate) => markdownHtml(c.title).replace(/^<p>|<\/p>$/g, '');
-  const rows = all.map((c) => `<tr><td>${c.id}</td><td>${title(c)}</td><td>${isBreaking(c) ? 'Breaking' : /^\W*non/i.test(c.breaking) ? 'Non-breaking' : 'Not known yet'}</td><td>${esc(c.priority)}</td><td>${esc(shortStatus(c.status))}</td></tr>`);
+  const rows = all.map((c) => `<tr><td>${c.id}</td><td>${title(c)}</td><td>${breakingText(c)}</td><td>${esc(c.priority)}</td><td>${esc(shortStatus(c.status))}</td></tr>`);
 
   return pageHtml(reviewName(groups[0].folder, at), STYLE, [
     `<h1>Steering Review${groups[0].version ? `: schema ${esc(groups[0].folder)}` : ''}</h1>`,

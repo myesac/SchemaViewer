@@ -17,6 +17,7 @@
 //   • approvalAfter(), approvalGap() → string
 //   • planEdit()                   → Promise<EditPlan>
 //   • saveEdit()                   → Promise<string[]>
+//   • EditsPlan, planEdits(), saveEdits() → the same for several requests together
 //   • textProblem(), cellsAfter()  → string, Record<string, string>
 //   • saveText()                   → Promise<string[]>
 //   • nextId()                     → string
@@ -29,6 +30,7 @@ import { decidedStatus, decisionLine, fileFor, landedIn, landedStatus, newText, 
 import { parseCandidate, type Candidate } from './candidates';
 import { relink } from './md-links';
 import { joinPath } from './places';
+import { PlannedFiles, type Folder } from './planned-files';
 import { compareVersions, isVersion, nextVersion } from './registry';
 import type { Workspace } from './workspace';
 import { writeTexts, type TextChange } from './write-texts';
@@ -66,6 +68,11 @@ export interface EditPlan {
   text:    { before: string; after: string };
   changes: TextChange[];           // the other files, with the index
 }
+
+interface Move { from: string; path: string; before: string; after: string }
+
+// What changes for several requests, with one text before and after for each file.
+export interface EditsPlan { plans: EditPlan[]; moves: Move[]; changes: TextChange[] }
 
 // ── Constants ──────────────────────────────────────────────
 const OPEN = 'unassigned';
@@ -187,7 +194,7 @@ export function approvalGap(c: Candidate, index: string): string {
 }
 
 // All Markdown files that can link to a request.
-async function notesIn(ws: Workspace, folder: string, released: string): Promise<string[]> {
+async function notesIn(ws: Folder, folder: string, released: string): Promise<string[]> {
 
   const inside = async (dir: string) => ['', ...await (await ws.folder(dir))?.topFolders() ?? []].map((d) => joinPath(dir, d));
   const dirs = [...new Set([...await inside(folder), ...await inside(released)])];
@@ -200,7 +207,7 @@ async function notesIn(ws: Workspace, folder: string, released: string): Promise
 // @param folder   - the change candidates folder, in the root folder
 // @param released - the folder with the released schemas: their release notes link to requests
 //
-export async function planEdit(ws: Workspace, folder: string, released: string, c: Candidate, { to = c.folder, status, decision }: Edit): Promise<EditPlan> {
+export async function planEdit(ws: Folder, folder: string, released: string, c: Candidate, { to = c.folder, status, decision }: Edit): Promise<EditPlan> {
 
   const from = joinPath(folder, pathOf(c)), path = joinPath(folder, to, c.file), indexPath = joinPath(folder, INDEX_FILE), moves = to !== c.folder;
   const before = await ws.read(from), changes: TextChange[] = [], next = decision?.outcome ?? status;
@@ -259,59 +266,135 @@ export async function planEdit(ws: Workspace, folder: string, released: string, 
 
 }
 
+// Copied first, so that it keeps its line endings.
+async function copyTo(ws: Workspace, from: string, path: string, text: string): Promise<void> {
+
+  await ws.copy(from, path);
+  await ws.write(path, text);
+
+}
+
 //
+// Writes everything that was planned.
 // @returns the paths of all files that were changed, with the old and the new one of a file that moved
 // @throws when something is not as it was planned, or cannot be written; nothing is changed then
 //
-export async function saveEdit(ws: Workspace, { from, path, text, changes }: EditPlan): Promise<string[]> {
+export async function saveEdits(ws: Workspace, { moves, changes }: Pick<EditsPlan, 'moves' | 'changes'>): Promise<string[]> {
 
-  if (from === path) {
+  for (const m of moves) {
 
-    const all = [{ path, ...text }, ...changes].filter((x) => x.before !== x.after);
-    await writeTexts(ws, all);
-    return all.map((x) => x.path);
+    if (await ws.has(m.path)) {
 
-  }
+      throw new Error(`${m.path} is there already. Nothing was moved.`);
 
-  if (await ws.has(path)) {
+    }
 
-    throw new Error(`${path} is there already. Nothing was moved.`);
+    if (await ws.read(m.from) !== m.before) {
 
-  }
+      throw changedMeanwhile(m.from);
 
-  if (await ws.read(from) !== text.before) {
-
-    throw changedMeanwhile(from);
+    }
 
   }
+
+  const made: string[] = [], gone: Move[] = [];
 
   try {
 
-    // Copied first, so that it keeps its line endings.
-    await ws.copy(from, path);
-    await ws.write(path, text.after);
+    for (const m of moves) {
+
+      made.push(m.path);
+      await copyTo(ws, m.from, m.path, m.after);
+
+    }
+
     await writeTexts(ws, changes);
 
   } catch (e) {
 
-    await ws.remove(path).catch(() => undefined);
+    await Promise.allSettled(made.map((path) => ws.remove(path)));
     throw e;
 
   }
 
-  try {
+  for (const m of moves) {
 
-    await ws.remove(from);
+    try {
 
-  } catch (e) {
+      await ws.remove(m.from);
+      gone.push(m);
 
-    await writeTexts(ws, changes.map((x) => ({ path: x.path, before: x.after, after: x.before })));
-    await ws.remove(path);
-    throw new Error(`${from} could not be removed: ${(e as Error).message}. Nothing was moved.`, { cause: e });
+    } catch (e) {
+
+      for (const g of gone) {
+
+        await copyTo(ws, g.path, g.from, g.before);
+
+      }
+
+      await writeTexts(ws, changes.map((x) => ({ path: x.path, before: x.after, after: x.before })));
+      await Promise.all(made.map((path) => ws.remove(path)));
+      throw new Error(`${m.from} could not be removed: ${(e as Error).message}. Nothing was moved.`, { cause: e });
+
+    }
 
   }
 
-  return [from, path, ...changes.map((x) => x.path)];
+  return [...moves.flatMap((m) => [m.from, m.path]), ...changes.map((x) => x.path)];
+
+}
+
+// The same for one request.
+export function saveEdit(ws: Workspace, { from, path, text, changes }: EditPlan): Promise<string[]> {
+
+  const moves = from === path ? [] : [{ from, path, ...text }];
+  return saveEdits(ws, { moves, changes: [...(moves.length ? [] : [{ path, ...text }]), ...changes].filter((x) => x.before !== x.after) });
+
+}
+
+//
+// What changes to several requests do to all files together. Each is planned on top of the ones before
+// it, as they share the index, and can link to each other. Nothing is written yet.
+// @throws when one of them is no longer what it was
+//
+export async function planEdits(ws: Folder, folder: string, released: string, edits: { c: Candidate; edit: Edit }[]): Promise<EditsPlan> {
+
+  for (const { c } of edits) {
+
+    if (await ws.read(joinPath(folder, pathOf(c))) !== c.text) {
+
+      throw changedMeanwhile(joinPath(folder, pathOf(c)));
+
+    }
+
+  }
+
+  const files = new PlannedFiles(ws), plans: EditPlan[] = [];
+
+  for (const { c, edit } of edits) {
+
+    const now = parseCandidate(await files.read(joinPath(folder, pathOf(c))), c.folder, c.file);
+    const plan = await planEdit(files, folder, released, now, edit);
+
+    if (plan.from !== plan.path) {
+
+      files.remove(plan.from);
+
+    }
+
+    files.write(plan.path, plan.text.after);
+    plan.changes.forEach((x) => files.write(x.path, x.after));
+    plans.push(plan);
+
+  }
+
+  const moved = plans.filter((p) => p.from !== p.path), others = files.written.filter((x) => !moved.some((p) => p.path === x.path));
+  const changes = await Promise.all(others.map(async (x) => ({ path: x.path, before: await ws.read(x.path), after: x.text })));
+
+  return {
+    plans, changes: changes.filter((x) => x.before !== x.after),
+    moves: await Promise.all(moved.map(async ({ from, path }) => ({ from, path, before: await ws.read(from), after: await files.read(path) }))),
+  };
 
 }
 

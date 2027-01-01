@@ -8,7 +8,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { describe, expect, it } from 'vitest';
-import { approvalAfter, approvalGap, cellsAfter, nextId, planEdit, planLanded, saveEdit, saveLanded, saveNew, saveText, targetsFor, textProblem } from '../candidate-files';
+import { approvalAfter, approvalGap, cellsAfter, nextId, planEdit, planEdits, planLanded, saveEdit, saveEdits, saveLanded, saveNew, saveText, targetsFor, textProblem } from '../candidate-files';
 import { landedStatus, type Decision, type NewRequest } from '../candidate-text';
 import { parseCandidate } from '../candidates';
 import { Workspace } from '../workspace';
@@ -230,6 +230,83 @@ describe('a decision', () => {
     const { f, ws, read } = open(), c = await read('unassigned', 'SCR-007-q.md');
     f.files.set('cc/unassigned/SCR-007-q.md', { data: new TextEncoder().encode('new'), mtime: 1 });
     await expect(planEdit(ws, 'cc', 'rel', c, { decision: ok })).rejects.toThrow('was changed by something else');
+
+  });
+
+});
+
+describe('several decisions together', () => {
+
+  const on = (outcome: Decision['outcome'], reason = ''): Decision => ({ outcome, who: 'Mark', on: '2027-01-01', reason });
+
+  // SCR-007 and SCR-009 link to each other, and SCR-001 links to SCR-007.
+  const start = async () => {
+
+    const o = open({ 'cc/unassigned/SCR-009-r.md': win('# SCR-009 — R\n\n- **Status:** Question\n\nAs [7](SCR-007-q.md) says.\n') });
+    return { ...o, before: o.all(), edits: [
+      { c: await o.read('unassigned', 'SCR-007-q.md'), edit: { to: '3.1.0', decision: on('Approved') } },
+      { c: await o.read('2.1.0', 'SCR-001-a.md'), edit: { to: 'unassigned', decision: on('Deferred', 'no time') } },
+      { c: await o.read('unassigned', 'SCR-009-r.md'), edit: { to: 'closed', decision: on('Rejected', 'too big') } },
+      { c: await o.read('2.1.0', 'SCR-002-b.md'), edit: { to: '2.1.0', decision: on('Approved', 'afterwards') } },
+    ] };
+
+  };
+
+  it('give the same files as one after the other', async () => {
+
+    const a = await start(), b = await start();
+
+    for (const { c, edit } of a.edits) {
+
+      await saveEdit(a.ws, await planEdit(a.ws, 'cc', 'rel', await a.read(c.folder, c.file), edit));
+
+    }
+
+    const plan = await planEdits(b.ws, 'cc', 'rel', b.edits);
+    expect(b.all()).toEqual(b.before);
+    const paths = await saveEdits(b.ws, plan);
+    expect(b.all()).toEqual(a.all());
+    expect(b.f.text('cc/3.1.0/SCR-007-q.md')).toContain('[one](../unassigned/SCR-001-a.md) [nine](../closed/SCR-009-r.md#x)');
+    expect(new Set(paths)).toEqual(new Set([...new Set([...Object.keys(b.before), ...Object.keys(b.all())])].filter((p) => b.before[p] !== b.all()[p])));
+    expect(paths.length).toBe(new Set(paths).size);
+
+  });
+
+  it('are all undone when one file cannot be written or removed', async () => {
+
+    for (const [broken, at] of [['write', 'cc/README.md'], ['write', 'cc/closed/SCR-009-r.md'], ['remove', 'cc/unassigned/SCR-007-q.md'], ['remove', 'cc/unassigned/SCR-009-r.md']] as const) {
+
+      const { ws, all, before, edits } = await start(), plan = await planEdits(ws, 'cc', 'rel', edits), real = Workspace.prototype[broken];
+      let failed = false;
+
+      ws[broken] = (path: string, text?: string) => {
+
+        if (!failed && path === at) {
+
+          failed = true;
+          return Promise.reject(new Error('locked'));
+
+        }
+
+        return real.call(ws, path, text!);
+
+      };
+
+      await expect(saveEdits(ws, plan)).rejects.toThrow('locked');
+      expect(all()).toEqual(before);
+
+    }
+
+  });
+
+  it('are not saved when one of the files changed in the meantime', async () => {
+
+    const { ws, edits } = await start();
+    const plan = await planEdits(ws, 'cc', 'rel', edits);
+    await ws.write('cc/unassigned/SCR-009-r.md', '# SCR-009 — Other\n');
+    await expect(planEdits(ws, 'cc', 'rel', edits)).rejects.toThrow('SCR-009-r.md was changed');
+    await expect(saveEdits(ws, plan)).rejects.toThrow('SCR-009-r.md was changed');
+    expect(await ws.has('cc/3.1.0/SCR-007-q.md')).toBe(false);
 
   });
 

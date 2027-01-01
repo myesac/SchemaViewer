@@ -21,7 +21,7 @@ import { Modal } from './Dialogs';
 export function NewRequestDialog({ cand, onClose }: { cand: Candidates; onClose(): void }) {
 
   const [id] = useState(() => cand.nextId());
-  const [r, setR] = useState<NewRequest>({ question: false, title: '', folder: cand.openFolder, who: cand.me, breaking: 'Non-breaking', priority: 'Medium', what: '', why: '', fallback: '', upgrade: '', ...cand.unfinished, id, on: today() });
+  const [r, setR] = useState<NewRequest>({ question: false, title: '', folder: cand.folders.open, who: cand.me, breaking: 'Non-breaking', priority: 'Medium', what: '', why: '', fallback: '', upgrade: '', ...cand.unfinished, id, on: today() });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const change = (to: Partial<NewRequest>) => setR({ ...r, ...to });

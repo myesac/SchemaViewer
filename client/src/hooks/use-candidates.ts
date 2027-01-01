@@ -9,19 +9,20 @@
 //
 //  Exported API:
 //   • Candidates                   → type
-//   • CandidatesView, Editing      → types
+//   • CandidatesView, Editing, Entered → types
 //   • useCandidates()              → Candidates
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { checkCandidate, findSchema, readCheckWith, type CheckWith, type Finding, type SchemaFile } from '../lib/candidate-check';
-import { nextId, planEdit, planLanded, saveEdit, saveLanded, saveNew, saveText, targetsFor, type Edit, type EditPlan } from '../lib/candidate-files';
+import { nextId, planEdit, planEdits, planLanded, saveEdit, saveEdits, saveLanded, saveNew, saveText, targetsFor, type Edit, type EditPlan } from '../lib/candidate-files';
 import { INDEX_FILE } from '../lib/candidate-index';
 import { browserMarks, byHand, changeTicks, checked, forgetBrowserMarks, markKey, readTicks, reviewText, toCheck, type Mark, type Marks } from '../lib/candidate-marks';
-import type { NewRequest } from '../lib/candidate-text';
+import type { NewRequest, Outcome } from '../lib/candidate-text';
 import { parseCandidate, readCandidates, type Candidate, type CandidateGroup } from '../lib/candidates';
 import { DRAFT_FOLDER, MAIN_BRANCH, TICKS_FILE } from '../lib/config';
+import type { Entry } from '../lib/decisions';
 import { GitRepo, loadGitSettings } from '../lib/git/git';
 import { joinPath, type Places } from '../lib/places';
 import { isVersion, today } from '../lib/registry';
@@ -61,6 +62,10 @@ interface Read {
 // The text that is being edited, as it is on disk.
 export type Editing = { c: Candidate } | { version: string; path: string; text: string };
 
+// The decisions of a review that are filled in, but not saved yet. The rows are by key, with the folder
+// each request goes to.
+export interface Entered { who: string; on: string; rows: Record<string, { outcome: Outcome; reason: string; to: string }> }
+
 interface Changed { paths: string[]; notes: string[] }
 
 // ── Constants ──────────────────────────────────────────────
@@ -69,7 +74,7 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0];
 const unique = (list: string[]) => [...new Set(list)];
 
 // ── Hook ───────────────────────────────────────────────────
-export function useCandidates({ active, registry, places, messages: { attempt } }: { active: boolean; registry: RegistryState; places: Places; messages: Messages }) {
+export function useCandidates({ active, registry, places, messages: { attempt, notify } }: { active: boolean; registry: RegistryState; places: Places; messages: Messages }) {
 
   const { ws, ready, file } = registry;
   const base = file?.root ?? '', known = file !== undefined;        // known: it is clear where the repository starts
@@ -82,6 +87,7 @@ export function useCandidates({ active, registry, places, messages: { attempt } 
   const [view, setView] = useState<CandidatesView>({ filter: '', show: 'all', open: [], closed: ['closed'] });
   const [decidedBy, setDecidedBy] = useState('');                   // who decided last
   const [unfinished, setUnfinished] = useState<NewRequest | null>(null);          // a new request whose window was closed
+  const [entered, setEntered] = useState<Entered | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const turn = useRef(0);
   const sets = useRef(new Map<string, Promise<CheckWith>>());       // the schemas that were read, by version
@@ -317,6 +323,20 @@ export function useCandidates({ active, registry, places, messages: { attempt } 
   // Shows a request, in whatever group it is.
   const goTo = (key: string, before = key) => setView((v) => ({ filter: '', show: 'all', open: [...v.open.filter((k) => k !== before && k !== key), key], closed: v.closed.filter((f) => !key.startsWith(`${f}/`)), goTo: key }));
 
+  // A request that leaves a version does not keep its tick.
+  const forgetTicks = async (keys: string[]) => {
+
+    const gone = keys.filter((key) => read?.marks[key]);
+
+    if (gone.length) {
+
+      await changeTicks(ws!, ticks, (now) => ({ ...now, ...Object.fromEntries(gone.map((key) => [key, undefined])) }));
+      note([ticks], 'ticks');
+
+    }
+
+  };
+
   const edit = async (plan: EditPlan, decision?: NonNullable<Edit['decision']>) => {
 
     const key = markKey(plan.c), moves = plan.to !== plan.c.folder;
@@ -328,15 +348,21 @@ export function useCandidates({ active, registry, places, messages: { attempt } 
 
     }
 
-    if (moves && read?.marks[key]) {
-
-      await changeTicks(ws!, ticks, (now) => ({ ...now, [key]: undefined }));
-      note([ticks], 'ticks');
-
-    }
-
+    await forgetTicks(moves ? [key] : []);
     await review(false);
     goTo(markKey({ ...plan.c, folder: plan.to }), key);
+
+  };
+
+  // Saves the decisions on several requests together: all of them, or none.
+  const decideAll = async (list: Entry[]) => {
+
+    const plan = await planEdits(ws!, folder, released, list.map(({ c, decision, to }) => ({ c, edit: { decision, to } })));
+    note(await saveEdits(ws!, plan), `decisions on ${list.map((x) => x.c.id).join(', ')}`);
+    setDecidedBy(list[0].decision.who); setEntered(null);
+    await forgetTicks(plan.plans.filter((p) => p.to !== p.c.folder).map((p) => markKey(p.c)));
+    await review(false);
+    notify(`${count(list.length, 'decision')} recorded`);
 
   };
 
@@ -394,7 +420,7 @@ export function useCandidates({ active, registry, places, messages: { attempt } 
   const toCommit = useMemo(() => ({ paths: changed.paths, message: `Change candidates: ${changed.notes.join(', ')}` }), [changed]);
 
   return {
-    folder, busy, report, view, look, setDone, toLand, land, edit, create, unfinished, setUnfinished, isReleased, toCommit,
+    folder, busy, report, view, look, setDone, toLand, land, edit, decideAll, entered, setEntered, create, unfinished, setUnfinished, isReleased, toCommit,
     editing, startText, startNotes, saveEditing, stopEditing: () => setEditing(null),
     groups:    read ? read.groups : undefined,
     marks:     read?.marks ?? {},
@@ -405,8 +431,10 @@ export function useCandidates({ active, registry, places, messages: { attempt } 
     index:     read?.index ?? '',
     notes:     read?.notes ?? {},
     otherBranch: read?.branch ?? null,
-    openFolder:   read?.groups?.find((g) => g.kind === 'open')?.folder ?? 'unassigned',
-    closedFolder: read?.groups?.find((g) => g.kind === 'closed')?.folder ?? 'closed',
+    folders: {                             // the one without a version, and the closed ones
+      open:   read?.groups?.find((g) => g.kind === 'open')?.folder ?? 'unassigned',
+      closed: read?.groups?.find((g) => g.kind === 'closed')?.folder ?? 'closed',
+    },
     me:        firstName(loadGitSettings().name),
     decider:   decidedBy || firstName(loadGitSettings().name),
     change:    (to: Partial<CandidatesView>) => setView((v) => ({ ...v, ...to })),

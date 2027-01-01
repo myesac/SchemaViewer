@@ -14,25 +14,13 @@ import { useState } from 'react';
 import type { Candidates } from '../hooks/use-candidates';
 import { approvalAfter } from '../lib/candidate-files';
 import { INDEX_FILE, rowOf } from '../lib/candidate-index';
-import { decidedStatus, decisionLine, isPending, OUTCOMES, type Decision, type Outcome } from '../lib/candidate-text';
+import { decidedStatus, decisionLine, isPending, type Decision, type Outcome } from '../lib/candidate-text';
 import { sectionOf, type Candidate } from '../lib/candidates';
+import { goesTo, outcomesFor, reasonFor } from '../lib/decisions';
 import { today } from '../lib/registry';
 import { BranchNote } from './CandidateNotes';
 import { Modal } from './Dialogs';
 import { PlainMarkdown } from './PlainMarkdown';
-
-// ── Constants ──────────────────────────────────────────────
-// What has to be explained, and how.
-const REASONS: Record<Outcome, { label: string; needed: boolean }> = {
-  'Approved':              { label: 'Reason or remark (optional)', needed: false },
-  'Approved with changes': { label: 'The changes', needed: true },
-  'Deferred':              { label: 'Why not now', needed: true },
-  'Rejected':              { label: 'Why not', needed: true },
-  'Answered':              { label: 'The answer', needed: true },
-};
-
-// What is in a released schema can only be decided in hindsight.
-const AFTERWARDS: Outcome[] = ['Approved', 'Approved with changes', 'Answered'];
 
 // ── Dialog ─────────────────────────────────────────────────
 export function DecideDialog({ c, cand, onClose }: { c: Candidate; cand: Candidates; onClose(): void }) {
@@ -45,11 +33,9 @@ export function DecideDialog({ c, cand, onClose }: { c: Candidate; cand: Candida
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  // A release has only approved requests, so the others leave it, unless it is released already.
-  const released = cand.isReleased(c);
-  const goes = released ? c.folder : outcome === 'Deferred' ? cand.openFolder : outcome === 'Rejected' || outcome === 'Answered' ? cand.closedFolder : c.folder;
+  const released = cand.isReleased(c), goes = goesTo(c, outcome, released, cand.folders);
   const moves = goes !== c.folder && !(stays ?? outcome === 'Answered');
-  const { label, needed } = REASONS[outcome];
+  const { label, needed } = reasonFor(outcome);
   const decision: Decision = { outcome, who, on, reason };
   const ready = !!who.trim() && !!on && (!needed || !!reason.trim());
   const row = rowOf(cand.index, `${c.folder}/${c.file}`), approved = row && approvalAfter(row.approved ?? '', decision);
@@ -87,7 +73,7 @@ export function DecideDialog({ c, cand, onClose }: { c: Candidate; cand: Candida
 
               setOutcome(e.target.value as Outcome); setStays(null);
 
-            }}>{(released ? AFTERWARDS : OUTCOMES).map((o) => <option key={o}>{o}</option>)}</select>
+            }}>{outcomesFor(released).map((o) => <option key={o}>{o}</option>)}</select>
           </label>
           <label>Decided by<input value={who} required disabled={busy} placeholder="e.g. Mark" onChange={(e) => setWho(e.target.value)} /></label>
           <label>Date<input type="date" value={on} required disabled={busy} onChange={(e) => setOn(e.target.value)} /></label>

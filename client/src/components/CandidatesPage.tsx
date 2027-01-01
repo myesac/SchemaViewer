@@ -11,7 +11,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, FolderOpen, ListRestart, Plus, Printer, Search } from 'lucide-react';
+import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, FolderOpen, Gavel, ListRestart, PencilLine, Plus, Printer, Search } from 'lucide-react';
 import type { Candidates, CandidatesView } from '../hooks/use-candidates';
 import type { RegistryState } from '../hooks/use-registry';
 import type { Finding } from '../lib/candidate-check';
@@ -26,8 +26,10 @@ import type { Workspace } from '../lib/workspace';
 import { BranchNote } from './CandidateNotes';
 import { CommitBox } from './CommitBox';
 import { DecideDialog } from './DecideDialog';
+import { DecisionsDialog } from './DecisionsDialog';
 import { EditTextDialog } from './EditTextDialog';
 import { LandDialog } from './LandDialog';
+import { MenuButton } from './MenuButton';
 import { MoveDialog } from './MoveDialog';
 import { NewRequestDialog } from './NewRequestDialog';
 import { PlainMarkdown } from './PlainMarkdown';
@@ -55,7 +57,7 @@ export function CandidatesPage(p: Props) {
 
   const { cand, root } = p;
   const [making, setMaking] = useState(false);
-  const [reviewing, setReviewing] = useState(false);
+  const [reviewing, setReviewing] = useState<'print' | 'enter' | null>(null);
 
   return (
     <main className="start top">
@@ -65,14 +67,18 @@ export function CandidatesPage(p: Props) {
           {!!cand.groups?.length && (
             <div className="btn-row">
               <button disabled={cand.busy} title="Makes a change request with the next free number" onClick={() => setMaking(true)}><Plus size={14} /> New SCR…</button>
-              <button disabled={cand.busy} title="Prints the change requests that are not decided yet" onClick={() => setReviewing(true)}><Printer size={14} /> Steering Review…</button>
+              <MenuButton label="Steering Review" title="The change requests that are not decided yet" icon={<Gavel size={14} />} disabled={cand.busy} sections={[[
+                { label: 'Print the open requests…', icon: <Printer size={14} />, run: () => setReviewing('print') },
+                { label: 'Enter the decisions…', icon: <PencilLine size={14} />, run: () => setReviewing('enter') },
+              ]]} />
               <button disabled={cand.busy} title="Checks every request again, also the completed ones" onClick={cand.fullReview}><ListRestart size={14} /> Full Review</button>
             </div>
           )}
         </div>
         {root.ws && root.ready && cand.groups?.length ? <List {...p} groups={cand.groups} /> : <Gate {...p} />}
         {making && <NewRequestDialog cand={cand} onClose={() => setMaking(false)} />}
-        {reviewing && <ReviewDialog cand={cand} onClose={() => setReviewing(false)} />}
+        {reviewing === 'print' && <ReviewDialog cand={cand} onClose={() => setReviewing(null)} />}
+        {reviewing === 'enter' && <DecisionsDialog cand={cand} onClose={() => setReviewing(null)} />}
       </div>
     </main>
   );
