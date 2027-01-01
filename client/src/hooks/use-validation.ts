@@ -14,7 +14,8 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { decodePointer } from '../lib/json-paths';
 import { configureJson } from '../lib/monaco';
-import { findSampleLists, guessList } from '../lib/sample-lists';
+import { propertyNames } from '../lib/find-entries';
+import { findSampleLists, listFor, withAlike } from '../lib/sample-lists';
 import { groupProblems } from '../lib/problem-groups';
 import { nodeForPath } from '../lib/schema-model';
 import { typedPath } from '../lib/schema-paths';
@@ -58,13 +59,21 @@ export function useValidation(initial: Session, docs: Documents, schema: Schema,
 
   // The lists in the data, and the one being checked if this data has it.
   const settledData = useDeferredValue(dataText);
-  const { lists, dataValue } = useMemo(() => {
+  const { plainLists, dataValue } = useMemo(() => {
 
     const d = parseJson(settledData);
-    return { lists: d.errors.length ? [] : findSampleLists(d.value), dataValue: d.value };
+    return d.errors.length ? { plainLists: [], dataValue: undefined } : { plainLists: findSampleLists(d.value), dataValue: d.value };
 
   }, [settledData]);
-  const listId = useMemo(() => chosenList ?? guessList(value, dataValue, lists), [chosenList, value, dataValue, lists]);
+  // Only the names at the top of the schema matter here, and those seldom change while typing.
+  const names = JSON.stringify(propertyNames(value));
+  const { lists, listId } = useMemo(() => {
+
+    const top = { properties: Object.fromEntries((JSON.parse(names) as string[]).map((k) => [k, true])) };
+    const all = withAlike(top, dataValue, plainLists);
+    return { lists: all, listId: listFor(chosenList, top, dataValue, all) };
+
+  }, [names, dataValue, plainLists, chosenList]);
   const list = lists.find((l) => l.id === listId);
   // Suggestions in the Data panel need a schema for the whole document.
   const hints = syntaxOk && !list ? parsed : null;
@@ -104,7 +113,7 @@ export function useValidation(initial: Session, docs: Documents, schema: Schema,
   }, [current, open]);
 
   const groups = useMemo(() => groupProblems(result.dataProblems), [result.dataProblems]);
-  const listName = list?.label.replace(/^(Inner array|Each entry in): /, '').replace(/^Top-level array$/, 'the top-level array');
+  const listName = list?.spread ? undefined : list?.label.replace(/^(Inner array|Each entry in): /, '').replace(/^Top-level array$/, 'the top-level array');
 
   // Problems mapped onto tree nodes, so the design view can flag them.
   const marks = useMemo(() => {

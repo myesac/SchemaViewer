@@ -8,7 +8,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { findSampleLists, guessList, listEntries } from '../sample-lists';
+import { findSampleLists, guessList, listEntries, listFor, withAlike } from '../sample-lists';
 import { isEmptySchema, loadSession, nothingOpen, rememberedList, rememberList, saveSession } from '../session';
 import { validateAll } from '../validator';
 
@@ -51,6 +51,88 @@ describe('guessList', () => {
     expect(guess('prospect', 'risks', 'fleet')).toBe(airlines);
     expect(guess('lastRun', 'airlines')).toBe('');
     expect(guess('something', 'else')).toBe('');
+
+  });
+
+});
+
+describe('entries at any depth', () => {
+
+  const names = { properties: { airline_id: {}, definition_name: {}, sections: {} } };
+  const def = (airline_id: string, more = {}) => ({ airline_id, definition_name: 'x', sections: {}, ...more });
+  const store = {
+    ACA: { Definitions: { 'ACA-Main': def('ACA') }, Releases: { 'ACA-Main_v1': def('ACA') } },
+    FBU: { Definitions: { Main: def('FBU'), Other: def('FBU') }, notes: [def('FBU', { id: 'N1' }), def('FBU')] },
+    FWI: { Definitions: { Main: def('FWI') } },
+    lastRun: 'x',
+  };
+  const listsOf = (v: unknown, s: unknown = names) => withAlike(s, v, findSampleLists(v));
+  const pick = (v: unknown, chosen?: string, s: unknown = names) => listsOf(v, s).find((l) => l.id === listFor(chosen, s, v, listsOf(v, s)));
+
+  it('finds them all, without the published releases, and gives each its own name', () => {
+
+    const list = pick(store)!;
+    expect(list).toMatchObject({ label: 'Each entry like the schema, without 1 published release', spread: { releases: 1 } });
+    expect(listEntries(store, list.id).map((e) => e.name)).toEqual(['ACA › Definitions › ACA-Main', 'FBU › Definitions › Main', 'FBU › Definitions › Other', 'FBU › notes › N1', 'FBU › notes › item 2', 'FWI › Definitions › Main']);
+    expect(listEntries(store, list.id).map((e) => e.value)).toEqual(list.samples);
+    expect(listEntries(store, list.id)[3].path).toEqual(['FBU', 'notes', '0']);
+
+  });
+
+  it('gives names that are as short as they can be', () => {
+
+    const named = (v: unknown) => listEntries(v, pick(v)!.id).map((e) => e.name);
+    expect(named({ ACA: { Definitions: { 'ACA-Main': def('ACA') } }, FBU: { Definitions: { 'FBU-Main': def('FBU') } } })).toEqual(['ACA-Main', 'FBU-Main']);
+    expect(named({ ACA: { Definitions: { Main: def('ACA') } }, FBU: { Definitions: { Main: def('FBU') } } })).toEqual(['ACA › Main', 'FBU › Main']);
+    expect(named({ offers: { aal: [def('', { id: 1 }), def('', { id: 2 })], baw: [def('', { id: 1 })] } })).toEqual(['aal › 1', 'aal › 2', 'baw › 1']);
+    expect(named({ offers: { aal: [def('', { id: 1 }), def('', { id: 1 })], baw: [def('')] } })).toEqual(['offers › aal › item 1', 'offers › aal › item 2', 'offers › baw › item 1']);
+
+  });
+
+  it('finds a single one, and releases when there is nothing else', () => {
+
+    expect(pick({ ACA: { Definitions: { Main: def('ACA') } } })?.samples).toHaveLength(1);
+    expect(pick({ ACA: { Releases: { v1: def('ACA') } }, FBU: { Releases: { v1: def('FBU'), v2: def('FBU') } } })).toMatchObject({ label: 'Each entry like the schema', samples: { length: 3 } });
+
+  });
+
+  it('is not used when the whole document or one list is enough', () => {
+
+    expect(listsOf(def('ACA')).some((l) => l.spread)).toBe(false);
+    expect(pick({ ACA: def('ACA'), FBU: def('FBU') })?.id).toBe('[1]');
+    expect(pick([def('ACA'), def('FBU')])?.id).toBe('[0]');
+    expect(pick({ a: 1 })).toBeUndefined();
+    expect(pick(store, undefined, {})).toBeUndefined();
+
+  });
+
+  it('never leaves out entries that a list has', () => {
+
+    // The third one is hardly like the schema, but it stands beside two that are.
+    const v = { airlines: { ACA: def('ACA'), FBU: def('FBU'), FWI: { a: 1 } }, template: { empty: def('') } };
+    expect(listEntries(v, pick(v)!.id).map((e) => e.name)).toEqual(['ACA', 'FBU', 'FWI', 'empty']);
+    // Only together do these have the properties of the schema.
+    const sparse = { airlines: { ACA: { airline_id: 1 }, FBU: { sections: 1 }, FWI: def('FWI') }, template: { empty: def('') } };
+    expect(listsOf(sparse).some((l) => l.spread)).toBe(true);
+    expect(pick(sparse)?.id).toBe('["airlines",1]');
+
+  });
+
+  it('uses the chosen list only when the data has it', () => {
+
+    expect(listFor('', names, store, listsOf(store))).toBe('');
+    expect(pick(store, '["airlines",1]')?.spread).toBeTruthy();
+    expect(pick(store, '["FBU","Definitions",1]')?.samples).toHaveLength(2);
+    expect(pick(store, JSON.stringify({ like: ['older', 'names'] }))?.spread).toBeTruthy();
+    expect(pick([def('ACA'), def('FBU')], JSON.stringify({ like: ['older'] }))?.id).toBe('[0]');
+
+  });
+
+  it('reports errors by these names', () => {
+
+    const r = validateAll(JSON.stringify({ properties: { ...names.properties, definition_name: { const: 'x' }, airline_id: { enum: ['ACA', 'FBU'] } } }), JSON.stringify(store), '2020-12', undefined, undefined, pick(store)!.id);
+    expect(r.entries).toEqual({ total: 6, invalid: 1, wrong: ['FWI › Definitions › Main'] });
+    expect(r.dataProblems[0].path).toBe('/FWI/Definitions/Main/airline_id');
 
   });
 

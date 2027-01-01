@@ -11,18 +11,23 @@
 //   • ListEntry                    → interface
 //   • findSampleLists()            → SampleList[]
 //   • listEntries()                → ListEntry[]
+//   • withAlike()                  → SampleList[]
 //   • guessList()                  → string
+//   • listFor()                    → string
 // ----------------------------------------------------------------------------------
 
-// ── Types ──────────────────────────────────────────────────
 // ── Imports ─────────────────────────────────────────────
+import { findAlike, propertyNames, withoutReleases } from './find-entries';
 import { isObj, type Obj } from './schema-model';
+
+// ── Types ──────────────────────────────────────────────────
 
 // An array, or an object of similar entries, that can be used as the list of samples.
 export interface SampleList {
-  id:      string;               // the path to the entries, as JSON; see listEntries()
+  id:      string;               // the path to the entries, or the names of their properties, as JSON; see listEntries()
   label:   string;
   samples: unknown[];
+  spread?: { all: Set<unknown>; releases: number };      // entries at any depth: also those left out, and how many published releases those are
 }
 
 export interface ListEntry {
@@ -184,12 +189,36 @@ export function findSampleLists(value: unknown): SampleList[] {
 }
 
 //
+// The same lists, with one more when the entries of this schema are not together in one of them: those at
+// any depth, as in {"ACA": {"Definitions": {"ACA-Main": {…}}}}. Published releases are left out of it.
+//
+export function withAlike(schema: unknown, value: unknown, lists: SampleList[]): SampleList[] {
+
+  const names = propertyNames(schema), all = findAlike(value, [names]), use = withoutReleases(all), releases = all.length - use.length;
+
+  if (!all.length || !all[0].path.length || lists.some((l) => {
+
+    const has = new Set(l.samples);
+    return use.every((f) => has.has(f.value));
+
+  })) {
+
+    return lists;
+
+  }
+
+  return [{ id: JSON.stringify({ like: names }), samples: use.map((f) => f.value), spread: { all: new Set(all.map((f) => f.value)), releases },
+    label: `Each entry like the schema${releases ? `, without ${releases} published ${releases === 1 ? 'release' : 'releases'}` : ''}` }, ...lists];
+
+}
+
+//
 // Which list a schema most likely describes an entry of, from the property names they share.
 // @returns {string} - a list id, or '' for the whole document
 //
 export function guessList(schema: unknown, value: unknown, lists: SampleList[]): string {
 
-  const wanted = isObj(schema) && isObj(schema.properties) ? Object.keys(schema.properties) : [];
+  const wanted = propertyNames(schema);
 
   if (!wanted.length) {
 
@@ -208,7 +237,9 @@ export function guessList(schema: unknown, value: unknown, lists: SampleList[]):
   const keysOf = (values: unknown[]) => new Set(values.slice(0, 50).flatMap((v) => (isObj(v) ? Object.keys(v) : [])));
   let best = { id: '', score: Math.max(0.5, score(keysOf([value]))) };
 
-  for (const l of lists) {
+  const any = lists.find((l) => l.spread);
+
+  for (const l of lists.filter((x) => x !== any)) {
 
     const s = score(keysOf(l.samples));
 
@@ -220,11 +251,41 @@ export function guessList(schema: unknown, value: unknown, lists: SampleList[]):
 
   }
 
-  return best.id;
+  // Entries at any depth, unless a plain list has more: nothing may be left out without a word.
+  const plain = lists.find((l) => l.id === best.id);
+  return any && (!plain || plain.samples.every((x) => any.spread!.all.has(x))) ? any.id : best.id;
+
+}
+
+//
+// The list to check: the chosen one if this data has it, else the best guess.
+//
+export function listFor(chosen: string | undefined, schema: unknown, value: unknown, lists: SampleList[]): string {
+
+  // Entries at any depth were chosen with the names of a schema that may have changed since.
+  const id = chosen?.startsWith('{') ? lists.find((l) => l.spread)?.id : chosen;
+  return id === '' || (id && listEntries(value, id).length) ? id : guessList(schema, value, lists);
 
 }
 
 // ── Entries ────────────────────────────────────────────────
+//
+// The entries of a document by the names of their properties. Errors are shown by name, so the names have
+// to differ: when two are the same, all get the keys before them that tell them apart, e.g. "FBU › Main".
+//
+function alikeEntries(value: unknown, names: string[]): ListEntry[] {
+
+  // The document itself is not an entry of it.
+  const found = withoutReleases(findAlike(value, [names])).filter((f) => f.path.length);
+  const isItem = (step: string) => /^\d+$/.test(step), differ = (all: string[]) => new Set(all).size === all.length;
+  const tells = (i: number) => found.some((f) => f.path[i] !== found[0].path[i]);
+  const own = found.map(({ path, value: v }) => (isItem(path.at(-1)!) ? itemName(v, Number(path.at(-1))) : path.at(-1)!));
+  const longer = own.map((name, n) => [...found[n].path.slice(0, -1).filter((_, i) => tells(i)), name].join(' › '));
+  const shown = differ(own) ? own : differ(longer) ? longer : found.map((f) => f.path.map((s) => (isItem(s) ? `item ${Number(s) + 1}` : s)).join(' › '));
+  return found.map((f, i) => ({ path: f.path, name: shown[i], value: f.value }));
+
+}
+
 //
 // The entries of a list, with their paths and names. Entries of a list inside another
 // list are named after both, e.g. "ACA › item 3".
@@ -232,15 +293,21 @@ export function guessList(schema: unknown, value: unknown, lists: SampleList[]):
 //
 export function listEntries(value: unknown, id: string): ListEntry[] {
 
-  let steps: Step[];
+  let steps: Step[] | { like: string[] };
 
   try {
 
-    steps = JSON.parse(id) as Step[];
+    steps = JSON.parse(id) as typeof steps;
 
   } catch {
 
     return [];
+
+  }
+
+  if (!Array.isArray(steps)) {
+
+    return Array.isArray(steps?.like) ? alikeEntries(value, steps.like) : [];
 
   }
 

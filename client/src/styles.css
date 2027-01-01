@@ -3817,6 +3817,11 @@ button.small {
     min-width: 0;
 }
 
+.cause-row .problem-cause:hover code,
+.cause-row .problem-cause:hover .who {
+    color: var(--text);
+}
+
 .cause-row .fix {
     flex: none;
 }

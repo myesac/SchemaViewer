@@ -535,9 +535,10 @@ export default function App() {
         initial={docs.schema.path ?? (docs.schema.from && docs.schema.from === air.main ? air.suggestedPath() : docs.schema.name === 'Untitled' ? '' : docs.schema.name.replace(/\s+/g, '-').toLowerCase())}
         onSave={async (path, ws) => {
 
-          if (await docs.saveAs('schema', path, ws)) {
+          // Only what was chosen: a guess is made again for each file.
+          if (await docs.saveAs('schema', path, ws) && docs.chosenList !== undefined) {
 
-            rememberList(path, listId);
+            rememberList(path, docs.chosenList);
 
           }
 
@@ -577,7 +578,13 @@ export default function App() {
             : result.dataValid ? 'The open data is valid' : `The open data has ${count(result.dataErrors, 'error')}` }}
         release={air.release} onPromoted={(id, name) => {
 
-          rememberList(`registry:${id}`, listId); air.onReleased(name);
+          if (docs.chosenList !== undefined) {
+
+            rememberList(`registry:${id}`, docs.chosenList);
+
+          }
+
+          air.onReleased(name);
 
         }} onOpenRegistry={() => openRegistry()} onClose={() => setDialog(null)} />}
       {migrating && <MigrateDialog value={schema.parsed} from={docs.draft} initialTo={migrating.to} onClose={() => setMigrating(null)}

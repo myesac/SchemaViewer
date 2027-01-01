@@ -19,8 +19,9 @@ import type { SchemaToCheck } from './airline-files';
 import type { DataFile } from './check-files';
 import { schemaTrouble } from './check-files';
 import { compareResults, groupRows, rowsOf, type ResultRow } from './compare-results';
+import { findAlike, isRelease, propertyNames } from './find-entries';
 import { isVersion, versionBefore } from './registry';
-import { isObj, type Obj } from './schema-model';
+import type { Obj } from './schema-model';
 import { fileName } from './text';
 import { parseJson, validateAll } from './validator';
 
@@ -65,67 +66,34 @@ export interface Impact {
 }
 
 // ── Constants ──────────────────────────────────────────────
-// How much of the names of two objects has to be the same to call them alike.
-const ALIKE = 0.5;
-const MAX_DEPTH = 10;
-const RELEASES = /^releases$/i;
 const VERSION_KEY = /schema_version$/i;
-const ITEM = /^item \d+$/;              // what an item of a list is called
 const PART = '\u0000';
 
 // ── Finding definitions ────────────────────────────────────
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
 //
-// Every object in a file that looks like what the schemas describe, however deep it is: the whole file,
-// an item of a list, or something like {"ACA": {"Definitions": {"ACA-Main": {…}}}}.
+// Every object in a file that looks like what the schemas describe, however deep it is.
 // @param shapes - the properties at the top of each schema
 //
 export function findDefinitions(value: unknown, file: string, shapes: string[][]): Definition[] {
 
-  const out: Definition[] = [], folders = file.split('/').slice(0, -1);
+  const folders = file.split('/').slice(0, -1);
 
-  const fits = (o: Obj) => {
+  return findAlike(value, shapes).map(({ path, value: v }): Definition => {
 
-    const keys = Object.keys(o);
-    return shapes.some((wanted) => {
+    const last = path.at(-1), item = last === undefined || !/^\d+$/.test(last) ? '' : `item ${Number(last) + 1}`;
+    const key = item || (last ?? fileName(file).replace(/\.json$/i, '')), top = path[0] ?? key;
+    return {
+      // The tool that stores the definitions adds things of its own, such as "_assets", which no schema knows.
+      file, value: Object.fromEntries(Object.entries(v).filter(([k]) => !k.startsWith('_'))),
+      name: text(v.definition_name) || (item && text(v.airline_id)) || key,
+      airline: text(v.airline_id) || text(v.icao) || (/^\d+$/.test(top) ? '' : top.split(/[-_ ]/)[0]),
+      says: Object.entries(v).map(([k, x]) => (VERSION_KEY.test(k) ? text(x) : '')).find(isVersion) ?? '',
+      release: isRelease({ path: [...folders, ...path], value: v }),
+    };
 
-      const shared = wanted.filter((k) => Object.hasOwn(o, k)).length;
-      return shared > 0 && shared / (wanted.length + keys.length - shared) >= ALIKE;
-
-    });
-
-  };
-
-  // The tool that stores the definitions adds things of its own, such as "_assets", which no schema knows.
-  const ownPart = (o: Obj): Obj => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith('_')));
-
-  const walk = (v: unknown, path: string[]) => {
-
-    if (Array.isArray(v) && path.length < MAX_DEPTH) {
-
-      v.forEach((x, i) => walk(x, [...path, `item ${i + 1}`]));
-
-    } else if (isObj(v) && fits(v)) {
-
-      const key = path.at(-1) ?? fileName(file).replace(/\.json$/i, '');
-      out.push({
-        file, value: ownPart(v), name: text(v.definition_name) || (ITEM.test(key) ? text(v.airline_id) || key : key),
-        airline: text(v.airline_id) || text(v.icao) || (ITEM.test(path[0] ?? key) ? '' : (path[0] ?? key).split(/[-_ ]/)[0]),
-        says: Object.entries(v).map(([k, x]) => (VERSION_KEY.test(k) ? text(x) : '')).find(isVersion) ?? '',
-        release: Object.hasOwn(v, 'release_version') || [...folders, ...path].some((x) => RELEASES.test(x)),
-      });
-
-    } else if (isObj(v) && path.length < MAX_DEPTH) {
-
-      Object.entries(v).forEach(([k, x]) => walk(x, [...path, k]));
-
-    }
-
-  };
-
-  walk(value, []);
-  return out;
+  });
 
 }
 
@@ -138,12 +106,7 @@ export function leftOut(skip: string): (airline: string) => boolean {
 }
 
 // ── Checking ───────────────────────────────────────────────
-const shapeOf = (s: SchemaToCheck) => {
-
-  const { value } = parseJson(s.text);
-  return isObj(value) && isObj(value.properties) ? Object.keys(value.properties) : [];
-
-};
+const shapeOf = (s: SchemaToCheck) => propertyNames(parseJson(s.text).value);
 
 //
 // @throws when the new version cannot be used

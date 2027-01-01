@@ -90,7 +90,7 @@ function Choose(p: Props) {
 }
 
 // ── Result ─────────────────────────────────────────────────
-const resultText = (f: FileResult) => f.note ?? (f.entries ? `${f.entries.total - f.entries.invalid} of ${f.entries.total} entries match` : f.ok ? 'Matches' : 'Does not match');
+const resultText = (f: FileResult) => f.note ?? (f.entries ? `${f.entries.total - f.entries.invalid} of ${f.entries.total} entries match${f.entries.releases ? ` · ${count(f.entries.releases, 'published release')} not checked` : ''}` : f.ok ? 'Matches' : 'Does not match');
 
 function SinceLast({ since, label, onOpen, onForget }: { since: Since; label(path: string): string; onOpen(path: string): void; onForget(): void }) {
 

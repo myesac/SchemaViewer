@@ -16,7 +16,7 @@ import { fixFor, rowsFor, type Fix } from './fix-all';
 import type { ErrorRow } from './last-results';
 import { groupProblems, type ProblemGroup } from './problem-groups';
 import { exportedErrors, type ExportedFile } from './results-json';
-import { findSampleLists, guessList } from './sample-lists';
+import { findSampleLists, listFor, withAlike } from './sample-lists';
 import { fileName } from './text';
 import { parseJson, validateAll, type Problem, type ValidationResult } from './validator';
 
@@ -33,7 +33,7 @@ export interface FileResult {
   path:    string;
   ok:      boolean;
   errors:  number;
-  entries: { total: number; invalid: number } | null;     // null = the whole file was checked
+  entries: { total: number; invalid: number; releases?: number } | null;     // null = the whole file was checked; releases: how many were left out
   note?:   string;                     // why it could not be checked
 }
 
@@ -74,7 +74,8 @@ export async function checkDataFiles({ files, schema: s, listId }: FilesToCheck,
     await new Promise((r) => setTimeout(r));
 
     const data = parseJson(text).value;
-    const r = validateAll(s.text, text, s.draft, s.externals, s.baseUri, listId ?? guessList(value, data, findSampleLists(data)), Infinity);
+    const lists = withAlike(value, data, findSampleLists(data)), list = listFor(listId, value, data, lists);
+    const r = validateAll(s.text, text, s.draft, s.externals, s.baseUri, list, Infinity);
 
     if (!r.schemaUsable) {
 
@@ -85,7 +86,7 @@ export async function checkDataFiles({ files, schema: s, listId }: FilesToCheck,
     // A problem without a place in the schema is a mistake in the JSON itself.
     const broken = r.dataProblems.some((p) => !p.schemaPath);
     const note = r.dataValid === null ? 'The file is empty' : broken ? 'Not valid JSON' : undefined;
-    results.push({ path, ok: r.dataValid === true, errors: r.dataErrors, entries: r.entries && { total: r.entries.total, invalid: r.entries.invalid }, note });
+    results.push({ path, ok: r.dataValid === true, errors: r.dataErrors, entries: r.entries && { total: r.entries.total, invalid: r.entries.invalid, releases: lists.find((l) => l.id === list)?.spread?.releases }, note });
     const mine = r.dataValid === null ? [{ place: '', problem: note!, line: 1 }] : exportedErrors(r.dataProblems, text);
     exported.push({ file: path, errors: mine });
 

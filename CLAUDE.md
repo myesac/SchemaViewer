@@ -40,8 +40,8 @@ ESLint enforces most of it; run `npm run lint:fix`.
   - `use-recent`: the files used last, for the start page
 - `client/src/lib` has the logic, without React, and its tests in `__tests__`. `fake-folder.ts` there stands in for a folder on disk.
 - `lib/config.ts` has the default folders and repository addresses.
-- `client/images` has the logo of the top bar, one version for dark and one for light mode.
-- The splash screen is in `client/index.html`, so it shows before the app is downloaded. Its pixel font has only the characters it uses: add a glyph before using a new one.
+- `client/images` has the logo of the top bar, one version for dark and one for light mode, and the icon of the browser tab.
+- The splash screen is in `client/index.html`, so it shows before the app is downloaded. Its logo is a small pixel picture in the page itself. Its pixel font has only the characters it uses: add a glyph before using a new one.
 
 ## Easy to get wrong
 - The check runs in a worker, so `result` can belong to an earlier text. Look at `current` or `checking` from `use-validation` before you act on it or call the data valid.
@@ -62,4 +62,5 @@ ESLint enforces most of it; run `npm run lint:fix`.
 - Text in an email goes through `emailHtml()`, which puts the styles on each element, as Outlook ignores others.
 - The words, statuses and columns follow the README in `change-candidates`. A new request uses the template in that README, and `MAIN_BRANCH` is where these files may be changed.
 - Git in the browser cannot read the settings of git on the computer. `withLineEndings()` stands in for `core.autocrlf`; without it a commit rewrites every line of a file with Windows line endings.
+- What a schema describes is found in one place for the editor, the form, **Check data files** and the impact report: `find-entries.ts` (at any depth) and `sample-lists.ts` (lists). A list that has entries the search at any depth would miss goes first, so nothing is left out of a check without a word. Only a list that the user chose is remembered, never a guess.
 - In data files, airlines can be keys (`"AAL": {…}`, also `aal` and `ETD_FFF`) or items with an `icao` property, with other values such as `lastRun` beside them.
