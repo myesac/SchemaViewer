@@ -87,6 +87,33 @@ describe('GitRepo', () => {
 
   });
 
+  it('commits only the lines that changed in a file with Windows line endings', async () => {
+
+    const { r, f } = await repo({ 'a.md': 'one\ntwo\n' });
+    await r.commit(await r.changes(), 'First', me);
+    const config = f.text('.git/config');
+    const write = (text: string) => f.files.set('a.md', { data: new TextEncoder().encode(text), mtime: Date.now() });
+
+    write('one\r\ntwo\r\n');
+    expect(await r.changes()).toEqual([]);
+
+    write('one\r\n2\r\n');
+    expect(await r.changes()).toEqual([{ path: 'a.md', status: 'modified' }]);
+    expect(await r.readAt(await r.commit(await r.changes(['a.md']), 'Second', me), 'a.md')).toBe('one\n2\n');
+    expect([f.text('a.md'), f.text('.git/config')]).toEqual(['one\r\n2\r\n', config]);
+
+  });
+
+  it('leaves the line endings alone when the repository says so', async () => {
+
+    const { r, f } = await repo({ 'a.md': 'one\n' });
+    await git.setConfig({ fs: r.fs, dir: '/', path: 'core.autocrlf', value: false });
+    await r.commit(await r.changes(), 'First', me);
+    f.files.set('a.md', { data: new TextEncoder().encode('one\r\n'), mtime: Date.now() });
+    expect(await r.changes()).toEqual([{ path: 'a.md', status: 'modified' }]);
+
+  });
+
   it('knows whether a commit from GitHub is here already', async () => {
 
     const { r, f } = await repo({ 'a.json': '1' });

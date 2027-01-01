@@ -9,6 +9,7 @@
 //  Exported API:
 //   • FolderFs                     → interface
 //   • folderFs()                   → FolderFs
+//   • withLineEndings()            → FolderFs
 // ----------------------------------------------------------------------------------
 
 // ── Types ──────────────────────────────────────────────────
@@ -273,5 +274,32 @@ export function folderFs(root: FileSystemDirectoryHandle): FolderFs {
   };
 
   return { promises };
+
+}
+
+// ── Line endings ───────────────────────────────────────────
+//
+// On Windows, git usually keeps "\r\n" in the files and "\n" in the repository. That setting
+// (core.autocrlf) is in a file outside the folder, which cannot be read here. Without it every line of
+// a file would count as changed. So it is added to what is read from the configuration, unless the
+// repository says something itself. Only for actions that do not save the configuration.
+//
+export function withLineEndings(fs: FolderFs): FolderFs {
+
+  return { promises: { ...fs.promises, readFile: async (path, opts) => {
+
+    const data = await fs.promises.readFile(path, opts);
+
+    if (parts(path).join('/') !== '.git/config') {
+
+      return data;
+
+    }
+
+    const text = typeof data === 'string' ? data : new TextDecoder().decode(data);
+    const full = /^\s*autocrlf\s*=/mi.test(text) ? text : `${text}\n[core]\n\tautocrlf = true\n`;
+    return typeof data === 'string' ? full : new TextEncoder().encode(full);
+
+  } } };
 
 }

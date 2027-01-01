@@ -19,7 +19,7 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { folderFs, type FolderFs } from './folder-fs';
+import { folderFs, withLineEndings, type FolderFs } from './folder-fs';
 import { DEFAULT_GIT_ROOT, DEFAULT_REPO } from '../config';
 
 // ── Types ──────────────────────────────────────────────────
@@ -171,6 +171,8 @@ function explain(e: unknown): Error {
 export class GitRepo {
   readonly fs: FolderFs;
 
+  private readonly files: FolderFs;          // to compare and commit files
+
   private readonly corsProxy: string;
 
   //
@@ -180,6 +182,7 @@ export class GitRepo {
   constructor(root: FileSystemDirectoryHandle, corsProxy = `${location.origin}/git-proxy`) {
 
     this.fs = folderFs(root);
+    this.files = withLineEndings(this.fs);
     this.corsProxy = corsProxy;
 
   }
@@ -278,7 +281,7 @@ export class GitRepo {
 
     try {
 
-      await git.pull({ fs: this.fs, http, dir: '/', corsProxy: this.corsProxy, singleBranch: true, fastForwardOnly: true,
+      await git.pull({ fs: this.files, http, dir: '/', corsProxy: this.corsProxy, singleBranch: true, fastForwardOnly: true,
         author: s.name && s.email ? this.author(s) : { name: 'Viasat Schema Hub', email: 'schema-explorer@localhost' },
         onAuth: this.auth(s), onProgress: (p) => onProgress?.(p.phase) });
 
@@ -355,7 +358,7 @@ export class GitRepo {
   async changes(paths?: string[]): Promise<GitChange[]> {
 
     const { git } = await lib();
-    const rows = await git.statusMatrix({ fs: this.fs, dir: '/', ...(paths ? { filepaths: paths } : {}) });
+    const rows = await git.statusMatrix({ fs: this.files, dir: '/', ...(paths ? { filepaths: paths } : {}) });
     const out: GitChange[] = [];
 
     for (const [path, head, work] of rows) {
@@ -396,7 +399,7 @@ export class GitRepo {
 
       } else {
 
-        await git.add({ fs: this.fs, dir: '/', filepath: c.path });
+        await git.add({ fs: this.files, dir: '/', filepath: c.path });
 
       }
 
