@@ -4934,6 +4934,10 @@ button.link:hover:not(:disabled) {
     color: var(--muted);
 }
 
+.pages button:hover:not(:disabled) {
+    color: var(--text);
+}
+
 .pages button.on {
     background: var(--raised);
     color: var(--text);
