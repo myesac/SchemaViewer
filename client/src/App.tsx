@@ -480,7 +480,7 @@ export default function App() {
       }} onSave={() => docs.save('schema')} onPromote={() => openRegistry('promote')} />}
       {page === 'files' && <CheckFilesPage {...folderProps} several={several} schemaFolder={schemaFolder} onBack={openStart} unsaved={docs.dirty.schema ? listKey(docs.schema) : undefined}
         onOpen={(path, use) => docs.startCheck({ path, name: fileName(path) }, use.value)} />}
-      {page === 'candidates' && <CandidatesPage cand={cand} root={registry} suggest={suggestRegistry} onSettings={() => setDialog('settings')} onShow={showInSchema} />}
+      {page === 'candidates' && <CandidatesPage cand={cand} root={registry} suggest={suggestRegistry} data={folderProps} onSettings={() => setDialog('settings')} onShow={showInSchema} />}
       {registrySeen.current && <RegistryPage reg={registry} suggest={suggestRegistry} active={page === 'registry'} theme={theme} onDirty={setRegistryDirty} onOpenVersion={docs.openVersion}
         confirm={async (title, message, confirmLabel) => await askUser({ title, message, confirmLabel, danger: true }) === 'confirm'} />}
       <div className="body" style={page === 'work' ? undefined : { display: 'none' }}>

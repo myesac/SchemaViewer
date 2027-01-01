@@ -15,16 +15,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { schemaOptions, type SchemaChoice } from '../components/StartPage';
 import type { SchemaToCheck } from '../lib/airline-files';
 import type { FilesCheck, FilesToCheck } from '../lib/check-files';
-import { detectDraft } from '../lib/drafts';
 import { saveLocalFile } from '../lib/files';
 import { applyFixes, type Change } from '../lib/fix-all';
 import { loadLast, saveLast, tickedAgain } from '../lib/last-files';
 import { changesSince, forgetResults, loadResults, saveResults, withResults, type LastResults, type Since } from '../lib/last-results';
-import { baseUriFor, loadExternals } from '../lib/refs';
 import { exportName, exportText, type ExportKind } from '../lib/results-json';
+import { schemaToCheck } from '../lib/schema-to-check';
 import { rememberedList } from '../lib/session';
 import { count, plain } from '../lib/text';
-import { parseJson } from '../lib/validator';
 import { runWorker } from '../lib/worker-run';
 import { writeTexts, type TextChange } from '../lib/write-texts';
 import type { Workspace, WorkspaceFile } from '../lib/workspace';
@@ -77,8 +75,7 @@ export function useCheckFiles({ workspace, files: inFolder, registry, schemaFold
 
     const path = 'file' in choice ? choice.file.path : undefined, from = 'file' in choice && choice.from ? choice.from.ws : ws;
     const text = plain('file' in choice ? await from.read(choice.file.path) : await registry.ws!.read(registry.file!.root + choice.version.source_path));
-    const { value } = parseJson(text), baseUri = baseUriFor(value, path);
-    return { text, baseUri, draft: detectDraft(value) ?? docs.draft, externals: await loadExternals(value, baseUri, from) };
+    return schemaToCheck(text, path, from, docs.draft);
 
   };
 

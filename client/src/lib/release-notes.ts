@@ -10,6 +10,7 @@
 //   • NOTES_FILE                   → string
 //   • NotesFor                     → interface
 //   • releaseNotes()               → string
+//   • titleOf()                    → string
 //   • releasedAs()                 → what the catalog says about a released version, for the notes
 // ----------------------------------------------------------------------------------
 
@@ -39,6 +40,9 @@ export interface NotesFor {
 export const NOTES_FILE = 'RELEASE-NOTES.md';
 
 // ── The release ────────────────────────────────────────────
+// What the schema in a folder is called, for people.
+export const titleOf = (catalog: Catalog | undefined, folder: string) => catalog?.schemas.find((s) => s.versions.some((v) => v.source_path?.startsWith(`${folder}/`)))?.title || 'Schema';
+
 //
 // For notes that are written after the release. What the catalog does not say stays to be written.
 // @param folder - the folder with the released schemas, as the catalog writes it
@@ -48,7 +52,7 @@ export function releasedAs(catalog: Catalog, folder: string, version: string, al
 
   const s = catalog.schemas.find((x) => x.versions.some((v) => v.version === version && v.source_path?.startsWith(`${joinPath(folder, version)}/`))), v = s?.versions.find((x) => x.version === version);
   return {
-    title: s?.title || 'Schema', version, previous: versionBefore(s?.versions.map((x) => x.version) ?? all, version),
+    title: s?.title || titleOf(catalog, folder), version, previous: versionBefore(s?.versions.map((x) => x.version) ?? all, version),
     released: v?.released || '<the date, like 2027-01-31>', breaking: v?.breaking ?? version.endsWith('.0.0'), url: v?.url ?? '',
   };
 

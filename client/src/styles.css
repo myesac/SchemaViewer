@@ -915,6 +915,61 @@ input {
     text-align: left;
 }
 
+/* ── Impact report ────────────────────────────────────── */
+.tool-body.impact,
+.impact-choose {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+}
+
+.impact-choose p {
+    margin: 0;
+}
+
+.impact-files {
+    display: grid;
+    min-height: 120px;
+    overflow: auto;
+}
+
+.impact-skip {
+    display: grid;
+    gap: 4px;
+    max-width: 420px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.impact-report {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 4px 14px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.impact-report .plain-md {
+    max-width: none;
+}
+
+.impact-report th,
+.impact-report td:last-child {
+    white-space: nowrap;
+}
+
+.impact-choose .actions {
+    margin-top: auto;
+}
+
+.impact .actions .hint {
+    flex: 1;
+    text-align: left;
+}
+
 /* ── Editing a text ───────────────────────────────────── */
 .tool-body.edit-text {
     flex: 1;
@@ -3824,6 +3879,10 @@ button.small {
 
 .cand-group h2 .hint {
     font-weight: 400;
+}
+
+.cand-group h2 button:hover .hint {
+    color: var(--text);
 }
 
 .cand-group > ul {

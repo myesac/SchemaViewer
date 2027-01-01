@@ -26,7 +26,7 @@ import type { Entry } from '../lib/decisions';
 import { GitRepo, loadGitSettings } from '../lib/git/git';
 import { joinPath, type Places } from '../lib/places';
 import { isVersion, today } from '../lib/registry';
-import { NOTES_FILE, releasedAs, releaseNotes } from '../lib/release-notes';
+import { NOTES_FILE, releasedAs, releaseNotes, titleOf } from '../lib/release-notes';
 import { count } from '../lib/text';
 import { gapsIn } from '../lib/text-gaps';
 import type { Workspace } from '../lib/workspace';
@@ -431,14 +431,35 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
 
   };
 
+  //
+  // Saves an impact report beside the requests of a version. It never replaces an earlier one.
+  // @returns the name of the file
+  //
+  const saveReport = async (version: string, text: string) => {
+
+    const names = ['impact-report.md', `impact-report-${today()}.md`], dir = joinPath(folder, version), there = new Set(await ws!.list(dir));
+
+    for (let i = 2; there.has(names.at(-1)!); i++) {
+
+      names.push(`impact-report-${today()}-${i}.md`);
+
+    }
+
+    const name = names.find((n) => !there.has(n))!;
+    await ws!.write(joinPath(dir, name), text);
+    note([joinPath(dir, name)], `impact report of ${version}`);
+    return name;
+
+  };
+
   // It is in a schema that is released, so it cannot leave its version any more.
   const isReleased = (c: Candidate) => /^landed\b/i.test(c.status) || (!!read?.marks[markKey(c)]?.done && read.schemas[c.folder]?.draft === false);
 
   const toCommit = useMemo(() => ({ paths: changed.paths, message: `Change candidates: ${changed.notes.join(', ')}` }), [changed]);
 
   return {
-    folder, busy, report, view, look, setDone, toLand, land, edit, decideAll, entered, setEntered, create, unfinished, setUnfinished, isReleased, toCommit,
-    editing, startText, startNotes, forNotes, draftNotes, saveEditing, stopEditing: () => setEditing(null),
+    folder, released, busy, report, view, look, setDone, toLand, land, edit, decideAll, entered, setEntered, create, unfinished, setUnfinished, isReleased, toCommit,
+    editing, startText, startNotes, forNotes, draftNotes, saveReport, saveEditing, stopEditing: () => setEditing(null),
     groups:    read ? read.groups : undefined,
     marks:     read?.marks ?? {},
     findings:  read?.findings ?? {},
@@ -447,6 +468,8 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
     blocked:   read?.blocked ?? '',
     index:     read?.index ?? '',
     notes:     read?.notes ?? {},
+    releasedVersions: read?.released ?? [],
+    schemaTitle: titleOf(file?.catalog, places.released),
     otherBranch: read?.branch ?? null,
     folders: {                             // the one without a version, and the closed ones
       open:   read?.groups?.find((g) => g.kind === 'open')?.folder ?? 'unassigned',

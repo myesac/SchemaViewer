@@ -33,6 +33,7 @@ ESLint enforces most of it; run `npm run lint:fix`.
   - `use-places`: the folders in the root folder (the one of the registry) that can be chosen in the settings
   - `use-candidates`: the Candidates page; which change requests (SCR files) are in the schema of their version, and the ticks, statuses, moves, decisions, texts, release notes and new requests that it saves
   - `use-release-requests`: the change requests of the version that is being promoted, and those that are not in the schema yet or not approved
+  - `use-impact`: the impact report of a version, while its window is open
   - `use-schema-folder`: the folder the schemas to check with come from. A schema that is not in the open folder has `outside` instead of `path`
   - `use-data-history`: undo and redo in the form
   - `use-recent`: the files used last, for the start page
@@ -44,7 +45,7 @@ ESLint enforces most of it; run `npm run lint:fix`.
 ## Easy to get wrong
 - The check runs in a worker, so `result` can belong to an earlier text. Look at `current` or `checking` from `use-validation` before you act on it or call the data valid.
 - Autosave starts again whenever a value of the session changes. Objects in the session have to stay the same between renders (`useMemo`), or saving is delayed.
-- Preparing a very large schema can take many seconds. Do it in a worker (`validator.worker.ts`, `airline-check.worker.ts`, `check-files.worker.ts`, `optimiser.worker.ts`), never on the page.
+- Preparing a very large schema can take many seconds. Do it in a worker (`validator.worker.ts`, `airline-check.worker.ts`, `check-files.worker.ts`, `impact.worker.ts`, `optimiser.worker.ts`), never on the page.
 - ESLint adds blank lines around blocks, which separates an `eslint-disable-next-line` from its line. Put `eslint-disable-line` on the line itself.
 - The Schema Optimiser uses fixed rules, no AI. A change that is on by default must not alter which data is valid; `optimiser-check.ts` tests this before the result can be used.
 - `stateOf()` says what a status means, and `approvalGap()` whether a request is approved (the index counts too). Use these instead of reading a status yourself. A request in a released schema keeps the status Landed.
@@ -54,6 +55,7 @@ ESLint enforces most of it; run `npm run lint:fix`.
 - The ticks are in `applied.json` beside the SCR files, which the team shares through git. Change them only with `changeTicks()`, and write nothing in it that differs from person to person for the same result, or git gets conflicts.
 - The SCR files and their index are changed only after the user saw what changes (`candidate-files.ts`), and everything else in them stays as it is. `candidate-index.ts` has the tables of the index, `candidate-text.ts` the text of one request, `md-links.ts` the links, `text-gaps.ts` what is still to write.
 - Several requests are changed together with `planEdits()` and `saveEdits()`, never one by one: they share the index and link to each other, and all of them are saved or none. `decisions.ts` has the rules for a decision, for one request and for many.
+- The impact report (`impact.ts`) finds definitions at any depth by the names of their properties, and checks each with the version it names, else with the version before. Releases, and top-level names that start with `_`, do not count. A saved report never replaces an earlier one.
 - The words, statuses and columns follow the README in `change-candidates`. A new request uses the template in that README, and `MAIN_BRANCH` is where these files may be changed.
 - Git in the browser cannot read the settings of git on the computer. `withLineEndings()` stands in for `core.autocrlf`; without it a commit rewrites every line of a file with Windows line endings.
 - In data files, airlines can be keys (`"AAL": {…}`, also `aal` and `ETD_FFF`) or items with an `icao` property, with other values such as `lastRun` beside them.

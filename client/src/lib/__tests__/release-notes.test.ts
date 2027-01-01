@@ -64,8 +64,8 @@ describe('the draft of the release notes', () => {
     expect(releasedAs(catalog, 'rel', '2.1.0', [])).toMatchObject({ title: 'Venue', previous: '', breaking: false });
 
     // Not in the catalog: the date is still to write.
-    const unknown = releasedAs(catalog, 'rel', '4.0.0', ['3.1.0', '4.0.0', '3.0.0']);
-    expect(unknown).toMatchObject({ title: 'Schema', previous: '3.1.0', breaking: true });
+    const unknown = releasedAs(catalog, 'rel', '4.0.0', ['3.0.0', '4.0.0', '2.1.0']);
+    expect(unknown).toMatchObject({ title: 'Venue', previous: '3.0.0', breaking: true });
     expect(gapsIn(releaseNotes({ ...base, ...unknown })).length).toBe(gapsIn(releaseNotes(base)).length + 1);
 
   });

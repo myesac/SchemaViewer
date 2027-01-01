@@ -29,18 +29,21 @@ import { CommitBox } from './CommitBox';
 import { DecideDialog } from './DecideDialog';
 import { DecisionsDialog } from './DecisionsDialog';
 import { EditTextDialog } from './EditTextDialog';
+import { ImpactDialog } from './ImpactDialog';
 import { LandDialog } from './LandDialog';
 import { MenuButton } from './MenuButton';
 import { MoveDialog } from './MoveDialog';
 import { NewRequestDialog } from './NewRequestDialog';
 import { PlainMarkdown } from './PlainMarkdown';
 import { ReviewDialog } from './ReviewDialog';
+import type { GateProps } from './StartPage';
 
 // ── Types ──────────────────────────────────────────────────
 interface Props {
   cand:       Candidates;
   root:       RegistryState;
   suggest:    Workspace | null;                    // the open folder, when it can be the root folder
+  data:       GateProps;                           // the folder with the data files
   onSettings(): void;
   onShow(version: string, path: Seg[]): void;      // opens the schema of a version at a place
 }
@@ -126,12 +129,13 @@ function Gate({ cand, root, suggest, onSettings }: Props) {
 }
 
 // ── List ───────────────────────────────────────────────────
-function List({ cand, root, groups, onSettings, onShow }: Props & { groups: CandidateGroup[] }) {
+function List({ cand, root, data, groups, onSettings, onShow }: Props & { groups: CandidateGroup[] }) {
 
   const { view, marks, change, toLand, toCommit } = cand;
   const [landing, setLanding] = useState(false);
   const [moving, setMoving] = useState<Candidate | null>(null);
   const [deciding, setDeciding] = useState<Candidate | null>(null);
+  const [impactOf, setImpactOf] = useState<string | null>(null);          // a version
   const q = view.filter.trim().toLowerCase();
   const isDone = (c: Candidate) => !!marks[markKey(c)]?.done;
   // A draft can still change, so it does not count yet.
@@ -162,11 +166,12 @@ function List({ cand, root, groups, onSettings, onShow }: Props & { groups: Cand
           <option value="done">Applied</option>
         </select></label>
       </div>
-      {shown.map(({ g, items }) => <Group key={g.folder} g={g} items={items} forced={!!q} cand={cand} onShow={onShow} onMove={setMoving} onDecide={setDeciding} />)}
+      {shown.map(({ g, items }) => <Group key={g.folder} g={g} items={items} forced={!!q} cand={cand} onShow={onShow} onMove={setMoving} onDecide={setDeciding} onImpact={() => setImpactOf(g.folder)} />)}
       {!shown.length && <p className="hint">{q ? 'Nothing matches the filter.' : view.show === 'todo' ? 'Everything is applied.' : 'Nothing is applied yet.'}</p>}
       {landing && <LandDialog items={toLand} branch={cand.otherBranch} onSave={cand.land} onClose={() => setLanding(false)} />}
       {moving && <MoveDialog c={moving} cand={cand} onClose={() => setMoving(null)} />}
       {deciding && <DecideDialog c={deciding} cand={cand} onClose={() => setDeciding(null)} />}
+      {impactOf && <ImpactDialog cand={cand} root={root.ws!} version={impactOf} data={data} onClose={() => setImpactOf(null)} />}
       <EditText cand={cand} root={root.ws!.name} />
     </>
   );
@@ -202,10 +207,10 @@ function EditText({ cand, root }: { cand: Candidates; root: string }) {
 }
 
 // @param forced - open, whatever the user chose, because something is searched for
-function Group({ g, items, forced, cand, onShow, onMove, onDecide }: Shared & { g: CandidateGroup; items: Candidate[]; forced: boolean }) {
+function Group({ g, items, forced, cand, onShow, onMove, onDecide, onImpact }: Shared & { g: CandidateGroup; items: Candidate[]; forced: boolean; onImpact(): void }) {
 
   const { closed } = cand.view, open = forced || !closed.includes(g.folder), id = `cand-${g.folder}`;
-  const draft = !!cand.schemas[g.folder]?.draft, forNotes = cand.forNotes(g.folder).length;
+  const draft = !!cand.schemas[g.folder]?.draft;
   const done = g.items.filter((c) => cand.marks[markKey(c)]?.done || (draft && cand.findings[markKey(c)]?.verdict === 'applied')).length;
   const about = g.kind === 'version' ? draft ? `not released yet, ${done} of ${g.items.length} in the draft` : `${done} of ${g.items.length} applied` : g.kind === 'closed' ? `${g.items.length}, added or dropped before` : `${g.items.length} open, not in a schema version yet`;
 
@@ -217,10 +222,25 @@ function Group({ g, items, forced, cand, onShow, onMove, onDecide }: Shared & { 
         </button>
       </h2>
       {open && cand.problems[g.folder] && <p className="hint cand-problem"><CircleAlert size={14} /> {cand.problems[g.folder]}</p>}
-      {open && cand.notes[g.folder] && <p className="cand-note cand-release">{cand.notes[g.folder].draft ? <>The release notes are not complete yet. <button disabled={cand.busy} onClick={() => cand.startNotes(g.folder)}>Edit the release notes…</button></> : <button className="link" disabled={cand.busy} onClick={() => cand.startNotes(g.folder)}>Edit the release notes…</button>}</p>}
-      {open && forNotes > 0 && <p className="cand-note cand-release">There are no release notes for {g.folder} yet. <button disabled={cand.busy} title={`From the ${count(forNotes, 'request')} in this schema. You can change the draft before the file is made.`} onClick={() => cand.draftNotes(g.folder)}>Make a draft…</button></p>}
+      {open && (cand.schemas[g.folder] || cand.notes[g.folder]) && <VersionFiles version={g.folder} cand={cand} onImpact={onImpact} />}
       {open && <ul>{items.map((c) => <Row key={c.id + c.file} c={c} group={g} cand={cand} onShow={onShow} onMove={onMove} onDecide={onDecide} />)}</ul>}
     </section>
+  );
+
+}
+
+// The files that go with a version: its release notes and the impact report.
+function VersionFiles({ version, cand, onImpact }: { version: string; cand: Candidates; onImpact(): void }) {
+
+  const notes = cand.notes[version], forNotes = cand.forNotes(version).length, edit = () => cand.startNotes(version);
+
+  return (
+    <div className="cand-note cand-release">
+      {notes?.draft && <span>The release notes are not complete yet. <button disabled={cand.busy} onClick={edit}>Edit the release notes…</button></span>}
+      {notes && !notes.draft && <button className="link" disabled={cand.busy} onClick={edit}>Edit the release notes…</button>}
+      {forNotes > 0 && <span>There are no release notes for {version} yet. <button disabled={cand.busy} title={`From the ${count(forNotes, 'request')} in this schema. You can change the draft before the file is made.`} onClick={() => cand.draftNotes(version)}>Make a draft…</button></span>}
+      {cand.schemas[version] && <button className="link" disabled={cand.busy} title="Which definitions in your data files get new errors with this version" onClick={onImpact}>Impact report…</button>}
+    </div>
   );
 
 }
