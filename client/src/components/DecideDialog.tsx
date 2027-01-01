@@ -14,7 +14,7 @@ import { useState } from 'react';
 import type { Candidates } from '../hooks/use-candidates';
 import { approvalAfter } from '../lib/candidate-files';
 import { INDEX_FILE, rowOf } from '../lib/candidate-index';
-import { decisionLine, isPending, OUTCOMES, statusAfter, type Decision, type Outcome } from '../lib/candidate-text';
+import { decidedStatus, decisionLine, isPending, OUTCOMES, type Decision, type Outcome } from '../lib/candidate-text';
 import { sectionOf, type Candidate } from '../lib/candidates';
 import { today } from '../lib/registry';
 import { BranchNote } from './CandidateNotes';
@@ -31,6 +31,9 @@ const REASONS: Record<Outcome, { label: string; needed: boolean }> = {
   'Answered':              { label: 'The answer', needed: true },
 };
 
+// What is in a released schema can only be decided in hindsight.
+const AFTERWARDS: Outcome[] = ['Approved', 'Approved with changes', 'Answered'];
+
 // ── Dialog ─────────────────────────────────────────────────
 export function DecideDialog({ c, cand, onClose }: { c: Candidate; cand: Candidates; onClose(): void }) {
 
@@ -42,8 +45,9 @@ export function DecideDialog({ c, cand, onClose }: { c: Candidate; cand: Candida
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  // A release has only approved requests, so the others leave it.
-  const goes = outcome === 'Deferred' ? cand.openFolder : outcome === 'Rejected' || outcome === 'Answered' ? cand.closedFolder : c.folder;
+  // A release has only approved requests, so the others leave it, unless it is released already.
+  const released = cand.isReleased(c);
+  const goes = released ? c.folder : outcome === 'Deferred' ? cand.openFolder : outcome === 'Rejected' || outcome === 'Answered' ? cand.closedFolder : c.folder;
   const moves = goes !== c.folder && !(stays ?? outcome === 'Answered');
   const { label, needed } = REASONS[outcome];
   const decision: Decision = { outcome, who, on, reason };
@@ -76,13 +80,14 @@ export function DecideDialog({ c, cand, onClose }: { c: Candidate; cand: Candida
       }}>
         <BranchNote branch={cand.otherBranch} />
         <p className="move-title">{c.title.replace(/[`*]/g, '')}</p>
+        {released && <p className="hint">It is in schema {c.folder} already, so it stays there.</p>}
         <div className="reg-fields">
           <label className="full">Decision
             <select value={outcome} disabled={busy} onChange={(e) => {
 
               setOutcome(e.target.value as Outcome); setStays(null);
 
-            }}>{OUTCOMES.map((o) => <option key={o}>{o}</option>)}</select>
+            }}>{(released ? AFTERWARDS : OUTCOMES).map((o) => <option key={o}>{o}</option>)}</select>
           </label>
           <label>Decided by<input value={who} required disabled={busy} placeholder="e.g. Mark" onChange={(e) => setWho(e.target.value)} /></label>
           <label>Date<input type="date" value={on} required disabled={busy} onChange={(e) => setOn(e.target.value)} /></label>
@@ -93,7 +98,7 @@ export function DecideDialog({ c, cand, onClose }: { c: Candidate; cand: Candida
           <div className="decide-plan">
             <h3>This is written in the file{isPending(c.text) ? ', in place of “Pending”' : sectionOf(c.text, 'decision') && ', below earlier decisions'}</h3>
             <PlainMarkdown text={decisionLine(decision)} />
-            <p className="hint">Its status becomes “{statusAfter(c.status, outcome)}”.{row ? row.approved !== undefined && approved !== row.approved && ` In ${INDEX_FILE}, the column Approved says “${approved}”.` : ` ${INDEX_FILE} has no row for it.`}</p>
+            <p className="hint">Its status {decidedStatus(c.status, outcome) === c.status.trim() ? 'stays' : 'becomes'} “{decidedStatus(c.status, outcome)}”.{row ? row.approved !== undefined && approved !== row.approved && ` In ${INDEX_FILE}, the column Approved says “${approved}”.` : ` ${INDEX_FILE} has no row for it.`}</p>
           </div>
         )}
         {error && <div className="err-text" role="alert">{error}</div>}

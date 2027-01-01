@@ -4,7 +4,7 @@
 //
 //  Purpose: The changes this app makes to the files of the change requests: the status "Landed" for
 //           those that are in a released schema, another version or status for one of them, the
-//           decision on it, and a new one. The index (README.md) and the links in other files go
+//           decision on it, its text, and a new one. The index (README.md) and the links in other files go
 //           along. Everything else in a file stays as it is, and either all files are changed or none.
 //
 //  Exported API:
@@ -17,6 +17,8 @@
 //   • approvalAfter(), approvalGap() → string
 //   • planEdit()                   → Promise<EditPlan>
 //   • saveEdit()                   → Promise<string[]>
+//   • textProblem(), cellsAfter()  → string, Record<string, string>
+//   • saveText()                   → Promise<string[]>
 //   • nextId()                     → string
 //   • saveNew()                    → Promise<string[]>
 // ----------------------------------------------------------------------------------
@@ -310,6 +312,41 @@ export async function saveEdit(ws: Workspace, { from, path, text, changes }: Edi
   }
 
   return [from, path, ...changes.map((x) => x.path)];
+
+}
+
+// ── The text of a request ──────────────────────────────────
+// Why a text cannot be saved for a request; '' = it can.
+export const textProblem = (c: Candidate, text: string) => (new RegExp(`^# +${c.id}\\b`, 'i').test(/^# .*$/m.exec(text)?.[0] ?? '') ? '' : `The title has to start with “# ${c.id}”.`);
+
+//
+// What changes in the row of the index when the title, the status or another fact in the text does.
+// The index can say these in other words, so what did not change in the text stays as it is there.
+//
+export function cellsAfter(c: Candidate, text: string, index: string): Record<string, string> {
+
+  const now = parseCandidate(text, c.folder, c.file), row = rowOf(index, pathOf(c)) ?? {};
+  const facts = [['status', c.status, now.status], ['priority', c.priority, now.priority], ['breaking?', c.breaking, now.breaking], ['change', c.title, now.title]];
+  return Object.fromEntries(facts.flatMap(([name, was, next]) => (next && next !== was && row[name] !== undefined && row[name] !== next && (name !== 'change' || row[name].replace(/\\\|/g, '|') === was) ? [[name, next]] : [])));
+
+}
+
+//
+// Saves the text a person wrote, and what that changes in the index.
+// @param c - the request as it was when the person started
+// @returns the paths of the files that were changed
+// @throws when a file is no longer what it was, or cannot be written; nothing is changed then
+//
+export async function saveText(ws: Workspace, folder: string, c: Candidate, text: string): Promise<string[]> {
+
+  const indexPath = joinPath(folder, INDEX_FILE), index = await ws.has(indexPath) ? await ws.read(indexPath) : '';
+  const changes = [
+    { path: joinPath(folder, pathOf(c)), before: c.text, after: `${text.trimEnd()}\n` },
+    { path: indexPath, before: index, after: setCells(index, pathOf(c), cellsAfter(c, text, index)) },
+  ].filter((x) => x.before !== x.after);
+
+  await writeTexts(ws, changes);
+  return changes.map((x) => x.path);
 
 }
 

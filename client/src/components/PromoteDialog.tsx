@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, CircleCheck, CircleX, Plane, Rocket } from 'lucide-react';
 import { CommitBox } from './CommitBox';
 import { Modal } from './Dialogs';
+import { EditTextDialog } from './EditTextDialog';
 import { RegistryGate } from './RegistryGate';
 import { ReleaseRequests } from './ReleaseRequests';
 import { SubscribersTable } from './SubscribersTable';
@@ -28,6 +29,7 @@ import type { Doc } from '../lib/session';
 import type { SplitItem } from '../lib/airline-files';
 import { count, fileName } from '../lib/text';
 import type { Workspace } from '../lib/workspace';
+import { writeTexts } from '../lib/write-texts';
 
 // ── Types ──────────────────────────────────────────────────
 interface Props {
@@ -94,6 +96,7 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
   const [error, setError] = useState('');
   const [hasNotes, setHasNotes] = useState(false);              // there are release notes for it already
   const [withNotes, setWithNotes] = useState(true);
+  const [editing, setEditing] = useState<string | null>(null);         // the text of the release notes, as they are on disk
   const [done, setDone] = useState<{ paths: string[]; name: string; notes: string } | null>(null);
 
   const promotion: Promotion = { schema: target, details: { id, title, description, owner, source_path: folder ?? `${id}-schemas` }, version, released, breaking, latest, subscribers };
@@ -173,6 +176,22 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
 
   };
 
+  const openNotes = async () => {
+
+    setError('');
+
+    try {
+
+      setEditing(await reg.ws!.read(done!.notes));
+
+    } catch (e) {
+
+      setError((e as Error).message);
+
+    }
+
+  };
+
   const examplePaths = done?.paths.slice(2).filter((x) => x !== done.notes) ?? [];
 
   if (done && reg.ws) {
@@ -181,9 +200,16 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
       <div className="tool-body">
         <p className="done-line"><CircleCheck size={16} /> {done.name} is in the registry.</p>
         <ul className="promoted">{done.paths.slice(0, 2).map((x) => <li key={x}><code>{reg.ws!.name}/{x}</code></li>)}{examplePaths.length > 0 && <li>{count(examplePaths.length, 'airline file')} in <code>{reg.ws.name}/{examplePaths[0].slice(0, examplePaths[0].lastIndexOf('/'))}</code></li>}{done.notes && <li><code>{reg.ws.name}/{done.notes}</code></li>}</ul>
-        {done.notes && <p className="hint">The release notes are a draft. Open them in a text editor to complete them.</p>}
+        {done.notes && <div className="btn-row"><span className="hint">The release notes are a draft.</span><button onClick={openNotes}>Edit the release notes…</button></div>}
+        {error && <div className="err-text" role="alert">{error}</div>}
         <CommitBox ws={reg.ws} paths={done.paths} suggested={`Promote ${done.name}`} />
         <div className="actions"><button onClick={onOpenRegistry}>Open the registry</button><button onClick={onClose}>Done</button></div>
+        {editing !== null && <EditTextDialog title={`Release notes of ${done.name}`} path={`${reg.ws.name}/${done.notes}`} text={editing} onClose={() => setEditing(null)} onSave={async (text) => {
+
+          await writeTexts(reg.ws!, [{ path: done.notes, before: editing, after: `${text.trimEnd()}\n` }]);
+          setDone({ ...done, paths: [...done.paths] });          // there is something to push again
+
+        }} />}
       </div>
     );
 

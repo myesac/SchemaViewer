@@ -9,12 +9,12 @@
 //   • Summary                      → interface
 //   • summaryHtml()                → string
 //   • summaryName()                → string
-//   • printPage()                  → void
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
 import type { FileResult, FilesCheck } from './check-files';
 import type { Since } from './last-results';
+import { esc, isoDay, pageHtml } from './print-page';
 import { count, fileName } from './text';
 
 // ── Types ──────────────────────────────────────────────────
@@ -33,31 +33,18 @@ const MAX_CAUSES = 7;
 const MAX_FILES = 10;
 
 const STYLE = `
-@page { margin: 14mm; }
-* { box-sizing: border-box; }
-body { margin: 0; font: 10.5pt/1.4 'Segoe UI', system-ui, sans-serif; color: #1a1c23; }
-h1 { margin: 0 0 1mm; font-size: 17pt; }
-h2 { margin: 6mm 0 1.5mm; font-size: 12pt; }
-p { margin: 0; }
-.sub, .more { color: #555a68; }
 .verdict { margin: 5mm 0 4mm; font-size: 13pt; font-weight: 600; }
 .verdict.bad { color: #b3261e; }
 .verdict.ok { color: #1b6e3c; }
 .facts { display: flex; gap: 4mm; }
 .facts div { flex: 1; padding: 2.5mm 3.5mm; border: 1px solid #c9ccd6; border-radius: 2mm; }
 .facts strong { display: block; font-size: 15pt; }
-table { width: 100%; border-collapse: collapse; }
-th, td { padding: 1.2mm 2mm; border-bottom: 1px solid #dcdee5; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-th { font-size: 9pt; color: #555a68; }
 th.n, td.n { width: 28mm; text-align: right; white-space: nowrap; }
-tr { break-inside: avoid; }
 .place { color: #555a68; }
 .more { margin-top: 1.5mm; font-size: 9.5pt; }
 `;
 
 // ── Text ───────────────────────────────────────────────────
-// Names and messages come from files, so nothing in them may become part of the page itself.
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (n: number) => n.toLocaleString('en');
 const when = (t: number) => new Date(t).toLocaleString([], { dateStyle: 'long', timeStyle: 'short' });
 
@@ -80,8 +67,7 @@ const more = (n: number, what: string) => (n > 0 ? `<p class="more">and ${count(
 //
 export function summaryName({ folder, at }: Pick<Summary, 'folder' | 'at'>): string {
 
-  const d = new Date(at), two = (n: number) => String(n).padStart(2, '0');
-  return `Data check ${folder} ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+  return `Data check ${folder} ${isoDay(at)}`;
 
 }
 
@@ -126,37 +112,6 @@ export function summaryHtml(s: Summary): string {
 
   }
 
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(summaryName(s))}</title><style>${STYLE}</style></head><body>${body.join('\n')}</body></html>`;
-
-}
-
-// ── Printing ───────────────────────────────────────────────
-//
-// Opens the print window of the browser, where it can be saved as PDF too.
-// @param name - what the PDF is called
-//
-export function printPage(html: string, name: string): void {
-
-  const frame = document.createElement('iframe'), title = document.title;
-  frame.className = 'print-frame';
-  frame.setAttribute('aria-hidden', 'true');
-
-  frame.onload = () => {
-
-    const w = frame.contentWindow!;
-
-    w.onafterprint = () => {
-
-      document.title = title; frame.remove();
-
-    };
-
-    document.title = name;                     // the browser takes the name of the PDF from here
-    w.focus(); w.print();
-
-  };
-
-  frame.srcdoc = html;
-  document.body.append(frame);
+  return pageHtml(summaryName(s), STYLE, body);
 
 }

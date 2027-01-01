@@ -99,7 +99,7 @@ export function NewRequestDialog({ cand, onClose }: { cand: Candidates; onClose(
           <label className="full">{r.question ? 'What PDS does until it is answered' : 'If it is not accepted: the fallback, and what is lost'}<textarea rows={2} value={r.fallback} disabled={busy} onChange={(e) => change({ fallback: e.target.value })} /></label>
         </div>
         <VersionNote to={r.folder} breaking={r.breaking} targets={targets} />
-        <p className="hint">Makes <code>{cand.folder}/{r.folder}/{r.title.trim() ? fileFor(r) : `${id}-….md`}</code>{cand.index && <> and adds a row to <code>{INDEX_FILE}</code></>}. What you leave empty keeps the words of the template, to complete in a text editor.</p>
+        <p className="hint">Makes <code>{cand.folder}/{r.folder}/{r.title.trim() ? fileFor(r) : `${id}-….md`}</code>{cand.index && <> and adds a row to <code>{INDEX_FILE}</code></>}. What you leave empty keeps the words of the template. Complete it later with “Edit the text…”.</p>
         {error && <div className="err-text" role="alert">{error}</div>}
         <div className="actions">
           <button type="button" disabled={busy} onClick={cancel}>Cancel</button>

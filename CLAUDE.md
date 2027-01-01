@@ -31,7 +31,7 @@ ESLint enforces most of it; run `npm run lint:fix`.
   - `use-airlines`: the Airline files page
   - `use-check-files`: the Check data files page, and its last result
   - `use-places`: the folders in the root folder (the one of the registry) that can be chosen in the settings
-  - `use-candidates`: the Candidates page; which change requests (SCR files) are in the schema of their version, and the ticks, statuses, moves, decisions and new requests that it saves
+  - `use-candidates`: the Candidates page; which change requests (SCR files) are in the schema of their version, and the ticks, statuses, moves, decisions, texts and new requests that it saves
   - `use-release-requests`: the change requests of the version that is being promoted, and those that are not in the schema yet or not approved
   - `use-schema-folder`: the folder the schemas to check with come from. A schema that is not in the open folder has `outside` instead of `path`
   - `use-data-history`: undo and redo in the form
@@ -47,6 +47,7 @@ ESLint enforces most of it; run `npm run lint:fix`.
 - ESLint adds blank lines around blocks, which separates an `eslint-disable-next-line` from its line. Put `eslint-disable-line` on the line itself.
 - The Schema Optimiser uses fixed rules, no AI. A change that is on by default must not alter which data is valid; `optimiser-check.ts` tests this before the result can be used.
 - `stateOf()` says what a status means, and `approvalGap()` whether a request is approved (the index counts too). Use these instead of reading a status yourself. A request in a released schema keeps the status Landed.
+- Text from files goes into a page to print only through `esc()` or `markdownHtml()` (`print-page.ts`, `plain-markdown.ts`).
 - A release writes the schema, its examples, a draft of the release notes and the catalog. Use `writeRelease()`, which puts everything back if one of them fails.
 - A change request counts as applied only when the schema itself names it (`candidate-check.ts`). When you add one to a schema, name its SCR in the schema's first `$comment` or in a description.
 - The ticks are in `applied.json` beside the SCR files, which the team shares through git. Change them only with `changeTicks()`, and write nothing in it that differs from person to person for the same result, or git gets conflicts.

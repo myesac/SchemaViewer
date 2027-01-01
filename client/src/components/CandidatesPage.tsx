@@ -16,12 +16,17 @@ import type { Candidates, CandidatesView } from '../hooks/use-candidates';
 import type { RegistryState } from '../hooks/use-registry';
 import type { Finding } from '../lib/candidate-check';
 import { markKey, type Mark } from '../lib/candidate-marks';
+import { cellsAfter, textProblem } from '../lib/candidate-files';
+import { INDEX_FILE } from '../lib/candidate-index';
+import { shortStatus } from '../lib/candidate-text';
 import { askedIn, sectionOf, type Candidate, type CandidateGroup } from '../lib/candidates';
 import type { Seg } from '../lib/schema-model';
+import { gapParts } from '../lib/text-gaps';
 import type { Workspace } from '../lib/workspace';
 import { BranchNote } from './CandidateNotes';
 import { CommitBox } from './CommitBox';
 import { DecideDialog } from './DecideDialog';
+import { EditTextDialog } from './EditTextDialog';
 import { LandDialog } from './LandDialog';
 import { MoveDialog } from './MoveDialog';
 import { NewRequestDialog } from './NewRequestDialog';
@@ -151,7 +156,36 @@ function List({ cand, root, groups, onSettings, onShow }: Props & { groups: Cand
       {landing && <LandDialog items={toLand} branch={cand.otherBranch} onSave={cand.land} onClose={() => setLanding(false)} />}
       {moving && <MoveDialog c={moving} cand={cand} onClose={() => setMoving(null)} />}
       {deciding && <DecideDialog c={deciding} cand={cand} onClose={() => setDeciding(null)} />}
+      <EditText cand={cand} root={root.ws!.name} />
     </>
+  );
+
+}
+
+// The text of a request, or the release notes of a version.
+function EditText({ cand, root }: { cand: Candidates; root: string }) {
+
+  const { editing: now } = cand;
+
+  if (!now) {
+
+    return null;
+
+  }
+
+  const common = { onSave: cand.saveEditing, onClose: cand.stopEditing };
+
+  if (!('c' in now)) {
+
+    return <EditTextDialog {...common} title={`Release notes of ${now.version}`} path={`${root}/${now.path}`} text={now.text} />;
+
+  }
+
+  const also = (text: string) => Object.entries(cellsAfter(now.c, text, cand.index)).map(([name, value]) => `${name[0].toUpperCase()}${name.slice(1)} “${value}”`).join(', ');
+
+  return (
+    <EditTextDialog {...common} title={`Edit ${now.c.id}`} path={`${root}/${cand.folder}/${now.c.folder}/${now.c.file}`} text={now.c.text} note={<BranchNote branch={cand.otherBranch} />}
+      check={(text) => ({ problem: textProblem(now.c, text), also: also(text) && `Its row in ${INDEX_FILE} changes too: ${also(text)}.` })} />
   );
 
 }
@@ -172,6 +206,7 @@ function Group({ g, items, forced, cand, onShow, onMove, onDecide }: Shared & { 
         </button>
       </h2>
       {open && cand.problems[g.folder] && <p className="hint cand-problem"><CircleAlert size={14} /> {cand.problems[g.folder]}</p>}
+      {open && cand.notes[g.folder] && <p className="cand-note cand-release">{cand.notes[g.folder].draft ? <>The release notes are not complete yet. <button disabled={cand.busy} onClick={() => cand.startNotes(g.folder)}>Edit the release notes…</button></> : <button className="link" disabled={cand.busy} onClick={() => cand.startNotes(g.folder)}>Edit the release notes…</button>}</p>}
       {open && <ul>{items.map((c) => <Row key={c.id + c.file} c={c} group={g} cand={cand} onShow={onShow} onMove={onMove} onDecide={onDecide} />)}</ul>}
     </section>
   );
@@ -185,7 +220,7 @@ function Row({ c, group, cand, onShow, onMove, onDecide }: RowProps) {
 
   const line = useRef<HTMLLIElement>(null);
   const key = markKey(c), mark = cand.marks[key], { open } = cand.view, isOpen = open.includes(key);
-  const short = c.status.split(/[(.;,]/)[0].trim(), version = group.kind === 'version';
+  const short = shortStatus(c.status), version = group.kind === 'version';
   const finding = cand.findings[key], draft = !!cand.schemas[c.folder]?.draft, inDraft = draft && !mark?.by && finding?.verdict === 'applied';
   const result = !version ? '' : mark?.by ? `${mark.done ? 'Applied' : 'Not applied'}, ${who(mark.by)}` : mark?.done ? 'Applied' : finding ? (draft ? IN_DRAFT : VERDICTS)[finding.verdict] : 'Not checked';
   const why = cand.blocked ? 'The ticks cannot be saved now' : inDraft ? 'It gets its tick when the version is released' : mark?.done ? 'Applied. Click to remove the tick.' : 'Click to tick it yourself';
@@ -230,7 +265,7 @@ const placeText = (path: Seg[]) => {
 
 function Details({ c, group, mark, finding, cand, onShow, onMove, onDecide }: RowProps & { mark?: Mark; finding?: Finding }) {
 
-  const version = group.kind === 'version', open = group.kind !== 'closed' && !mark?.done && !/^landed/i.test(c.status);          // it can still change
+  const version = group.kind === 'version', canMove = version && !mark?.done && !/^landed/i.test(c.status), gaps = gapParts(c.text);
   const asked = askedIn(c.text), decision = sectionOf(c.text, 'decision'), schema = cand.schemas[c.folder];
   const [failed, setFailed] = useState('');
   const { look } = cand, missing = version && !!schema && !finding && !failed;
@@ -260,12 +295,12 @@ function Details({ c, group, mark, finding, cand, onShow, onMove, onDecide }: Ro
       )}
       {asked && <div><h3>What is asked</h3><PlainMarkdown text={asked} /></div>}
       {decision && <div><h3>Decision</h3><PlainMarkdown text={decision} /></div>}
-      {open && (
-        <div className="btn-row">
-          <button disabled={cand.busy} onClick={() => onDecide(c)}>Record a decision…</button>
-          {version && <button disabled={cand.busy} onClick={() => onMove(c)}>Move to another version…</button>}
-        </div>
-      )}
+      {gaps.length > 0 && <div><h3>Still to write</h3><p>{gaps.join(', ')}</p></div>}
+      <div className="btn-row">
+        <button disabled={cand.busy} onClick={() => cand.startText(c)}>Edit the text…</button>
+        {group.kind !== 'closed' && <button disabled={cand.busy} onClick={() => onDecide(c)}>Record a decision…</button>}
+        {canMove && <button disabled={cand.busy} onClick={() => onMove(c)}>Move to another version…</button>}
+      </div>
       <details><summary>The whole file, {c.folder}/{c.file}</summary><PlainMarkdown text={c.text} /></details>
       {(c.priority || c.breaking) && <p className="hint">{[c.priority && `Priority: ${c.priority}`, c.breaking && `Breaking: ${c.breaking}`, c.status && `Status: ${c.status}`].filter(Boolean).join(' · ')}</p>}
     </div>

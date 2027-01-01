@@ -4,28 +4,32 @@
 //
 //  Purpose: The Candidates page: reads the change requests, checks those that are not complete
 //           against the schema of their version, and keeps the ticks in the file the team shares.
-//           It also saves the status and the version of requests, after the user confirmed that.
+//           It also saves the status, the version, the decision and the text of requests, and the
+//           release notes, after the user confirmed that.
 //
 //  Exported API:
 //   • Candidates                   → type
-//   • CandidatesView               → interface
+//   • CandidatesView, Editing      → types
 //   • useCandidates()              → Candidates
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { checkCandidate, findSchema, readCheckWith, type CheckWith, type Finding, type SchemaFile } from '../lib/candidate-check';
-import { nextId, planEdit, planLanded, saveEdit, saveLanded, saveNew, targetsFor, type Edit, type EditPlan } from '../lib/candidate-files';
+import { nextId, planEdit, planLanded, saveEdit, saveLanded, saveNew, saveText, targetsFor, type Edit, type EditPlan } from '../lib/candidate-files';
 import { INDEX_FILE } from '../lib/candidate-index';
 import { browserMarks, byHand, changeTicks, checked, forgetBrowserMarks, markKey, readTicks, reviewText, toCheck, type Mark, type Marks } from '../lib/candidate-marks';
 import type { NewRequest } from '../lib/candidate-text';
-import { readCandidates, type Candidate, type CandidateGroup } from '../lib/candidates';
+import { parseCandidate, readCandidates, type Candidate, type CandidateGroup } from '../lib/candidates';
 import { DRAFT_FOLDER, MAIN_BRANCH, TICKS_FILE } from '../lib/config';
 import { GitRepo, loadGitSettings } from '../lib/git/git';
 import { joinPath, type Places } from '../lib/places';
 import { isVersion, today } from '../lib/registry';
+import { NOTES_FILE } from '../lib/release-notes';
 import { count } from '../lib/text';
+import { gapsIn } from '../lib/text-gaps';
 import type { Workspace } from '../lib/workspace';
+import { writeTexts } from '../lib/write-texts';
 import type { Messages } from './use-messages';
 import type { RegistryState } from './use-registry';
 
@@ -50,8 +54,12 @@ interface Read {
   problems: Record<string, string>;              // why a version could not be checked
   blocked:  string;                              // why the ticks cannot be saved; '' = they can
   index:    string;                              // the text of the index; '' = there is none
+  notes:    Record<string, { draft: boolean }>;  // the release notes of each version that has them; draft = not complete
   branch:   string | null;                       // when the files are not on the main branch: where they are, '' = on none
 }
+
+// The text that is being edited, as it is on disk.
+export type Editing = { c: Candidate } | { version: string; path: string; text: string };
 
 interface Changed { paths: string[]; notes: string[] }
 
@@ -74,6 +82,7 @@ export function useCandidates({ active, registry, places, messages: { attempt } 
   const [view, setView] = useState<CandidatesView>({ filter: '', show: 'all', open: [], closed: ['closed'] });
   const [decidedBy, setDecidedBy] = useState('');                   // who decided last
   const [unfinished, setUnfinished] = useState<NewRequest | null>(null);          // a new request whose window was closed
+  const [editing, setEditing] = useState<Editing | null>(null);
   const turn = useRef(0);
   const sets = useRef(new Map<string, Promise<CheckWith>>());       // the schemas that were read, by version
 
@@ -196,8 +205,15 @@ export function useCandidates({ active, registry, places, messages: { attempt } 
 
       }
 
+      const notes = Object.fromEntries((await Promise.all((groups ?? []).filter((g) => g.kind === 'version').map(async ({ folder: v }) => {
+
+        const path = joinPath(released, v, NOTES_FILE);
+        return await ws.has(path) ? [[v, { draft: gapsIn(await ws.read(path)).length > 0 }] as const] : [];
+
+      }))).flat());
+
       const versions = (await (await ws.folder(released))?.topFolders() ?? []).filter(isVersion);
-      setRead({ groups, marks, findings, schemas, problems, blocked, branch, released: versions, index: await ws.has(index) ? await ws.read(index) : '' });
+      setRead({ groups, marks, findings, schemas, problems, blocked, branch, notes, released: versions, index: await ws.has(index) ? await ws.read(index) : '' });
       setReport(full ? reviewText(ids, before, marks, findings) : '');
 
       // Ticks that were saved before, but never sent, are offered too. Without git there is nothing to send.
@@ -333,10 +349,53 @@ export function useCandidates({ active, registry, places, messages: { attempt } 
 
   };
 
+  // A text is read again when someone starts to edit it, as it can be changed since the page was opened.
+  const startText = (c: Candidate) => attempt(async () => setEditing({ c: parseCandidate(await ws!.read(joinPath(folder, c.folder, c.file)), c.folder, c.file) }), 'The request could not be read');
+
+  const startNotes = (version: string) => attempt(async () => {
+
+    const path = joinPath(released, version, NOTES_FILE);
+    setEditing({ version, path, text: await ws!.read(path) });
+
+  }, 'The release notes could not be read');
+
+  const saveEditing = async (text: string) => {
+
+    if (!editing) {
+
+      return;
+
+    }
+
+    if ('c' in editing) {
+
+      note(await saveText(ws!, folder, editing.c, text), `edit ${editing.c.id}`);
+
+    } else {
+
+      await writeTexts(ws!, [{ path: editing.path, before: editing.text, after: `${text.trimEnd()}\n` }]);
+      note([editing.path], `release notes of ${editing.version}`);
+
+    }
+
+    await review(false);
+
+    if ('c' in editing) {
+
+      goTo(markKey(editing.c));
+
+    }
+
+  };
+
+  // It is in a schema that is released, so it cannot leave its version any more.
+  const isReleased = (c: Candidate) => /^landed\b/i.test(c.status) || (!!read?.marks[markKey(c)]?.done && read.schemas[c.folder]?.draft === false);
+
   const toCommit = useMemo(() => ({ paths: changed.paths, message: `Change candidates: ${changed.notes.join(', ')}` }), [changed]);
 
   return {
-    folder, busy, report, view, look, setDone, toLand, land, edit, create, unfinished, setUnfinished, toCommit,
+    folder, busy, report, view, look, setDone, toLand, land, edit, create, unfinished, setUnfinished, isReleased, toCommit,
+    editing, startText, startNotes, saveEditing, stopEditing: () => setEditing(null),
     groups:    read ? read.groups : undefined,
     marks:     read?.marks ?? {},
     findings:  read?.findings ?? {},
@@ -344,6 +403,7 @@ export function useCandidates({ active, registry, places, messages: { attempt } 
     problems:  read?.problems ?? {},
     blocked:   read?.blocked ?? '',
     index:     read?.index ?? '',
+    notes:     read?.notes ?? {},
     otherBranch: read?.branch ?? null,
     openFolder:   read?.groups?.find((g) => g.kind === 'open')?.folder ?? 'unassigned',
     closedFolder: read?.groups?.find((g) => g.kind === 'closed')?.folder ?? 'closed',

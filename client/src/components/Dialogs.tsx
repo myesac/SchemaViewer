@@ -21,7 +21,8 @@ import { TEMPLATES } from '../lib/templates';
 import { draftLabel, type Draft } from '../lib/drafts';
 import { pickSaveFolder, type Workspace } from '../lib/workspace';
 
-export function Modal({ title, onClose, children, wide }: { title: string; onClose(): void; children: ReactNode; wide?: boolean }) {
+// @param full - as large as the window allows, for a text
+export function Modal({ title, onClose, children, wide, full }: { title: string; onClose(): void; children: ReactNode; wide?: boolean; full?: boolean }) {
 
   useEscape(onClose);
   const box = useRef<HTMLDivElement>(null);
@@ -29,7 +30,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
   useFocusTrap(box);
   return (
     <div className="backdrop" onMouseDown={onClose}>
-      <div ref={box} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={`modal ${wide ? 'wide' : ''}`} onMouseDown={(e) => e.stopPropagation()}>
+      <div ref={box} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={`modal ${full ? 'full' : wide ? 'wide' : ''}`} onMouseDown={(e) => e.stopPropagation()}>
         <header><h2 id={titleId}>{title}</h2><button className="icon" onClick={onClose} aria-label="Close"><X size={16} /></button></header>
         {children}
       </div>

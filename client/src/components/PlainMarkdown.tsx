@@ -2,8 +2,8 @@
 //  Name:    PlainMarkdown.tsx
 //  Author:  Mark Casey
 //
-//  Purpose: Shows a piece of Markdown for reading: paragraphs, lists, code, bold and the text of
-//           links. Anything else is shown as it is written.
+//  Purpose: Shows a piece of Markdown for reading: paragraphs, lists, tables, code, bold, italic
+//           and the text of links. Anything else is shown as it is written.
 //
 //  Exported API:
 //   • PlainMarkdown()              → function
@@ -11,47 +11,37 @@
 
 // ── Imports ─────────────────────────────────────────────
 import type { ReactNode } from 'react';
+import { blocksOf, spansOf, type Block as BlockOf } from '../lib/plain-markdown';
 
 // ── Inline ─────────────────────────────────────────────────
 function inline(text: string): ReactNode[] {
 
-  return text.replace(/\[([^\]]+)\]\([^)\s]+\)/g, '$1').split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((part, i) => (
-    part.startsWith('`') && part.length > 2 ? <code key={i}>{part.slice(1, -1)}</code> : part.startsWith('**') && part.length > 4 ? <strong key={i}>{inline(part.slice(2, -2))}</strong> : part));
+  return spansOf(text).map((s, i) => (s.kind === 'code' ? <code key={i}>{s.text}</code> : s.kind === 'bold' ? <strong key={i}>{inline(s.text)}</strong> : s.kind === 'italic' ? <em key={i}>{inline(s.text)}</em> : s.text));
 
 }
 
 // ── Component ──────────────────────────────────────────────
 export function PlainMarkdown({ text }: { text: string }) {
 
-  // Code between ``` lines is every second part.
-  const parts = text.split(/^```.*$/m);
-
-  return (
-    <div className="plain-md">
-      {parts.map((part, i) => (i % 2 ? <pre key={i}>{part.replace(/^\n|\n$/g, '')}</pre> : part.split(/\n\s*\n/).filter((x) => x.trim()).map((block, j) => <Block key={`${i}-${j}`} text={block.replace(/^\n+|\s+$/g, '')} />)))}
-    </div>
-  );
+  return <div className="plain-md">{blocksOf(text).map((b, i) => <Block key={i} b={b} />)}</div>;
 
 }
 
-function Block({ text }: { text: string }) {
+function Block({ b }: { b: BlockOf }) {
 
-  if (/^\s*\|/.test(text)) {
+  if (b.kind === 'table') {
 
-    return <pre>{text}</pre>;
-
-  }
-
-  const heading = /^#+ +(.+)$/.exec(text);
-
-  if (heading) {
-
-    return <p><strong>{inline(heading[1])}</strong></p>;
+    const [head, ...rows] = b.rows;
+    return <div className="plain-table"><table><thead><tr>{head.map((x, i) => <th key={i}>{inline(x)}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={i}>{r.map((x, j) => <td key={j}>{inline(x)}</td>)}</tr>)}</tbody></table></div>;
 
   }
 
-  // A list, with perhaps a line before it. Lines that are indented belong to the item above.
-  const [before, ...items] = `\n${text}`.split(/\n\s*(?:[-*]|\d+\.) +/);
-  return <>{before.trim() && <p>{inline(before.trim())}</p>}{items.length > 0 && <ul>{items.map((x, i) => <li key={i}>{inline(x)}</li>)}</ul>}</>;
+  if (b.kind === 'text') {
+
+    return <>{b.before && <p>{inline(b.before)}</p>}{b.items.length > 0 && <ul>{b.items.map((x, i) => <li key={i}>{inline(x)}</li>)}</ul>}</>;
+
+  }
+
+  return b.kind === 'code' ? <pre>{b.text}</pre> : <p><strong>{inline(b.text)}</strong></p>;
 
 }

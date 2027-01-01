@@ -3,12 +3,12 @@
 //  Author:  Mark Casey
 //
 //  Purpose: Tests the changes to the files of change requests: the status "Landed", moving one to
-//           another version, the decision on one, and a new one.
+//           another version, the decision on one, its text, and a new one.
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
 import { describe, expect, it } from 'vitest';
-import { approvalAfter, approvalGap, nextId, planEdit, planLanded, saveEdit, saveLanded, saveNew, targetsFor } from '../candidate-files';
+import { approvalAfter, approvalGap, cellsAfter, nextId, planEdit, planLanded, saveEdit, saveLanded, saveNew, saveText, targetsFor, textProblem } from '../candidate-files';
 import { landedStatus, type Decision, type NewRequest } from '../candidate-text';
 import { parseCandidate } from '../candidates';
 import { Workspace } from '../workspace';
@@ -258,6 +258,41 @@ describe('what is not approved', () => {
     expect([why('Raised; for 3.1.0', 'Approved | Mark'), why('', ''), why('Approved', 'Question | Mark')]).toEqual(['Raised', 'it has no status', 'approved in its file, but “Question” in README.md']);
     expect([why('Approved', 'Approved | '), why('Approved', 'Approved | 🟥')]).toEqual(Array(2).fill('approved, but README.md does not say by whom'));
     expect([why('Approved; changes proposed'), why('Approved', 'Approved | Mark; **Needs Mark**')]).toEqual(Array(2).fill('changed after it was approved'));
+
+  });
+
+});
+
+describe('the text of a request', () => {
+
+  it('is saved with what it changes in the index, and nothing else', async () => {
+
+    const { f, ws, all, read } = open(), c = await read('2.1.0', 'SCR-001-a.md'), before = all();
+    const text = c.text.replace('— A', '— A | c').replace('Approved (Mark 2026-12-01).\n  Earlier: Question', 'Raised').replace('things', 'parts');
+    expect(cellsAfter(c, text, await ws.read('cc/README.md'))).toEqual({ status: 'Raised' });          // the index has another title
+    expect(await saveText(ws, 'cc', c, `${text}\n\n`)).toEqual(['cc/2.1.0/SCR-001-a.md', 'cc/README.md']);
+    expect(all()).toEqual({ ...before, 'cc/2.1.0/SCR-001-a.md': win(text), 'cc/README.md': INDEX.replace('b | Approved |', 'b | Raised |') });
+    expect(f.text('cc/README.md')).not.toBe(INDEX);
+
+  });
+
+  it('takes the title along when the index has the same one', async () => {
+
+    const { ws, read } = open(), c = await read('unassigned', 'SCR-007-q.md');
+    expect(cellsAfter(c, c.text.replace('— Q', '— Q | r'), await ws.read('cc/README.md'))).toEqual({ change: 'Q | r' });
+    await saveText(ws, 'cc', c, c.text.replace('— Q', '— Q | r'));
+    expect(await ws.read('cc/README.md')).toContain('| [SCR-007](unassigned/SCR-007-q.md) | Q \\| r | Question | |');
+
+  });
+
+  it('is not saved over a change of someone else, or without its number', async () => {
+
+    const { f, ws, all, read } = open(), c = await read('2.1.0', 'SCR-002-b.md');
+    expect([textProblem(c, c.text), textProblem(c, 'x\n# SCR-0022 — B'), textProblem(c, '')]).toEqual(['', ...Array(2).fill('The title has to start with “# SCR-002”.')]);
+    f.files.set('cc/2.1.0/SCR-002-b.md', { data: new TextEncoder().encode('new'), mtime: 1 });
+    const before = all();
+    await expect(saveText(ws, 'cc', c, `${c.text}more`)).rejects.toThrow('was changed by something else');
+    expect(all()).toEqual(before);
 
   });
 
