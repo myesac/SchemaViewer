@@ -82,6 +82,17 @@ describe('writing a release', () => {
 
   });
 
+  it('writes the release notes with it, but never over others', async () => {
+
+    const { ws, text } = open({ 'v/1.0.0/a.json': 'old' }), notes = [{ path: 'v/1.0.0/NOTES.md', content: 'notes' }];
+    await expect(writeRelease(ws, 'v/1.0.0/a.json', 'new', true, fail, examples, notes)).rejects.toThrow('catalog');
+    expect([text('v/1.0.0/a.json'), await ws.list('v/1.0.0')]).toEqual(['old', ['a.json']]);
+    await writeRelease(ws, 'v/1.0.0/a.json', 'new', true, ok, examples, notes);
+    await expect(writeRelease(ws, 'v/1.0.0/a.json', 'newer', true, ok, examples, notes)).rejects.toThrow('NOTES.md is there already');
+    expect([text('v/1.0.0/a.json'), text('v/1.0.0/NOTES.md')]).toEqual(['new', 'notes']);
+
+  });
+
   it('does not mix the examples with files of something else', async () => {
 
     const { ws } = open({ 'v/1.0.0/examples/BAW.json': '{}' });

@@ -32,6 +32,7 @@ ESLint enforces most of it; run `npm run lint:fix`.
   - `use-check-files`: the Check data files page, and its last result
   - `use-places`: the folders in the root folder (the one of the registry) that can be chosen in the settings
   - `use-candidates`: the Candidates page; which change requests (SCR files) are in the schema of their version, and the ticks, statuses, moves, decisions and new requests that it saves
+  - `use-release-requests`: the change requests of the version that is being promoted, and those that are not in the schema yet
   - `use-schema-folder`: the folder the schemas to check with come from. A schema that is not in the open folder has `outside` instead of `path`
   - `use-data-history`: undo and redo in the form
   - `use-recent`: the files used last, for the start page
@@ -45,7 +46,7 @@ ESLint enforces most of it; run `npm run lint:fix`.
 - Preparing a very large schema can take many seconds. Do it in a worker (`validator.worker.ts`, `airline-check.worker.ts`, `check-files.worker.ts`, `optimiser.worker.ts`), never on the page.
 - ESLint adds blank lines around blocks, which separates an `eslint-disable-next-line` from its line. Put `eslint-disable-line` on the line itself.
 - The Schema Optimiser uses fixed rules, no AI. A change that is on by default must not alter which data is valid; `optimiser-check.ts` tests this before the result can be used.
-- A release writes the schema, its examples and the catalog. Use `writeRelease()`, which puts everything back if one of them fails.
+- A release writes the schema, its examples, a draft of the release notes and the catalog. Use `writeRelease()`, which puts everything back if one of them fails.
 - A change request counts as applied only when the schema itself names it (`candidate-check.ts`). When you add one to a schema, name its SCR in the schema's first `$comment` or in a description.
 - The ticks are in `applied.json` beside the SCR files, which the team shares through git. Change them only with `changeTicks()`, and write nothing in it that differs from person to person for the same result, or git gets conflicts.
 - The SCR files and their index are changed only after the user saw what changes (`candidate-files.ts`), and everything else in them stays as it is. `candidate-index.ts` has the tables of the index, `candidate-text.ts` the text of one request, `md-links.ts` the links.

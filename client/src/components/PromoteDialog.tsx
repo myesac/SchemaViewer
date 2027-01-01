@@ -19,8 +19,10 @@ import { RegistryGate } from './RegistryGate';
 import { ReleaseRequests } from './ReleaseRequests';
 import { SubscribersTable } from './SubscribersTable';
 import type { RegistryState } from '../hooks/use-registry';
+import { useReleaseRequests } from '../hooks/use-release-requests';
 import { checkCatalog, compareVersions, highestVersion, nextVersion, promote, slug, today, versionDefaults, writeRelease, type CatalogFile, type Promotion } from '../lib/registry';
 import { joinPath, type Places } from '../lib/places';
+import { NOTES_FILE, releaseNotes } from '../lib/release-notes';
 import { findRefs } from '../lib/schema-edits';
 import type { Doc } from '../lib/session';
 import type { SplitItem } from '../lib/airline-files';
@@ -90,13 +92,19 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
   const [exists, setExists] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [done, setDone] = useState<{ paths: string[]; name: string } | null>(null);
+  const [hasNotes, setHasNotes] = useState(false);              // there are release notes for it already
+  const [withNotes, setWithNotes] = useState(true);
+  const [done, setDone] = useState<{ paths: string[]; name: string; notes: string } | null>(null);
 
   const promotion: Promotion = { schema: target, details: { id, title, description, owner, source_path: folder ?? `${id}-schemas` }, version, released, breaking, latest, subscribers };
   const next = promote(catalog, promotion);
   const at = target ?? catalog.schemas.length;
   const path = file.root + versionDefaults(catalog, next.schemas[at], version).source_path;
   const errors = checkCatalog(next, reg.missing).filter((i) => i.schema === at && i.severity === 'error').map((i) => i.message);
+  const requests = useReleaseRequests(path.startsWith(`${joinPath(file.root, places.released, version)}/`) ? reg.ws : null, joinPath(file.root, places.candidates), version, schemaValue);
+  const notesPath = joinPath(path.slice(0, path.lastIndexOf('/')), NOTES_FILE);
+  const included = requests?.items.filter((c) => !requests.left.some((x) => x.c === c)) ?? [];
+  const canNotes = included.length > 0 && !hasNotes;
   const relative = findRefs(schemaValue).filter((r) => !r.ref.startsWith('#') && !/^[a-z][a-z0-9+.-]*:/i.test(r.ref));
 
   useEffect(() => {
@@ -104,6 +112,7 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
     let live = true;
     setReplace(false);
     reg.ws?.has(path).then((x) => live && setExists(x));
+    reg.ws?.has(notesPath).then((x) => live && setHasNotes(x));
 
     return () => {
 
@@ -111,7 +120,7 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
 
     };
 
-  }, [path, reg.ws]);
+  }, [path, notesPath, reg.ws]);
 
   const choose = (i: number | null) => {
 
@@ -144,8 +153,13 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
       const examples = items.map((x) => ({ path: `${folder}/${x.file}`, content: x.text }));
       const released = items.length ? promote(catalog, { ...promotion, examples: examples.map((x) => x.path.slice(file.root.length)) }) : next;
 
-      await writeRelease(reg.ws, path, schemaText.endsWith('\n') ? schemaText : `${schemaText}\n`, replace, () => reg.save(released), examples);
-      setDone({ paths: [path, file.path, ...examples.map((x) => x.path)], name: `${next.schemas[at].id} ${version}` });
+      const notes = canNotes && withNotes ? [{ path: notesPath, content: releaseNotes({
+        title: next.schemas[at].title, version, previous: existing?.versions.map((v) => v.version).filter((v) => compareVersions(v, version) < 0).sort(compareVersions).at(-1) ?? '', released: promotion.released, breaking, url: versionDefaults(catalog, next.schemas[at], version).url, path: notesPath, catalog: file.path,
+        folder: joinPath(file.root, places.candidates), index: requests!.index, items: included,
+      }) }] : [];
+
+      await writeRelease(reg.ws, path, schemaText.endsWith('\n') ? schemaText : `${schemaText}\n`, replace, () => reg.save(released), examples, notes);
+      setDone({ notes: notes[0]?.path ?? '', paths: [path, file.path, ...examples.map((x) => x.path), ...notes.map((x) => x.path)], name: `${next.schemas[at].id} ${version}` });
       onPromoted(next.schemas[at].id, `${next.schemas[at].id} ${version}`);
 
     } catch (e) {
@@ -159,12 +173,15 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
 
   };
 
+  const examplePaths = done?.paths.slice(2).filter((x) => x !== done.notes) ?? [];
+
   if (done && reg.ws) {
 
     return (
       <div className="tool-body">
         <p className="done-line"><CircleCheck size={16} /> {done.name} is in the registry.</p>
-        <ul className="promoted">{done.paths.slice(0, 2).map((x) => <li key={x}><code>{reg.ws!.name}/{x}</code></li>)}{done.paths.length > 2 && <li>{count(done.paths.length - 2, 'airline file')} in <code>{reg.ws.name}/{done.paths[2].slice(0, done.paths[2].lastIndexOf('/'))}</code></li>}</ul>
+        <ul className="promoted">{done.paths.slice(0, 2).map((x) => <li key={x}><code>{reg.ws!.name}/{x}</code></li>)}{examplePaths.length > 0 && <li>{count(examplePaths.length, 'airline file')} in <code>{reg.ws.name}/{examplePaths[0].slice(0, examplePaths[0].lastIndexOf('/'))}</code></li>}{done.notes && <li><code>{reg.ws.name}/{done.notes}</code></li>}</ul>
+        {done.notes && <p className="hint">The release notes are a draft. Open them in a text editor to complete them.</p>}
         <CommitBox ws={reg.ws} paths={done.paths} suggested={`Promote ${done.name}`} />
         <div className="actions"><button onClick={onOpenRegistry}>Open the registry</button><button onClick={onClose}>Done</button></div>
       </div>
@@ -187,7 +204,7 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
         {release && <span className="ok"><Plane size={14} /> Released together with the airline files of {fileName(release.main)}, after they are checked once more</span>}
         {!release && data && <span className={data.ok ? 'ok' : 'warn'}>{data.ok ? <CircleCheck size={14} /> : <AlertTriangle size={14} />} {data.text}</span>}
         {relative.length > 0 && <span className="warn"><AlertTriangle size={14} /> It refers to other files ({relative[0].ref}), which are not copied</span>}
-        {reg.ws && path.startsWith(`${joinPath(file.root, places.released, version)}/`) && <ReleaseRequests ws={reg.ws} folder={joinPath(file.root, places.candidates)} version={version} schema={schemaValue} />}
+        {requests && <ReleaseRequests of={requests} version={version} />}
       </div>
 
       <div className="seg" role="radiogroup" aria-label="Promote as">
@@ -257,6 +274,8 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
       {errors.map((m) => <div key={m} className="reg-issue error"><CircleX size={14} /> {m}</div>)}
       <p className="hint">Saves the schema to <code>{reg.ws?.name}/{path}</code> and adds it to <code>{file.path}</code>.{release && <> The airline files go in <code>examples</code> beside it.</>} Your working file is not changed.</p>
       {mismatch && <label className="check release-anyway"><input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />Release it although {mismatch}</label>}
+      {canNotes && <label className="check"><input type="checkbox" checked={withNotes} onChange={(e) => setWithNotes(e.target.checked)} />Also write a draft of the release notes ({NOTES_FILE}) from the {included.length === 1 ? 'change request' : `${included.length} change requests`} in it</label>}
+      {requests && hasNotes && <p className="hint">There are release notes for {version} already. They stay as they are.</p>}
       {exists && <label className="check"><input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />That file already exists: replace it</label>}
       {error && <div className="err-text">{error}</div>}
       <div className="actions">

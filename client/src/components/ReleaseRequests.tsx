@@ -10,52 +10,12 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CircleCheck } from 'lucide-react';
-import { notIn } from '../lib/candidate-check';
-import { markKey, readTicks, type Marks } from '../lib/candidate-marks';
-import { readCandidates, type CandidateGroup } from '../lib/candidates';
-import { TICKS_FILE } from '../lib/config';
-import { joinPath } from '../lib/places';
+import type { ReleaseRequests as Requests } from '../hooks/use-release-requests';
 import { count } from '../lib/text';
-import type { Workspace } from '../lib/workspace';
 
 // ── Component ──────────────────────────────────────────────
-//
-// @param folder - the change candidates folder, in the root folder
-//
-export function ReleaseRequests({ ws, folder, version, schema }: { ws: Workspace; folder: string; version: string; schema: unknown }) {
-
-  const [read, setRead] = useState<{ groups: CandidateGroup[]; marks: Marks } | null>(null);
-
-  useEffect(() => {
-
-    let live = true;
-    // Without readable ticks, only what the schema itself says counts.
-    Promise.all([readCandidates(ws, folder), readTicks(ws, joinPath(folder, TICKS_FILE)).catch(() => null)])
-      .then(([groups, marks]) => live && setRead({ groups: groups ?? [], marks: marks ?? {} }), () => undefined);
-
-    return () => {
-
-      live = false;
-
-    };
-
-  }, [ws, folder]);
-
-  const items = read?.groups.find((g) => g.kind === 'version' && g.folder === version)?.items;
-  const left = useMemo(() => (items ? notIn(items, schema, (c) => {
-
-    const mark = read!.marks[markKey(c)];
-    return mark?.by ? mark.done : undefined;
-
-  }) : []), [items, schema, read]);
-
-  if (!items) {
-
-    return null;
-
-  }
+export function ReleaseRequests({ of: { items, left }, version }: { of: Requests; version: string }) {
 
   if (!left.length) {
 

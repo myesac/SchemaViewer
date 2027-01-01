@@ -467,10 +467,11 @@ export function promote(catalog: Catalog, p: Promotion): Catalog {
 // @param replace     - the user agreed to replace a file that is already there
 // @param saveCatalog - saves the catalog with the new version in it
 // @param examples    - files that go with it, all in one folder
+// @param notes       - another new file, such as the release notes; it never replaces one
 //
-export async function writeRelease(ws: Workspace, path: string, content: string, replace: boolean, saveCatalog: () => Promise<void>, examples: Example[] = []): Promise<void> {
+export async function writeRelease(ws: Workspace, path: string, content: string, replace: boolean, saveCatalog: () => Promise<void>, examples: Example[] = [], notes: Example[] = []): Promise<void> {
 
-  const files = [{ path, content }, ...examples];
+  const files = [{ path, content }, ...examples, ...notes];
   const folder = examples[0]?.path.slice(0, examples[0].path.lastIndexOf('/'));
   const others = folder ? (await ws.list(folder)).filter((n) => !examples.some((x) => x.path.toLowerCase() === `${folder}/${n}`.toLowerCase())) : [];
 
@@ -487,6 +488,14 @@ export async function writeRelease(ws: Workspace, path: string, content: string,
   for (const f of files) {
 
     before.push(await ws.has(f.path) ? await ws.read(f.path) : null);
+
+  }
+
+  const own = before.findIndex((x, i) => x !== null && i > examples.length);
+
+  if (own >= 0) {
+
+    throw new Error(`${files[own].path} is there already, so it is not replaced. Nothing was released.`);
 
   }
 
