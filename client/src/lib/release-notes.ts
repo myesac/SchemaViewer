@@ -32,7 +32,7 @@ export interface NotesFor {
   url:      string;                // '' = not known
   path:     string;                // where the notes go; all paths are in the root folder
   catalog:  string;
-  folder:   string;                // the change candidates folder
+  folder:   string;                // the change requests folder
   items:    Candidate[];           // the requests that are in the schema
 }
 

@@ -2,7 +2,7 @@
 //  Name:    CandidateNotes.tsx
 //  Author:  Mark Casey
 //
-//  Purpose: Warnings that several windows of the Candidates page share: the files are on another git
+//  Purpose: Warnings that several windows of the Change requests page share: the files are on another git
 //           branch, and a version that does not fit a request.
 //
 //  Exported API:

@@ -42,7 +42,7 @@ export interface WorkspaceFile {
 // The parts of the File System Access API this module uses (not yet in lib.dom for all browsers).
 interface PermissionHandle { queryPermission(o: { mode: 'readwrite' }): Promise<PermissionState>; requestPermission(o: { mode: 'readwrite' }): Promise<PermissionState> }
 type DirHandle = FileSystemDirectoryHandle & PermissionHandle & { values(): AsyncIterable<FileSystemHandle> };
-type Writable = { write(data: string): Promise<void>; close(): Promise<void> };
+type Writable = { write(data: string | ArrayBuffer): Promise<void>; close(): Promise<void> };
 
 // What was found out about a file. One that this app made for itself, such as an export of errors, is
 // neither data nor a schema, so it is not listed.
@@ -201,12 +201,12 @@ export class Workspace {
 
   }
 
-  // Copies a file as it is, with its line endings.
+  // Copies a file as it is, byte for byte.
   async copy(from: string, to: string): Promise<void> {
 
-    const text = await (await (await this.fileHandle(from)).getFile()).text();
+    const data = await (await (await this.fileHandle(from)).getFile()).arrayBuffer();
     const out = await (await this.fileHandle(to, true) as unknown as { createWritable(): Promise<Writable> }).createWritable();
-    await out.write(text);
+    await out.write(data);
     await out.close();
 
   }

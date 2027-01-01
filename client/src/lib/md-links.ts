@@ -7,7 +7,7 @@
 //
 //  Exported API:
 //   • relativeLink()               → string
-//   • relink()                     → string
+//   • relink(), relinkFolder()     → string
 // ----------------------------------------------------------------------------------
 
 // ── Constants ──────────────────────────────────────────────
@@ -83,6 +83,31 @@ export function relink(text: string, at: string, then: string, from?: string, to
     }
 
     return `](${relativeLink(then, path === from && to !== undefined ? to : path)}${link.endsWith('/') ? '/' : ''}${anchor ?? ''})`;
+
+  });
+
+}
+
+//
+// Corrects the links in a text to a folder that gets another name, and to everything in it. Links that
+// still lead there, such as those between files that move together, stay as they are.
+// @param at - the file with the text, by its old path
+//
+export function relinkFolder(text: string, at: string, from: string, to: string): string {
+
+  const moved = (path: string) => (path === from || path.startsWith(`${from}/`) ? to + path.slice(from.length) : path), then = moved(at);
+
+  return text.replace(LINK, (all, link: string, anchor: string | undefined) => {
+
+    const path = /^([a-z][a-z0-9+.-]*:|\/)/i.test(link) ? null : resolve(dirOf(at), link);
+
+    if (path === null || resolve(dirOf(then), link) === moved(path)) {
+
+      return all;
+
+    }
+
+    return `](${relativeLink(then, moved(path))}${link.endsWith('/') ? '/' : ''}${anchor ?? ''})`;
 
   });
 

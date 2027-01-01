@@ -376,7 +376,7 @@ export function NotifyDialog({ ws, file, schema: id, only, onChange, onClose }: 
 
                 }} /></label>
                 {message.trim() && !/\{\{\s*message\s*\}\}/.test(text) && <div className="reg-issue warning"><AlertTriangle size={14} /> The template has no {'{{message}}'}, so your message is not in the email.</div>}
-                {unfinished.length > 0 && <div className="reg-issue warning"><AlertTriangle size={14} /> The release notes of {unfinished.join(', ')} are not finished. Complete them on the Candidates page first.</div>}
+                {unfinished.length > 0 && <div className="reg-issue warning"><AlertTriangle size={14} /> The release notes of {unfinished.join(', ')} are not finished. Complete them on the Change requests page first.</div>}
                 <button type="button" className="to-left" disabled={!template} onClick={edit}><PencilLine size={14} /> Edit the template…</button>
                 {!toMe && host && <label className="check"><input type="checkbox" checked={online} onChange={(e) => setOnline(e.target.checked)} />Everything is pushed to {host}, so the links work</label>}
               </fieldset>

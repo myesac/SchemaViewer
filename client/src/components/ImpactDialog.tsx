@@ -4,7 +4,7 @@
 //
 //  Purpose: Makes the impact report of a schema version: which definitions in the data files get new
 //           errors with it. The report can be printed, saved beside the change requests, and compared
-//           with an earlier one. The Candidates page and the Promote window open it.
+//           with an earlier one. The Change requests page and the Promote window open it.
 //
 //  Exported API:
 //   • ImpactDialog()               → function

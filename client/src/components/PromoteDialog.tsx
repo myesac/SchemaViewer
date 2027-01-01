@@ -336,7 +336,7 @@ function Form({ reg, places, file, doc, schema, schemaValue, valid, checking, da
     </form>
     {impactOn && requests && <ImpactDialog data={dataFolder} of={{
       root: reg.ws!, released: releasedIn, requests: candidates, version, title: next.schemas[at].title || 'Schema', draft: true, schema, items: requests.items,
-      branch: impactOn.branch, sending: 'It goes to GitHub with the release, or from the Candidates page.', save: async (text) => {
+      branch: impactOn.branch, sending: 'It goes to GitHub with the release, or from the Change requests page.', save: async (text) => {
 
         const name = await cand.saveReport(version, text, candidates);
         requests.reload();

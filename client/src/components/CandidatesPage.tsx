@@ -2,7 +2,7 @@
 //  Name:    CandidatesPage.tsx
 //  Author:  Mark Casey
 //
-//  Purpose: The Candidates page: the change requests for each schema version, with a tick beside
+//  Purpose: The Change requests page: the change requests for each schema version, with a tick beside
 //           those that are in the schema.
 //
 //  Exported API:
@@ -67,7 +67,7 @@ export function CandidatesPage(p: Props) {
     <main className="start top">
       <div className="start-in candidates">
         <div className="cand-head">
-          <h1>Candidates</h1>
+          <h1>Change requests</h1>
           {cand.types.length > 1 && (
             <label className="cand-type">Schema
               <select value={cand.type.id} disabled={cand.busy} onChange={(e) => cand.choose(e.target.value)}>
@@ -127,9 +127,9 @@ function Gate({ cand, root, suggest, onSettings }: Props) {
 
   if (ws) {
 
-    return cand.groups === undefined ? <p className="hint">{cand.busy ? 'Reading the change candidates…' : ''}</p> : (
+    return cand.groups === undefined ? <p className="hint">{cand.busy ? 'Reading the change requests…' : ''}</p> : (
       <div className="gate">
-        <p>{cand.groups ? `There are no SCR files in “${ws.name}/${cand.folder}”.` : `There is no folder “${cand.folder}” in “${ws.name}”.`} Choose the folder with the change candidates in the settings.</p>
+        <p>{cand.groups ? `There are no SCR files in “${ws.name}/${cand.folder}”.` : `There is no folder “${cand.folder}” in “${ws.name}”.`} Choose the folder with the change requests in the settings.</p>
         <div className="btn-row"><button className="primary" onClick={onSettings}>Open the settings…</button></div>
       </div>
     );
@@ -179,7 +179,7 @@ function List({ cand, root, data, groups, onSettings, onShow }: Props & { groups
       {toLand.length > 0 && <p className="cand-note">{toLand.length === 1 ? '1 applied request does' : `${toLand.length} applied requests do`} not have the status “Landed” yet. <button disabled={cand.busy} onClick={() => setLanding(true)}>Update the status…</button></p>}
       {toCommit.paths.length > 0 && <CommitBox ws={root.ws!} paths={toCommit.paths} suggested={toCommit.message} quiet wait={cand.busy} onPushed={cand.pushed} />}
       <div className="cand-find">
-        <label className="files-filter"><Search size={13} /><input placeholder="Filter by number, title or status" aria-label="Filter the candidates" value={view.filter} onChange={(e) => change({ filter: e.target.value })} /></label>
+        <label className="files-filter"><Search size={13} /><input placeholder="Filter by number, title or status" aria-label="Filter the change requests" value={view.filter} onChange={(e) => change({ filter: e.target.value })} /></label>
         <label>Show <select value={view.show} onChange={(e) => change({ show: e.target.value as CandidatesView['show'] })}>
           <option value="all">All</option>
           <option value="todo">Not applied yet</option>

@@ -43,16 +43,16 @@ export const CANDIDATE_FILE = /^SCR-\d+.*\.md$/i;
 export const SPLIT_FOLDER = 'splitfiles';
 
 // What the files that this app makes call themselves: a list of errors that was exported, and the
-// ticks of the change candidates. Files that were made before have these names too.
+// ticks of the change requests. Files that were made before have these names too.
 export const OWN_FORMATS = 'viasat-schema-hub/';
 export const ERROR_EXPORT = `${OWN_FORMATS}errors`;
 export const TICKS_FORMAT = `${OWN_FORMATS}candidates`;
 
-// In the change candidates folder: the ticks, and for each version the folder with its draft schema.
+// In the change requests folder: the ticks, and for each version the folder with its draft schema.
 export const TICKS_FILE = 'applied.json';
 export const DRAFT_FOLDER = 'schema';
 
-// The git branch that the change candidates are edited on.
+// The git branch that the change requests are edited on.
 export const MAIN_BRANCH = 'main';
 
 // Beside the catalog: what the subscribers were told, and the folder with the templates of the emails.

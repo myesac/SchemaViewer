@@ -37,7 +37,7 @@ export interface ImpactFor {
   data:     string;                    // the folder with the data
   skip:     string;                    // the airlines that were left out
   folder:   string;                    // the folder the report goes in; links start there
-  requests: string;                    // the change candidates folder, in the same root folder
+  requests: string;                    // the change requests folder, in the same root folder
   items:    Candidate[];               // the change requests for the version
 }
 

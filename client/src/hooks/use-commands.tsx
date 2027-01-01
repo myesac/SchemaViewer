@@ -101,7 +101,7 @@ export function useCommands({ docs, schema, layout, nav, hasErrors, canExport, .
     { id: 'optimise', group: 'Tools', label: 'Schema Optimiser', icon: icon(Gauge), disabled: !schema.usable, run: () => layout.setDialog('optimise') },
     { id: 'migrate', group: 'Tools', label: 'Migrate to another draft…', icon: icon(ArrowRightLeft), disabled: !schema.usable, run: on.askMigrate },
     { id: 'registry', group: 'Tools', label: 'ADF Registry', icon: icon(Library), run: () => on.openRegistry() },
-    { id: 'candidates', group: 'Tools', label: 'Change candidates', icon: icon(ClipboardCheck), run: on.openCandidates },
+    { id: 'candidates', group: 'Tools', label: 'Change requests', icon: icon(ClipboardCheck), run: on.openCandidates },
     { id: 'promote', group: 'Tools', label: 'Promote schema to the registry…', icon: icon(Rocket), disabled: !schema.usable, run: () => on.openRegistry('promote') },
     { id: 'add-schema', group: 'Tools', label: 'Add this schema to the Registry…', icon: icon(Library), disabled: !schema.usable, run: () => on.openRegistry('add') },
     { id: 'settings', group: 'Settings', label: 'Folders and repository…', icon: icon(FolderCog), run: () => layout.setDialog('settings') },

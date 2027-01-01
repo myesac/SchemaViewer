@@ -24,7 +24,7 @@ import { PlainMarkdown } from './PlainMarkdown';
 export interface MapActions {
   openVersion(s: CatalogSchema, v: CatalogVersion): void;
   openList(schema: string, tab: CatalogTab): void;
-  openRequests(type: string, key?: string): void;            // the Candidates page, at one of them
+  openRequests(type: string, key?: string): void;            // the Change requests page, at one of them
   notify(schema: string): void;
   cannotNotify: string;                                      // why not; '' = it can
   addSchema(): void;
@@ -117,7 +117,7 @@ export function MapDetails({ node, root, steps, isOpen, actions: on, onToggle, o
           <div className="btn-row">
             {schema && node.entry && <button className={next ? '' : 'primary'} disabled={node.warn || !node.entry.source_path} onClick={() => on.openVersion(schema, node.entry!)}><FolderOpen size={14} /> Open the schema</button>}
             {node.requests > 0 && <button aria-expanded={isOpen} onClick={onToggle}>{isOpen ? 'Hide the SCRs' : `Show ${count(node.requests, 'SCR')}`}</button>}
-            {node.requests > 0 && requests('Open in Candidates', next === 'Approved' || next === 'In the schema')}
+            {node.requests > 0 && requests('Open in Change requests', next === 'Approved' || next === 'In the schema')}
             {node.entry && tell}
           </div>
         </>
@@ -128,7 +128,7 @@ export function MapDetails({ node, root, steps, isOpen, actions: on, onToggle, o
           <p className="map-kind">{node.of!.type.title}</p>
           <h1>{node.tone === 'old' ? 'Closed requests' : 'Requests without a version'}</h1>
           <p>{node.tone === 'old' ? 'They were answered or are no longer needed. They are kept for the record.' : 'Ideas and questions that are not planned for a version yet. Assign one to a version when it is clear that it should be made.'}</p>
-          <div className="btn-row"><button aria-expanded={isOpen} onClick={onToggle}>{isOpen ? 'Hide them' : `Show ${count(node.requests, 'SCR')}`}</button>{requests('Open in Candidates')}</div>
+          <div className="btn-row"><button aria-expanded={isOpen} onClick={onToggle}>{isOpen ? 'Hide them' : `Show ${count(node.requests, 'SCR')}`}</button>{requests('Open in Change requests')}</div>
         </>
       )}
 
@@ -140,7 +140,7 @@ export function MapDetails({ node, root, steps, isOpen, actions: on, onToggle, o
           <div className="map-badges"><span className={`badge ${node.tone === 'done' ? 'yes' : 'old'}`}>{TONE_TEXT[node.tone]}</span>{node.c!.status && <span className="badge old" title={node.c!.status}>{shortStatus(node.c!.status)}</span>}{node.c!.priority === 'High' && <span className="badge breaking">High</span>}</div>
           {askedIn(node.c!.text) && <div className="map-asked"><h2>What is asked</h2><PlainMarkdown text={askedIn(node.c!.text)} /></div>}
           <p className="map-next"><strong>Next:</strong> {node.tone === 'done' ? 'Nothing. The schema has this change.' : node.tone === 'old' ? 'Nothing. It is closed.' : node.tone === 'ready' ? NEXT['In the schema'] : 'Decide whether this change should be made.'}</p>
-          <div className="btn-row">{requests(node.tone === 'open' ? 'Decide in Candidates' : 'Open in Candidates', node.tone === 'open')}{node.of!.groups.length > 0 && <button className="ghost" onClick={() => onChoose(root.children.flatMap((t) => t.children).find((v) => v.children.includes(node))!)}>Back to {node.version} <ArrowRight size={14} /></button>}</div>
+          <div className="btn-row">{requests(node.tone === 'open' ? 'Decide in Change requests' : 'Open in Change requests', node.tone === 'open')}{node.of!.groups.length > 0 && <button className="ghost" onClick={() => onChoose(root.children.flatMap((t) => t.children).find((v) => v.children.includes(node))!)}>Back to {node.version} <ArrowRight size={14} /></button>}</div>
         </>
       )}
     </aside>

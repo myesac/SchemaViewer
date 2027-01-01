@@ -192,10 +192,10 @@ export function addRow(index: string, folder: string, values: Record<string, str
 // @param title - of the schema
 // @param rules - the link to the index that has the words, the statuses and the template
 //
-export const newIndex = (title: string, rules: string) => `# ${title}: change candidates
+export const newIndex = (title: string, rules: string) => `# ${title}: change requests
 
 Proposed changes to this schema, one file per change request (\`SCR-nnn\`), in a folder for the version it is for.
-The words, the statuses and the template are the same as in [the other change candidates](${rules}).
+The words, the statuses and the template are the same as in [the other change requests](${rules}).
 
 ## unassigned
 

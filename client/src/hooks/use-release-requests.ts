@@ -41,7 +41,7 @@ export interface LastReport {
 
 // ── Hook ───────────────────────────────────────────────────
 //
-// @param folder - the change candidates folder, in the root folder
+// @param folder - the change requests folder, in the root folder
 // @returns null when there are no requests for the version
 //
 export function useReleaseRequests(ws: Workspace | null, folder: string, version: string, schema: unknown): ReleaseRequests | null {

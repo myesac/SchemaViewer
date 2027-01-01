@@ -2,7 +2,7 @@
 //  Name:    candidates.ts
 //  Author:  Mark Casey
 //
-//  Purpose: The change requests (SCR files) in the change candidates folder, grouped by the schema
+//  Purpose: The change requests (SCR files) in the change requests folder, grouped by the schema
 //           version they are for.
 //
 //  Exported API:
@@ -93,7 +93,7 @@ const rank = (g: CandidateGroup) => ({ version: 0, open: 1, closed: 2 })[g.kind]
 
 //
 // The newest version first, then the requests without a version, then the closed ones.
-// @param path - the change candidates folder, in the root folder
+// @param path - the change requests folder, in the root folder
 // @returns null when there is no such folder
 //
 export async function readCandidates(ws: Workspace, path: string): Promise<CandidateGroup[] | null> {

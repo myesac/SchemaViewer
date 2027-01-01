@@ -3104,7 +3104,7 @@ kbd {
     }
 
     .pages button {
-        padding: 6px 8px;
+        padding: 6px 5px;
         white-space: nowrap;
     }
 
@@ -3892,6 +3892,10 @@ button.small {
 
 .cand-head {
     justify-content: space-between;
+}
+
+.cand-head h1 {
+    white-space: nowrap;
 }
 
 .cand-find .files-filter {
@@ -6094,4 +6098,11 @@ svg.map:active {
         animation: none;
         stroke-dashoffset: -.5;
     }
+}
+
+.rename-note {
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 6px;
+    background: var(--accent-soft);
 }

@@ -234,7 +234,7 @@ export default function App() {
 
     if (!isFolderAccessSupported()) {
 
-      notify('The change candidates are read from a local folder, which needs Chrome or Edge.', 'err'); return;
+      notify('The change requests are read from a local folder, which needs Chrome or Edge.', 'err'); return;
 
     }
 
@@ -511,6 +511,7 @@ export default function App() {
           cand.choose(type, key); openCandidates();
 
         }}
+        onRenamed={(from, to) => cand.type.id === from && cand.choose(to)}
         confirm={async (title, message, confirmLabel) => await askUser({ title, message, confirmLabel, danger: true }) === 'confirm'} />}
       <div className="body" style={page === 'work' ? undefined : { display: 'none' }}>
         <main className="work" ref={workRef}>

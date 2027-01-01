@@ -49,7 +49,7 @@ interface RowProps {
 
 // ── Constants ──────────────────────────────────────────────
 const INSIDE: [PlaceKey, string, string][] = [
-  ['candidates', 'Change candidates', 'The SCR files, in a folder for each version.'],
+  ['candidates', 'Change requests', 'The SCR files, in a folder for each version.'],
   ['released', 'Released schemas', 'A folder for each version. The candidates are checked against these.'],
   ['registry', 'Registry', 'The folder with catalog.json.'],
 ];

@@ -39,7 +39,7 @@ export function ReleaseRequests({ of: { items, left, open, report }, version, on
         <>
           <span className="warn"><AlertTriangle size={14} /> {some(open.length)} not approved</span>
           <ul className="promote-left">{open.map(({ c, why }) => <li key={c.id}>{plain(c)} <span className="hint" title={c.status}>· {why}</span></li>)}</ul>
-          <p className="hint">On the Candidates page, record the decision or move {open.length === 1 ? 'it' : 'them'} to another version.</p>
+          <p className="hint">On the Change requests page, record the decision or move {open.length === 1 ? 'it' : 'them'} to another version.</p>
         </>
       ) : <span className="ok"><CircleCheck size={14} /> {all} approved</span>}
       {report !== undefined && <ImpactNote report={report} version={version} onImpact={onImpact} />}

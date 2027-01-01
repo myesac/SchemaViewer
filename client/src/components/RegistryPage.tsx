@@ -26,6 +26,9 @@ import type { RegistryState } from '../hooks/use-registry';
 import { lostKey, manyLost, withThem } from '../lib/lost-subscribers';
 import { schemaOfFolder } from '../lib/notices';
 import type { Places } from '../lib/places';
+import { planRename, renamed, saveRename, type RenamePlan } from '../lib/schema-rename';
+import { GitRepo, otherBranch } from '../lib/git/git';
+import { BranchNote } from './CandidateNotes';
 import {
   checkCatalog, findMissing, highestVersion, needsAttention, nextVersion, otherVersion, serializeCatalog, today, versionDefaults,
   type Catalog, type CatalogFile, type CatalogIssue, type CatalogSchema, type CatalogTab, type CatalogVersion,
@@ -43,7 +46,8 @@ interface Props {
   onDirty(dirty: boolean): void;
   onOpenVersion(schema: CatalogSchema, version: CatalogVersion): void;
   places:  Places;
-  onOpenRequests(type: string, key?: string): void;       // the Candidates page
+  onOpenRequests(type: string, key?: string): void;       // the Change requests page
+  onRenamed(from: string, to: string): void;              // a schema was saved with another ID
 }
 
 type View = 'map' | 'list' | 'people';
@@ -84,7 +88,7 @@ export function RegistryPage(p: Props) {
 }
 
 // ── Editor ─────────────────────────────────────────────────
-function Editor({ reg, file, active, theme, places, confirm, onOpenVersion, onOpenRequests, onDirty }: Props & { file: CatalogFile }) {
+function Editor({ reg, file, active, theme, places, confirm, onOpenVersion, onOpenRequests, onRenamed, onDirty }: Props & { file: CatalogFile }) {
 
   const [draft, setDraft] = useState<Catalog>(file.catalog);
   const [view, setView] = useState(loadView);
@@ -160,7 +164,7 @@ function Editor({ reg, file, active, theme, places, confirm, onOpenVersion, onOp
 
         if (dirty && !errors.length) {
 
-          setReview(true);
+          openReview();
 
         }
 
@@ -274,6 +278,35 @@ function Editor({ reg, file, active, theme, places, confirm, onOpenVersion, onOp
   const mine = issues.filter((i) => i.schema === sel && i.tab === tab);
   const stamped = { ...draft, generated: `${today()}T00:00:00Z` };
 
+  // What a new ID changes besides the catalog, shown before it is saved.
+  const [rename, setRename] = useState<{ plan?: RenamePlan; branch?: string | null; error?: string }>({});
+
+  const openReview = async () => {
+
+    setRename({}); setReview(true);
+
+    if (!reg.ws || !renamed(file.catalog, draft).length) {
+
+      return;
+
+    }
+
+    try {
+
+      const plan = await planRename(reg.ws, file, places, draft);
+      setRename({ plan, branch: plan.moves.length ? await otherBranch(new GitRepo((await reg.ws.folder(file.root) ?? reg.ws).root)).catch(() => null) : null });
+
+    } catch (e) {
+
+      setRename({ error: (e as Error).message });
+
+    }
+
+  };
+
+  const renames = renamed(file.catalog, draft), moved = rename.plan?.moves ?? [], relinked = rename.plan?.changes.filter((c) => /\.md$/i.test(c.path)).length ?? 0;
+  const waitFor = rename.error ? 'Choose another ID first' : renames.length && !rename.plan ? 'Reading the change requests…' : lost.length && !sure ? 'Tick the box about the subscribers first' : undefined;
+
   const save = async () => {
 
     // Those who are new to a schema do not know its versions yet.
@@ -287,8 +320,18 @@ function Editor({ reg, file, active, theme, places, confirm, onOpenVersion, onOp
 
     try {
 
-      await reg.save(stamped);
-      setSaved({ text: serializeCatalog(stamped, file.text), paths: [file.path], message: 'Update the ADF schemas catalog', added }); setError('');
+      // Planned again, as the files can have changed while the window was open.
+      const paths = renames.length ? await saveRename(reg.ws!, await planRename(reg.ws!, file, places, draft), () => reg.save(stamped)) : [];
+
+      if (!renames.length) {
+
+        await reg.save(stamped);
+
+      }
+
+      renames.forEach((r) => onRenamed(r.from, r.to));
+
+      setSaved({ text: serializeCatalog(stamped, file.text), paths: [file.path, ...paths], message: 'Update the ADF schemas catalog', added }); setError('');
 
     } catch (e) {
 
@@ -407,16 +450,20 @@ function Editor({ reg, file, active, theme, places, confirm, onOpenVersion, onOp
             <span className="hint">{!dirty ? 'No unsaved changes' : errors.length ? `Fix ${count(errors.length, 'problem')} before saving` : 'Unsaved changes'}</span>
             <div className="spacer" />
             <button disabled={!dirty} onClick={discard}>Discard changes…</button>
-            <button className="primary" disabled={!dirty || errors.length > 0} onClick={() => setReview(true)}>Review &amp; save…</button>
+            <button className="primary" disabled={!dirty || errors.length > 0} onClick={() => openReview()}>Review &amp; save…</button>
           </div>
         )}
       </footer>}
 
       {notify && reg.ws && file.catalog.schemas.some((s) => s.id === notify.schema) && <NotifyDialog ws={reg.ws} file={file} schema={notify.schema} only={notify.only} onChange={notices.reload} onClose={() => setNotify(null)} />}
       {review && <DiffDialog title="Review changes to catalog.json" theme={theme} left={{ label: 'On disk', text: file.text }} right={{ label: 'Your changes', text: serializeCatalog(stamped, file.text) }}
-        action={{ label: 'Save catalog.json', run: save, wait: lost.length && !sure ? 'Tick the box about the subscribers first' : undefined }}
-        note={<LostSubscribers lost={lost} sure={sure} onSure={(yes) => setAgreed(yes ? lostKey(lost) : '')}
-          onKeep={(l) => change({ ...draft, schemas: draft.schemas.map((s) => (s.id === l.schema ? { ...s, subscribers: withThem(s.subscribers, l) } : s)) })} />} onClose={() => setReview(false)} />}
+        action={{ label: 'Save catalog.json', run: save, wait: waitFor }}
+        note={<>
+          {rename.error && <div className="reg-issue error" role="alert"><CircleX size={14} /> {rename.error}</div>}
+          {moved.length > 0 && <BranchNote branch={rename.branch ?? null} />}
+          {moved.map((m) => <p key={m.from} className="rename-note">The change requests move along: <code>{m.from}</code> becomes <code>{m.to}</code> ({count(m.files.length, 'file')}).{relinked > 0 && ` Links to them are corrected in ${count(relinked, 'other file')}.`}</p>)}
+          <LostSubscribers lost={lost} sure={sure} onSure={(yes) => setAgreed(yes ? lostKey(lost) : '')}
+            onKeep={(l) => change({ ...draft, schemas: draft.schemas.map((s) => (s.id === l.schema ? { ...s, subscribers: withThem(s.subscribers, l) } : s)) })} /></>} onClose={() => setReview(false)} />}
     </div>
   );
 

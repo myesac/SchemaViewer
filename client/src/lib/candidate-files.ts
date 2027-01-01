@@ -109,7 +109,7 @@ export function planLanded(items: Candidate[], index: string): StatusChange[] {
 
 //
 // Changes the files as they are on disk now.
-// @param folder - the change candidates folder, in the root folder
+// @param folder - the change requests folder, in the root folder
 // @returns the paths of the files that were changed
 //
 export async function saveLanded(ws: Workspace, folder: string, items: Candidate[]): Promise<string[]> {
@@ -204,7 +204,7 @@ async function notesIn(ws: Folder, folder: string, released: string): Promise<st
 
 //
 // What a change to a request does to all files. Nothing is written yet.
-// @param folder   - the change candidates folder, in the root folder
+// @param folder   - the change requests folder, in the root folder
 // @param released - the folder with the released schemas: their release notes link to requests
 //
 export async function planEdit(ws: Folder, folder: string, released: string, c: Candidate, { to = c.folder, status, decision }: Edit): Promise<EditPlan> {
@@ -445,7 +445,7 @@ export function nextId(ids: string[], index: string): string {
 }
 
 //
-// The numbers that are in use in a change candidates folder. Each number is used once for all schemas,
+// The numbers that are in use in a change requests folder. Each number is used once for all schemas,
 // so that “SCR-012” means one request in a meeting or an email.
 //
 export async function idsIn(ws: Workspace, folder: string): Promise<string[]> {
@@ -465,7 +465,7 @@ export async function idsIn(ws: Workspace, folder: string): Promise<string[]> {
 
 // What else is needed for a request of a schema that is not the only one with requests.
 export interface Beside {
-  folders?:  string[];             // the change candidates folders of the other schemas
+  folders?:  string[];             // the change requests folders of the other schemas
   first?:    string;               // the index to start with when there is none
   template?: string;               // the index with the template, when this one has none
 }

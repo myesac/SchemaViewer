@@ -2,7 +2,7 @@
 //  Name:    use-candidates.ts
 //  Author:  Mark Casey
 //
-//  Purpose: The Candidates page: reads the change requests, checks those that are not complete
+//  Purpose: The Change requests page: reads the change requests, checks those that are not complete
 //           against the schema of their version, and keeps the ticks in the file the team shares.
 //           It also saves the status, the version, the decision and the text of requests, and the
 //           release notes, after the user confirmed that.
@@ -244,7 +244,7 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
 
       }
 
-    }, 'The change candidates could not be read');
+    }, 'The change requests could not be read');
 
     if (mine === turn.current) {
 
@@ -448,7 +448,7 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
 
   //
   // Saves an impact report beside the requests of a version. It never replaces an earlier one.
-  // @param requests - the change candidates folder, when it is that of another schema
+  // @param requests - the change requests folder, when it is that of another schema
   // @returns the name of the file
   //
   const saveReport = async (version: string, text: string, requests = folder) => {
@@ -471,7 +471,7 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
   // It is in a schema that is released, so it cannot leave its version any more.
   const isReleased = (c: Candidate) => /^landed\b/i.test(c.status) || (!!read?.marks[markKey(c)]?.done && read.schemas[c.folder]?.draft === false);
 
-  const toCommit = useMemo(() => ({ paths: changed.paths, message: `Change candidates: ${changed.notes.join(', ')}` }), [changed]);
+  const toCommit = useMemo(() => ({ paths: changed.paths, message: `Change requests: ${changed.notes.join(', ')}` }), [changed]);
 
   return {
     folder, released, busy, report, view, look, setDone, toLand, land, edit, decideAll, entered, setEntered, create, unfinished, setUnfinished, isReleased, toCommit,
