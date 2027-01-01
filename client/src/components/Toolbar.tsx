@@ -56,9 +56,9 @@ export function Toolbar(p: ToolbarProps) {
     <header className="toolbar">
       <button className="brand" onClick={() => p.onPage('start')} title={`Start page\nVersion ${BUILD.version} · ${buildText(BUILD)}`} aria-label={`Viasat Schema Hub v${BUILD.version}, start page`}><img className="logo" src={p.theme === 'dark' ? logoDark : logoLight} width={46} height={32} alt="" /><span className="lbl">Viasat Schema Hub<span className="app-version">v{BUILD.version}</span></span></button>
       <nav className="pages" aria-label="Pages">
+        <button aria-current={p.page === 'registry' ? 'page' : undefined} className={p.page === 'registry' ? 'on' : ''} onClick={() => p.onPage('registry')}>Registry{p.registryDirty && <span className="dot" title="Unsaved changes" />}</button>
         <button aria-current={p.page === 'work' ? 'page' : undefined} className={p.page === 'work' ? 'on' : ''} onClick={() => p.onPage('work')}>Workspace</button>
         <button aria-current={p.page === 'airlines' ? 'page' : undefined} className={p.page === 'airlines' ? 'on' : ''} onClick={() => p.onPage('airlines')}>Airline files</button>
-        <button aria-current={p.page === 'registry' ? 'page' : undefined} className={p.page === 'registry' ? 'on' : ''} onClick={() => p.onPage('registry')}>Registry{p.registryDirty && <span className="dot" title="Unsaved changes" />}</button>
         <button aria-current={p.page === 'candidates' ? 'page' : undefined} className={p.page === 'candidates' ? 'on' : ''} onClick={() => p.onPage('candidates')}>Change requests</button>
       </nav>
 

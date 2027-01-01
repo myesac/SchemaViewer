@@ -13,7 +13,6 @@
 // ── Imports ─────────────────────────────────────────────
 import { useEffect, useRef, useState } from 'react';
 import type { Session, SideTab } from '../lib/session';
-import { nothingOpen } from '../lib/session';
 import { useMedia } from './use-media';
 
 // ── Types ──────────────────────────────────────────────────
@@ -30,7 +29,7 @@ const MIN_PANE = 220;         // the narrowest a panel can be dragged to, in px
 // ── Hook ───────────────────────────────────────────────────
 export function useLayout(initial: Session) {
 
-  const [page, setPage] = useState<Page>(() => (nothingOpen(initial) ? 'start' : 'work'));
+  const [page, setPage] = useState<Page>('start');          // it offers to continue with the files that were open
   const [dialog, setDialog] = useState<Dialog>(null);
   const [theme, setTheme] = useState(initial.theme);
   const [sideOpen, setSideShown] = useState(() => initial.helpOpen && !window.matchMedia(NARROW).matches);

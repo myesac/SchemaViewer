@@ -2,7 +2,7 @@
 
 Open JSON files, generate JSON Schemas from them (Draft-07, 2019-09, 2020-12), check data against a schema, and release schemas to the ADF Registry.
 
-- The **start page** (shown when nothing is open, or by clicking the app name) leads to the main jobs: check data files, create a schema, manage the registry. It lists the files you used last with the result of checking them; the list is kept in this browser only, and **Clear** empties it.
+- The **start page** (shown whenever the app is loaded, and by clicking the app name) leads to the main jobs: check data files, create a schema, manage the registry. **Continue with …** goes back to the files that were open. It lists the files you used last with the result of checking them; the list is kept in this browser only, and **Clear** empties it.
 - The **Data** panel holds the JSON being checked, the **Schema** panel the schema. The line above them gives the result: how many entries match, and the most common cause of errors. The causes are listed at the bottom, the one that affects most entries first.
 - **Check … against …** above the data chooses what the schema describes (the whole file, or every entry of a list in it, such as each airline) and which schema to use, including released versions from the registry. Entries are also found when they are spread over the file, such as `ACA › Definitions › ACA-Main` or one list of offers per airline. Published releases (in `Releases`, or with a `release_version`) are then left out, and the app says how many. The choice is remembered for each schema.
 - Lines with errors are coloured, with the message beside them. Alt+F8 and Shift+Alt+F8 go to the next and previous error.
