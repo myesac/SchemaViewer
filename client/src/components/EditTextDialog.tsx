@@ -22,6 +22,7 @@ interface Props {
   title:  string;
   path:   string;                                                  // as it is shown
   text:   string;
+  fresh?: boolean;                                                 // the file is not there yet, so it can be saved as it is
   note?:  ReactNode;                                               // something to know before changing it
   check?(text: string): { problem: string; also: string };         // why it cannot be saved, and what else changes
   onSave(text: string): Promise<void>;                             // throws when it did not work
@@ -46,7 +47,7 @@ function topOf(el: HTMLTextAreaElement, at: number): number {
 }
 
 // ── Dialog ─────────────────────────────────────────────────
-export function EditTextDialog({ title, path, text: before, note, check, onSave, onClose }: Props) {
+export function EditTextDialog({ title, path, text: before, fresh, note, check, onSave, onClose }: Props) {
 
   const [text, setText] = useState(before);
   const [leaving, setLeaving] = useState(false);                   // asks what to do with the changes
@@ -76,7 +77,7 @@ export function EditTextDialog({ title, path, text: before, note, check, onSave,
 
   const save = async () => {
 
-    if (!changed || problem || busy) {
+    if ((!changed && !fresh) || problem || busy) {
 
       return;
 
@@ -140,7 +141,7 @@ export function EditTextDialog({ title, path, text: before, note, check, onSave,
         <div className="actions">
           {leaving && <strong className="edit-ask" role="alert">Your changes are not saved.</strong>}
           {leaving ? <><button type="button" onClick={() => setLeaving(false)}>Keep editing</button><button type="button" className="danger" onClick={onClose}>Discard them</button></> : <button type="button" disabled={busy} onClick={close}>Cancel</button>}
-          <button className="primary" disabled={busy || !changed || !!problem}>{busy ? 'Saving…' : 'Save'}</button>
+          <button className="primary" disabled={busy || (!changed && !fresh) || !!problem}>{busy ? 'Saving…' : fresh ? 'Make the file' : 'Save'}</button>
         </div>
       </form>
     </Modal>

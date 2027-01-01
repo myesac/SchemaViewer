@@ -26,7 +26,7 @@ import type { Entry } from '../lib/decisions';
 import { GitRepo, loadGitSettings } from '../lib/git/git';
 import { joinPath, type Places } from '../lib/places';
 import { isVersion, today } from '../lib/registry';
-import { NOTES_FILE } from '../lib/release-notes';
+import { NOTES_FILE, releasedAs, releaseNotes } from '../lib/release-notes';
 import { count } from '../lib/text';
 import { gapsIn } from '../lib/text-gaps';
 import type { Workspace } from '../lib/workspace';
@@ -60,7 +60,8 @@ interface Read {
 }
 
 // The text that is being edited, as it is on disk.
-export type Editing = { c: Candidate } | { version: string; path: string; text: string };
+// fresh = the file is not there yet.
+export type Editing = { c: Candidate } | { version: string; path: string; text: string; fresh?: boolean };
 
 // The decisions of a review that are filled in, but not saved yet. The rows are by key, with the folder
 // each request goes to.
@@ -385,6 +386,16 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
 
   }, 'The release notes could not be read');
 
+  // The requests in a schema that was released without release notes; none when there is nothing to write.
+  const forNotes = (version: string) => (file && read?.schemas[version]?.draft === false && !read.notes[version] ? read.groups?.find((g) => g.kind === 'version' && g.folder === version)?.items.filter((c) => read.marks[markKey(c)]?.done) ?? [] : []);
+
+  const draftNotes = (version: string) => {
+
+    const path = joinPath(released, version, NOTES_FILE);
+    setEditing({ version, path, fresh: true, text: releaseNotes({ ...releasedAs(file!.catalog, places.released, version, read!.released), path, catalog: file!.path, folder, items: forNotes(version) }) });
+
+  };
+
   const saveEditing = async (text: string) => {
 
     if (!editing) {
@@ -399,7 +410,13 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
 
     } else {
 
-      await writeTexts(ws!, [{ path: editing.path, before: editing.text, after: `${text.trimEnd()}\n` }]);
+      if (editing.fresh && await ws!.has(editing.path)) {
+
+        throw new Error(`${editing.path} was made by something else in the meantime. Copy your text, close this window and open the release notes again.`);
+
+      }
+
+      await (editing.fresh ? ws!.write(editing.path, `${text.trimEnd()}\n`) : writeTexts(ws!, [{ path: editing.path, before: editing.text, after: `${text.trimEnd()}\n` }]));
       note([editing.path], `release notes of ${editing.version}`);
 
     }
@@ -421,7 +438,7 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
 
   return {
     folder, busy, report, view, look, setDone, toLand, land, edit, decideAll, entered, setEntered, create, unfinished, setUnfinished, isReleased, toCommit,
-    editing, startText, startNotes, saveEditing, stopEditing: () => setEditing(null),
+    editing, startText, startNotes, forNotes, draftNotes, saveEditing, stopEditing: () => setEditing(null),
     groups:    read ? read.groups : undefined,
     marks:     read?.marks ?? {},
     findings:  read?.findings ?? {},

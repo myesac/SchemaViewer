@@ -21,7 +21,7 @@ import { ReleaseRequests } from './ReleaseRequests';
 import { SubscribersTable } from './SubscribersTable';
 import type { RegistryState } from '../hooks/use-registry';
 import { useReleaseRequests } from '../hooks/use-release-requests';
-import { checkCatalog, compareVersions, highestVersion, nextVersion, promote, slug, today, versionDefaults, writeRelease, type CatalogFile, type Promotion } from '../lib/registry';
+import { checkCatalog, compareVersions, highestVersion, nextVersion, promote, slug, today, versionBefore, versionDefaults, writeRelease, type CatalogFile, type Promotion } from '../lib/registry';
 import { joinPath, type Places } from '../lib/places';
 import { NOTES_FILE, releaseNotes } from '../lib/release-notes';
 import { findRefs } from '../lib/schema-edits';
@@ -157,7 +157,7 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
       const released = items.length ? promote(catalog, { ...promotion, examples: examples.map((x) => x.path.slice(file.root.length)) }) : next;
 
       const notes = canNotes && withNotes ? [{ path: notesPath, content: releaseNotes({
-        title: next.schemas[at].title, version, previous: existing?.versions.map((v) => v.version).filter((v) => compareVersions(v, version) < 0).sort(compareVersions).at(-1) ?? '', released: promotion.released, breaking, url: versionDefaults(catalog, next.schemas[at], version).url, path: notesPath, catalog: file.path,
+        title: next.schemas[at].title, version, previous: versionBefore(existing?.versions.map((v) => v.version) ?? [], version), released: promotion.released, breaking, url: versionDefaults(catalog, next.schemas[at], version).url, path: notesPath, catalog: file.path,
         folder: joinPath(file.root, places.candidates), items: included,
       }) }] : [];
 

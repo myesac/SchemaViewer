@@ -31,7 +31,7 @@ ESLint enforces most of it; run `npm run lint:fix`.
   - `use-airlines`: the Airline files page
   - `use-check-files`: the Check data files page, and its last result
   - `use-places`: the folders in the root folder (the one of the registry) that can be chosen in the settings
-  - `use-candidates`: the Candidates page; which change requests (SCR files) are in the schema of their version, and the ticks, statuses, moves, decisions, texts and new requests that it saves
+  - `use-candidates`: the Candidates page; which change requests (SCR files) are in the schema of their version, and the ticks, statuses, moves, decisions, texts, release notes and new requests that it saves
   - `use-release-requests`: the change requests of the version that is being promoted, and those that are not in the schema yet or not approved
   - `use-schema-folder`: the folder the schemas to check with come from. A schema that is not in the open folder has `outside` instead of `path`
   - `use-data-history`: undo and redo in the form

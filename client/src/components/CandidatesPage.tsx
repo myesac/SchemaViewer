@@ -21,6 +21,7 @@ import { INDEX_FILE } from '../lib/candidate-index';
 import { shortStatus } from '../lib/candidate-text';
 import { askedIn, sectionOf, type Candidate, type CandidateGroup } from '../lib/candidates';
 import type { Seg } from '../lib/schema-model';
+import { count } from '../lib/text';
 import { gapParts } from '../lib/text-gaps';
 import type { Workspace } from '../lib/workspace';
 import { BranchNote } from './CandidateNotes';
@@ -187,7 +188,7 @@ function EditText({ cand, root }: { cand: Candidates; root: string }) {
 
   if (!('c' in now)) {
 
-    return <EditTextDialog {...common} title={`Release notes of ${now.version}`} path={`${root}/${now.path}`} text={now.text} />;
+    return <EditTextDialog {...common} title={`Release notes of ${now.version}`} path={`${root}/${now.path}`} text={now.text} fresh={now.fresh} />;
 
   }
 
@@ -204,7 +205,7 @@ function EditText({ cand, root }: { cand: Candidates; root: string }) {
 function Group({ g, items, forced, cand, onShow, onMove, onDecide }: Shared & { g: CandidateGroup; items: Candidate[]; forced: boolean }) {
 
   const { closed } = cand.view, open = forced || !closed.includes(g.folder), id = `cand-${g.folder}`;
-  const draft = !!cand.schemas[g.folder]?.draft;
+  const draft = !!cand.schemas[g.folder]?.draft, forNotes = cand.forNotes(g.folder).length;
   const done = g.items.filter((c) => cand.marks[markKey(c)]?.done || (draft && cand.findings[markKey(c)]?.verdict === 'applied')).length;
   const about = g.kind === 'version' ? draft ? `not released yet, ${done} of ${g.items.length} in the draft` : `${done} of ${g.items.length} applied` : g.kind === 'closed' ? `${g.items.length}, added or dropped before` : `${g.items.length} open, not in a schema version yet`;
 
@@ -217,6 +218,7 @@ function Group({ g, items, forced, cand, onShow, onMove, onDecide }: Shared & { 
       </h2>
       {open && cand.problems[g.folder] && <p className="hint cand-problem"><CircleAlert size={14} /> {cand.problems[g.folder]}</p>}
       {open && cand.notes[g.folder] && <p className="cand-note cand-release">{cand.notes[g.folder].draft ? <>The release notes are not complete yet. <button disabled={cand.busy} onClick={() => cand.startNotes(g.folder)}>Edit the release notes…</button></> : <button className="link" disabled={cand.busy} onClick={() => cand.startNotes(g.folder)}>Edit the release notes…</button>}</p>}
+      {open && forNotes > 0 && <p className="cand-note cand-release">There are no release notes for {g.folder} yet. <button disabled={cand.busy} title={`From the ${count(forNotes, 'request')} in this schema. You can change the draft before the file is made.`} onClick={() => cand.draftNotes(g.folder)}>Make a draft…</button></p>}
       {open && <ul>{items.map((c) => <Row key={c.id + c.file} c={c} group={g} cand={cand} onShow={onShow} onMove={onMove} onDecide={onDecide} />)}</ul>}
     </section>
   );

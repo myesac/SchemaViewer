@@ -22,6 +22,7 @@
 //   • otherVersion()               → string | undefined
 //   • compareVersions()            → number
 //   • highestVersion()             → string | undefined
+//   • versionBefore()              → string
 //   • nextVersion()                → string
 //   • versionDefaults()            → Pick<CatalogVersion, …>
 //   • writeRelease()               → Promise<void>
@@ -162,6 +163,9 @@ export function compareVersions(a: string, b: string): number {
 }
 
 export const highestVersion = (s: CatalogSchema) => s.versions.map((v) => v.version).filter(isVersion).sort(compareVersions).pop();
+
+// The highest one below a version; '' = there is none.
+export const versionBefore = (all: string[], version: string) => all.filter((v) => isVersion(v) && compareVersions(v, version) < 0).sort(compareVersions).at(-1) ?? '';
 
 export function nextVersion(from: string | undefined, bump: 'major' | 'minor' | 'patch'): string {
 

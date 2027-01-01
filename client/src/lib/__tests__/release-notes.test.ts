@@ -8,7 +8,9 @@
 // ── Imports ─────────────────────────────────────────────
 import { describe, expect, it } from 'vitest';
 import { parseCandidate } from '../candidates';
-import { releaseNotes, type NotesFor } from '../release-notes';
+import type { Catalog } from '../registry';
+import { releasedAs, releaseNotes, type NotesFor } from '../release-notes';
+import { gapsIn } from '../text-gaps';
 
 // ── Tests ──────────────────────────────────────────────────
 describe('the draft of the release notes', () => {
@@ -48,6 +50,23 @@ describe('the draft of the release notes', () => {
       '## What consumers must do', '## What\'s new', '### Breaking changes', '- **Second** ([SCR-071](../../cc/3.1.0/SCR-071-x.md))', '- **Third** ([SCR-072](../../cc/3.1.0/SCR-072-x.md))', '### Other changes', '- **First `x`** ([SCR-070](../../cc/3.1.0/SCR-070-x.md))',
       '## Updating your code (3.0.0 → 3.1.0)', '## Where to find more',
     ]);
+
+  });
+
+  it('can be made after the release, from what the catalog says', () => {
+
+    const v = (version: string, more = {}) => ({ version, source_path: `rel/${version}/s.json`, ...more });
+    const catalog: Catalog = { schemas: [
+      { id: 'o', title: 'Other', subscribers: [], versions: [{ version: '3.0.0', source_path: 'other/3.0.0/o.json' }] },
+      { id: 'v', title: 'Venue', subscribers: [], versions: [v('3.1.0', { released: '2027-01-01', url: 'https://x.y', breaking: false }), v('3.0.0', { breaking: true }), v('2.1.0')] },
+    ] };
+    expect(releasedAs(catalog, 'rel', '3.1.0', [])).toEqual({ title: 'Venue', version: '3.1.0', previous: '3.0.0', released: '2027-01-01', breaking: false, url: 'https://x.y' });
+    expect(releasedAs(catalog, 'rel', '2.1.0', [])).toMatchObject({ title: 'Venue', previous: '', breaking: false });
+
+    // Not in the catalog: the date is still to write.
+    const unknown = releasedAs(catalog, 'rel', '4.0.0', ['3.1.0', '4.0.0', '3.0.0']);
+    expect(unknown).toMatchObject({ title: 'Schema', previous: '3.1.0', breaking: true });
+    expect(gapsIn(releaseNotes({ ...base, ...unknown })).length).toBe(gapsIn(releaseNotes(base)).length + 1);
 
   });
 

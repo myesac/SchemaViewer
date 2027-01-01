@@ -10,6 +10,7 @@
 //   • NOTES_FILE                   → string
 //   • NotesFor                     → interface
 //   • releaseNotes()               → string
+//   • releasedAs()                 → what the catalog says about a released version, for the notes
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
@@ -17,6 +18,7 @@ import { isBreaking } from './candidate-files';
 import { sectionOf, type Candidate } from './candidates';
 import { relativeLink } from './md-links';
 import { joinPath } from './places';
+import { versionBefore, type Catalog } from './registry';
 import { isWritten } from './text-gaps';
 
 // ── Types ──────────────────────────────────────────────────
@@ -35,6 +37,22 @@ export interface NotesFor {
 
 // ── Constants ──────────────────────────────────────────────
 export const NOTES_FILE = 'RELEASE-NOTES.md';
+
+// ── The release ────────────────────────────────────────────
+//
+// For notes that are written after the release. What the catalog does not say stays to be written.
+// @param folder - the folder with the released schemas, as the catalog writes it
+// @param all    - the versions that are released
+//
+export function releasedAs(catalog: Catalog, folder: string, version: string, all: string[]): Pick<NotesFor, 'title' | 'version' | 'previous' | 'released' | 'breaking' | 'url'> {
+
+  const s = catalog.schemas.find((x) => x.versions.some((v) => v.version === version && v.source_path?.startsWith(`${joinPath(folder, version)}/`))), v = s?.versions.find((x) => x.version === version);
+  return {
+    title: s?.title || 'Schema', version, previous: versionBefore(s?.versions.map((x) => x.version) ?? all, version),
+    released: v?.released || '<the date, like 2027-01-31>', breaking: v?.breaking ?? version.endsWith('.0.0'), url: v?.url ?? '',
+  };
+
+}
 
 // ── The notes ──────────────────────────────────────────────
 export function releaseNotes({ title, version, previous, released, breaking, url, path, catalog, folder, items }: NotesFor): string {
