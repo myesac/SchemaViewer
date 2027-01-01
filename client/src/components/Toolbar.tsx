@@ -13,7 +13,7 @@
 // ── Imports ─────────────────────────────────────────────
 import logoDark from '../../images/ApplicationLogo-DarkMode.png';
 import logoLight from '../../images/ApplicationLogo-LightMode.png';
-import { Braces, Eye, File, FileJson, Moon, PanelRight, Search, Settings, Sun, Wrench, type LucideIcon } from 'lucide-react';
+import { Braces, CircleHelp, Eye, File, FileJson, Moon, PanelRight, Search, Settings, Sun, Wrench, type LucideIcon } from 'lucide-react';
 import type { Page } from '../hooks/use-layout';
 import { BUILD, buildText } from '../lib/app-version';
 import { MenuButton, type MenuItem } from './MenuButton';
@@ -39,6 +39,7 @@ export interface ToolbarProps {
   onToggleSide(): void;
   onToggleTheme(): void;
   onPalette(): void;
+  note?:         { open: boolean; toggle(): void };      // the note about this page
 }
 
 // ── Component ──────────────────────────────────────────────
@@ -76,6 +77,7 @@ export function Toolbar(p: ToolbarProps) {
       <div className="spacer" />
       <button className="palette-btn" onClick={p.onPalette} title="Command palette (Ctrl+K)" aria-label="Command palette"><Search size={14} /><span>Ctrl K</span></button>
       {p.page === 'work' && <button className={`icon ${p.sideOpen ? 'on' : ''}`} onClick={p.onToggleSide} aria-pressed={p.sideOpen} title="Sidebar: files, inspector, help and git" aria-label="Sidebar"><PanelRight size={17} /></button>}
+      {p.note && <button className={`icon ${p.note.open ? 'on' : ''}`} aria-expanded={p.note.open} title="About this page" aria-label="About this page" onClick={p.note.toggle}><CircleHelp size={17} /></button>}
       <MenuButton compact label="Settings" icon={<Settings size={17} />} sections={p.menus.settings} />
       <button className="icon" onClick={p.onToggleTheme} title="Toggle theme" aria-label="Toggle theme">{p.theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}</button>
     </header>

@@ -37,6 +37,7 @@ import { GitPanel, GitSettingsDialog } from './components/GitPanel';
 import { HelpPanel } from './components/HelpPanel';
 import { Inspector } from './components/Inspector';
 import { ProblemsPanel } from './components/ProblemsPanel';
+import { PageNote, usePageNotes } from './components/PageNote';
 import { PromoteDialog } from './components/PromoteDialog';
 import { RegistryPage } from './components/RegistryPage';
 import { ResultBanner } from './components/ResultBanner';
@@ -145,6 +146,7 @@ export default function App() {
   const air = useAirlines({ active: page === 'airlines', docs, schema, check, folder, messages });
   const several = useCheckFiles({ workspace, files: wsFiles, registry, schemaFolder, docs, messages });
   const cand = useCandidates({ active: page === 'candidates', registry, places: places.places, messages });
+  const note = usePageNotes(page);
   const [toShow, setToShow] = useState<{ key: string; path: Seg[] } | null>(null);     // a place in a schema that is being opened
   const [showSplit, setShowSplit] = useState(false);          // off again on the next visit
   const [gitSeen, setGitSeen] = useState(0);                 // counts changes to the Git settings made outside the Git panel
@@ -475,7 +477,7 @@ export default function App() {
         data={{ name: dataName, path: docs.data.path, dirty: docs.dirty.data }}
         schema={{ name: schema.none ? 'No schema' : schemaName, path: docs.schema.path ?? (outside ? `${outside.folder}/${outside.path}` : released?.path), dirty: docs.dirty.schema }}
         onPage={(to) => (to === 'start' ? openStart() : to === 'registry' ? openRegistry() : to === 'airlines' ? openAirlines() : to === 'candidates' ? openCandidates() : setPage(to))} onFocus={nav.focusPanel}
-        onToggleSide={() => layout.setSideOpen(!layout.sideOpen)} onToggleTheme={layout.toggleTheme} onPalette={() => setPaletteOpen(true)} />
+        onToggleSide={() => layout.setSideOpen(!layout.sideOpen)} onToggleTheme={layout.toggleTheme} onPalette={() => setPaletteOpen(true)} note={note.has ? { open: note.isOpen, toggle: note.toggle } : undefined} />
 
       <NewVersionBanner ready={newVersion.ready} onReload={reloadApp} onLater={newVersion.later} />
       {workspace && wsNeedsAccess && (
@@ -486,13 +488,14 @@ export default function App() {
         </div>
       )}
 
+      {note.isOpen && <PageNote page={page} onClose={note.toggle} />}
       {page === 'start' && (
         <StartPage key={startVisit} {...folderProps} registry={registry} registryTodo={registryTodo} recent={recent} onRecent={docs.openRecent} onClearRecent={clearRecent} current={nothingOpen(session) ? '' : dataPath ? fileName(dataPath) : schema.none ? 'your data' : schemaName}
           onCheck={openCheck} onCreate={docs.startCreate} onSingleFile={async () => {
 
             await docs.openFile('data'); setDialog('infer');
 
-          }} onRegistry={() => openRegistry()} onAirlines={openAirlines} checkNote={several.done ? `Last result: ${several.done.files.filter((f) => f.ok).length} of ${count(several.done.files.length, 'file')} match` : ''} onSample={docs.startSample} onContinue={() => setPage('work')} />
+          }} onRegistry={() => openRegistry()} onRequests={openCandidates} onAirlines={openAirlines} checkNote={several.done ? `Last result: ${several.done.files.filter((f) => f.ok).length} of ${count(several.done.files.length, 'file')} match` : ''} onSample={docs.startSample} onContinue={() => setPage('work')} />
       )}
       {page === 'airlines' && <AirlinePage {...folderProps} air={air} onBack={openStart} schemaName={schema.none ? '' : schemaName} schemaPath={docs.schema.path} onEdit={() => {
 
@@ -502,7 +505,12 @@ export default function App() {
       {page === 'files' && <CheckFilesPage {...folderProps} several={several} schemaFolder={schemaFolder} onBack={openStart} unsaved={docs.dirty.schema ? listKey(docs.schema) : undefined}
         onOpen={(path, use) => docs.startCheck({ path, name: fileName(path) }, use.value)} />}
       {page === 'candidates' && <CandidatesPage cand={cand} root={registry} suggest={suggestRegistry} data={folderProps} onSettings={() => setDialog('settings')} onShow={showInSchema} />}
-      {registrySeen.current && <RegistryPage reg={registry} suggest={suggestRegistry} active={page === 'registry'} theme={theme} onDirty={setRegistryDirty} onOpenVersion={docs.openVersion}
+      {registrySeen.current && <RegistryPage reg={registry} suggest={suggestRegistry} active={page === 'registry'} theme={theme} onDirty={setRegistryDirty} onOpenVersion={docs.openVersion} places={places.places}
+        onOpenRequests={(type, key) => {
+
+          cand.choose(type, key); openCandidates();
+
+        }}
         confirm={async (title, message, confirmLabel) => await askUser({ title, message, confirmLabel, danger: true }) === 'confirm'} />}
       <div className="body" style={page === 'work' ? undefined : { display: 'none' }}>
         <main className="work" ref={workRef}>

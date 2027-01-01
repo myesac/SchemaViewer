@@ -16,13 +16,16 @@ import { AlertTriangle, Bell, ChevronDown, ChevronRight, CircleCheck, CircleX, F
 import { CommitBox } from './CommitBox';
 import { DiffDialog } from './DiffDialog';
 import { LostSubscribers } from './LostSubscribers';
+import { MapView } from './MapView';
 import { NotifyDialog } from './NotifyDialog';
+import { PeopleTable } from './PeopleTable';
 import { RegistryGate } from './RegistryGate';
 import { SubscribersTable } from './SubscribersTable';
 import { useNotices, type Notices } from '../hooks/use-notices';
 import type { RegistryState } from '../hooks/use-registry';
 import { lostKey, manyLost, withThem } from '../lib/lost-subscribers';
 import { schemaOfFolder } from '../lib/notices';
+import type { Places } from '../lib/places';
 import {
   checkCatalog, findMissing, highestVersion, needsAttention, nextVersion, otherVersion, serializeCatalog, today, versionDefaults,
   type Catalog, type CatalogFile, type CatalogIssue, type CatalogSchema, type CatalogTab, type CatalogVersion,
@@ -39,13 +42,35 @@ interface Props {
   confirm(title: string, message: string, label: string): Promise<boolean>;
   onDirty(dirty: boolean): void;
   onOpenVersion(schema: CatalogSchema, version: CatalogVersion): void;
+  places:  Places;
+  onOpenRequests(type: string, key?: string): void;       // the Candidates page
 }
+
+type View = 'map' | 'list' | 'people';
 
 // Subscribers that were added to a schema with the last save.
 interface Added { id: string; title: string; emails: string[] }
 
 // A version taken out of the catalog, to put it back.
 interface Removed { schema: number; at: number; version: CatalogVersion }
+
+// ── Which view ─────────────────────────────────────────────
+const VIEW_KEY = 'schema-explorer.registry-view.v1';
+const VIEWS = [['map', 'Map'], ['list', 'List'], ['people', 'Subscribers']] as const;
+
+function loadView(): View {
+
+  try {
+
+    return VIEWS.find(([v]) => v === localStorage.getItem(VIEW_KEY))?.[0] ?? 'map';
+
+  } catch {
+
+    return 'map';
+
+  }
+
+}
 
 // ── Page ───────────────────────────────────────────────────
 export function RegistryPage(p: Props) {
@@ -59,9 +84,10 @@ export function RegistryPage(p: Props) {
 }
 
 // ── Editor ─────────────────────────────────────────────────
-function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: Props & { file: CatalogFile }) {
+function Editor({ reg, file, active, theme, places, confirm, onOpenVersion, onOpenRequests, onDirty }: Props & { file: CatalogFile }) {
 
   const [draft, setDraft] = useState<Catalog>(file.catalog);
+  const [view, setView] = useState(loadView);
   const [sel, setSel] = useState(file.catalog.schemas.length === 1 ? 0 : -1);      // -1 = the overview
   const [tab, setTab] = useState<CatalogTab>('versions');
   const [review, setReview] = useState(false);
@@ -147,6 +173,24 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
     return () => window.removeEventListener('keydown', key);
 
   });
+
+  const show = (to: View) => {
+
+    setView(to);
+
+    try {
+
+      localStorage.setItem(VIEW_KEY, to);
+
+    } catch { /* storage is full or blocked: it is just not remembered */ }
+
+  };
+
+  const openList = (id: string, to: CatalogTab) => {
+
+    setSel(draft.schemas.findIndex((s) => s.id === id)); setTab(to); show('list');
+
+  };
 
   const mayLeave = async () => !dirty || confirm('Unsaved changes', 'Your changes to the registry have not been saved.', 'Discard changes');
 
@@ -267,16 +311,10 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
   };
 
   return (
-    <div className="registry">
-      <nav className="reg-list" aria-label="Schemas">
-        <button className={sel < 0 ? 'sel' : ''} aria-current={sel < 0} onClick={() => setSel(-1)}><strong>Overview</strong></button>
-        {draft.schemas.map((s, i) => (
-          <button key={i} className={i === sel ? 'sel' : ''} aria-current={i === sel} onClick={() => setSel(i)}>
-            <strong>{s.title || s.id || 'New schema'}</strong>{mark(i)}
-            <span>{s.latest_version ?? 'no version'} · {count(s.subscribers.length, 'subscriber')}</span>
-          </button>
-        ))}
-        <button className="reg-add" onClick={() => addSchema()}><Plus size={14} /> New schema</button>
+    <div className={`registry ${view}`}>
+      <div className="reg-top">
+        <div className="seg" role="group" aria-label="Show the registry as">{VIEWS.map(([v, label]) => <button key={v} aria-pressed={view === v} className={view === v ? 'on' : ''} onClick={() => show(v)}>{label}</button>)}</div>
+        {view === 'map' && dirty && <span className="hint">The map shows the saved registry. Your unsaved changes are in List.</span>}
         <div className="spacer" />
         <button className="ghost" title={`Reading ${reg.ws?.name}/${file.path}`} onClick={async () => {
 
@@ -287,9 +325,28 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
           }
 
         }}><FolderOpen size={13} /> {reg.ws?.name}: change…</button>
-      </nav>
+      </div>
+      {view === 'map' && <MapView ws={reg.ws} file={file} places={places} missing={reg.missing} pending={notices.pending} active={active} actions={{
+        openVersion: onOpenVersion, openList, openRequests: onOpenRequests, notify: (id) => setNotify({ schema: id }), cannotNotify: dirty ? 'Save your changes first' : '',
+        addSchema: () => {
 
-      <section className="reg-main">
+          addSchema(); show('list');
+
+        },
+      }} />}
+      {view === 'people' && <PeopleTable catalog={draft} onChange={change} onSelect={(i) => openList(draft.schemas[i].id, 'subscribers')} />}
+      {view === 'list' && <nav className="reg-list" aria-label="Schemas">
+        <button className={sel < 0 ? 'sel' : ''} aria-current={sel < 0} onClick={() => setSel(-1)}><strong>Overview</strong></button>
+        {draft.schemas.map((s, i) => (
+          <button key={i} className={i === sel ? 'sel' : ''} aria-current={i === sel} onClick={() => setSel(i)}>
+            <strong>{s.title || s.id || 'New schema'}</strong>{mark(i)}
+            <span>{s.latest_version ?? 'no version'} · {count(s.subscribers.length, 'subscriber')}</span>
+          </button>
+        ))}
+        <button className="reg-add" onClick={() => addSchema()}><Plus size={14} /> New schema</button>
+      </nav>}
+
+      {view === 'list' && <section className="reg-main">
         {!schema && <Overview catalog={draft} issues={issues} notices={notices} dirty={dirty} onNotify={(id) => setNotify({ schema: id })} onAddFolder={addSchema} onFix={fix} onSelect={(i, t) => {
 
           setSel(i); setTab(t ?? 'versions');
@@ -331,9 +388,9 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
             </div>
           </>
         )}
-      </section>
+      </section>}
 
-      <footer className="reg-foot">
+      {(view !== 'map' || dirty || offer || error) && <footer className="reg-foot">
         {error && <div className="err-text">{error}</div>}
         {offer && reg.ws && (
           <>
@@ -353,7 +410,7 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
             <button className="primary" disabled={!dirty || errors.length > 0} onClick={() => setReview(true)}>Review &amp; save…</button>
           </div>
         )}
-      </footer>
+      </footer>}
 
       {notify && reg.ws && file.catalog.schemas.some((s) => s.id === notify.schema) && <NotifyDialog ws={reg.ws} file={file} schema={notify.schema} only={notify.only} onChange={notices.reload} onClose={() => setNotify(null)} />}
       {review && <DiffDialog title="Review changes to catalog.json" theme={theme} left={{ label: 'On disk', text: file.text }} right={{ label: 'Your changes', text: serializeCatalog(stamped, file.text) }}
@@ -386,6 +443,7 @@ function Overview({ catalog, issues, notices, dirty, onNotify, onAddFolder, onFi
   return (
     <div className="reg-body">
       <h1>ADF Registry</h1>
+      <dl className="reg-facts">{facts.map(([n, label]) => <div key={label} className={label.endsWith('with problems') && n ? 'warn' : ''}><dd>{n}</dd><dt>{label}</dt></div>)}</dl>
       {catalog.schemas.length > 0 && (
         <section className="attention" aria-labelledby="attention">
           <h2 id="attention" ref={heading} tabIndex={-1}>Needs attention{todo.length > 0 && ` (${todo.length})`}</h2>
@@ -440,7 +498,6 @@ function Overview({ catalog, issues, notices, dirty, onNotify, onAddFolder, onFi
           </ul>
         </section>
       )}
-      <dl className="reg-facts">{facts.map(([n, label]) => <div key={label} className={label.endsWith('with problems') && n ? 'warn' : ''}><dd>{n}</dd><dt>{label}</dt></div>)}</dl>
       {!catalog.schemas.length && <p>The registry has no schemas yet. Add one, or promote a schema from the Schema panel.</p>}
       {catalog.schemas.length > 0 && (
         <table className="reg-table">

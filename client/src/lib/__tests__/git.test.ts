@@ -133,6 +133,23 @@ describe('GitRepo', () => {
 
   });
 
+  it('knows whether a file is on GitHub as it is here', async () => {
+
+    const { r } = await repo({ 'a.json': '1', 'b.json': '1' });
+    const first = await r.commit(await r.changes(), 'First', me);
+    expect(await r.isSent('a.json')).toBeUndefined();
+
+    await git.writeRef({ fs: r.fs, dir: '/', ref: 'refs/remotes/origin/main', value: first });
+    expect([await r.isSent('a.json'), await r.isSent('new.json')]).toEqual([true, false]);
+
+    // Changed, then committed, but not pushed. The other file stays as it is there.
+    await r.fs.promises.writeFile('/a.json', '22');
+    expect(await r.isSent('a.json')).toBe(false);
+    await r.commit(await r.changes(), 'Second', me);
+    expect([await r.isSent('a.json'), await r.isSent('b.json')]).toEqual([false, true]);
+
+  });
+
   it('needs an author to commit', async () => {
 
     const { r } = await repo({ 'a.json': '1' });

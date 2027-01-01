@@ -14,7 +14,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useState, type ReactNode } from 'react';
-import { AlertTriangle, ArrowLeft, ArrowRight, CircleCheck, CircleX, FileJson, FolderOpen, Library, ListChecks, Plane, Search, WandSparkles } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, ClipboardCheck, CircleCheck, CircleX, FileJson, FolderOpen, Library, ListChecks, Plane, Search, WandSparkles } from 'lucide-react';
 import type { RegistryState } from '../hooks/use-registry';
 import type { SchemaFolder } from '../hooks/use-schema-folder';
 import { otherVersion, type CatalogSchema, type CatalogVersion } from '../lib/registry';
@@ -52,6 +52,7 @@ interface Props extends GateProps {
   onCreate(data: WorkspaceFile): void;
   onSingleFile(): void;            // create from one file, in a browser that cannot open folders
   onRegistry(): void;
+  onRequests(): void;              // the change requests
   onSample(): void;
   onContinue(): void;
 }
@@ -100,7 +101,8 @@ export function StartPage(p: Props) {
           <Card icon={<ListChecks size={22} />} title="Check data files" text="See what does not match a schema, and why, in one file or many." note={p.checkNote || undefined} good onClick={p.onCheck} />
           <Card icon={<WandSparkles size={22} />} title="Create schema from data" text="Let the app write the first version from a JSON file." onClick={create} />
           <Card icon={<Plane size={22} />} title="Create schema from an airline file" text="Split a file by ICAO, make one schema for all airlines, and release them together." onClick={p.onAirlines} />
-          <Card icon={<Library size={22} />} title="Open the ADF Registry" text="Released schemas, their versions and subscribers." onClick={p.onRegistry}
+          <Card icon={<ClipboardCheck size={22} />} title="Review change requests (SCRs)" text="Ask for a change to a schema, decide on it, and see what is in each version." onClick={p.onRequests} />
+          <Card icon={<Library size={22} />} title="Open the ADF Registry" text="A map of the shared schemas, with their versions, requests and subscribers." onClick={p.onRegistry}
             note={p.registryTodo > 0 ? `${count(p.registryTodo, 'thing')} ${p.registryTodo === 1 ? 'needs' : 'need'} attention` : undefined} />
         </div>
         <div className="start-more">

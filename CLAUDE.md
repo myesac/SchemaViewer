@@ -35,6 +35,7 @@ ESLint enforces most of it; run `npm run lint:fix`.
   - `use-candidates`: the Candidates page; which change requests (SCR files) are in the schema of their version, and the ticks, statuses, moves, decisions, texts, release notes and new requests that it saves
   - `use-release-requests`: the change requests of the version that is being promoted, and those that are not in the schema yet or not approved; also whether there is an impact report about this schema
   - `use-impact`: the impact report of a version, while its window is open. Two windows open it: the Candidates page, about the schema on disk, and Promote, about the one in the Schema panel
+  - `use-map`: the change requests of all schemas for the map of the registry, and whether a version is on GitHub
   - `use-notices`: for each schema in the registry, what its subscribers were not told yet
   - `use-schema-folder`: the folder the schemas to check with come from. A schema that is not in the open folder has `outside` instead of `path`
   - `use-data-history`: undo and redo in the form
@@ -56,6 +57,10 @@ ESLint enforces most of it; run `npm run lint:fix`.
 - Text from files goes into a page to print only through `esc()` or `markdownHtml()` (`print-page.ts`, `plain-markdown.ts`).
 - A release writes the schema, its examples, a draft of the release notes and the catalog. Use `writeRelease()`, which puts everything back if one of them fails.
 - A change request counts as applied only when the schema itself names it (`candidate-check.ts`). When you add one to a schema, name its SCR in the schema's first `$comment` or in a description.
+- Each schema has its own change requests: `schema-types.ts` says in which folder. Use `schemaTypes()` or `typeOf()`, never `places.candidates` or `places.released` by themselves, as those are only of the schema in the settings. The folder of the others is named after the ID in the catalog, so a changed ID needs its folder renamed. SCR numbers are unique over all schemas (`idsIn()`).
+- `useCandidates` shows one schema at a time. What it read belongs to a `place`, and is not used for another one.
+- The map (`schema-map.ts`, `MapView`, `MapDetails`) goes by the ticks and the index, and does not check the schemas itself. Its words for a state are in `TONE_TEXT` and `NEXT`.
+- The notes above the pages are in `PageNote.tsx`. Change them when a page changes.
 - The ticks are in `applied.json` beside the SCR files, which the team shares through git. Change them only with `changeTicks()`, and write nothing in it that differs from person to person for the same result, or git gets conflicts.
 - The SCR files and their index are changed only after the user saw what changes (`candidate-files.ts`), and everything else in them stays as it is. `candidate-index.ts` has the tables of the index, `candidate-text.ts` the text of one request, `md-links.ts` the links, `text-gaps.ts` what is still to write.
 - Several requests are changed together with `planEdits()` and `saveEdits()`, never one by one: they share the index and link to each other, and all of them are saved or none. `decisions.ts` has the rules for a decision, for one request and for many.

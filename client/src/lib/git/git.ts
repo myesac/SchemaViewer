@@ -385,6 +385,27 @@ export class GitRepo {
   }
 
   //
+  // Whether a file is on GitHub as it is here, as far as this computer knows from the last push or pull.
+  // @returns undefined when the branch is not on GitHub
+  //
+  async isSent(path: string): Promise<boolean | undefined> {
+
+    const { git } = await lib(), branch = await this.branch();
+    const there = branch && await git.resolveRef({ fs: this.fs, dir: '/', ref: `refs/remotes/origin/${branch}` }).catch(() => undefined);
+
+    if (!there) {
+
+      return undefined;
+
+    }
+
+    const at = async (oid: string) => (await git.readBlob({ fs: this.fs, dir: '/', oid, filepath: path }).catch(() => null))?.oid;
+    const mine = await at(await git.resolveRef({ fs: this.fs, dir: '/', ref: 'HEAD' }));
+    return !!mine && mine === await at(there) && !(await this.changes([path])).length;
+
+  }
+
+  //
   // Commits the given files. Returns the new commit id.
   //
   async commit(changes: GitChange[], message: string, s: GitSettings): Promise<string> {

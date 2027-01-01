@@ -1151,6 +1151,8 @@ input {
     justify-items: center;
     gap: 8px;
     max-width: 90vw;
+    /* What is under a short message can still be clicked. */
+    pointer-events: none;
 }
 
 .toast {
@@ -1165,6 +1167,7 @@ input {
 }
 
 .toast.err {
+    pointer-events: auto;
     border-color: var(--err);
     color: var(--err);
 }
@@ -3103,6 +3106,10 @@ kbd {
     .pages button {
         padding: 6px 8px;
         white-space: nowrap;
+    }
+
+    .toolbar {
+        gap: 3px;
     }
 }
 
@@ -5616,4 +5623,475 @@ button.link:hover:not(:disabled) {
 
 .add-choice span {
     color: var(--muted);
+}
+
+/* ── Notes about a page ────────────────────────────────── */
+.page-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px 28px;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel-2);
+}
+
+.page-note > div {
+    flex: 1 1 200px;
+}
+
+.page-note h2 {
+    margin: 0 0 2px;
+    font-size: 13px;
+}
+
+.page-note p,
+.page-note dd,
+.page-note dl {
+    margin: 0;
+}
+
+.page-note dl {
+    order: 1;
+    flex: 1 0 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 24px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.page-note dl > div {
+    display: flex;
+    gap: 6px;
+}
+
+.page-note dt {
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+}
+
+/* ── Registry: map, list and subscribers ───────────────── */
+.registry {
+    grid-template: auto 1fr auto / 230px 1fr;
+}
+
+.registry.map,
+.registry.people {
+    grid-template-columns: 1fr;
+}
+
+.reg-top {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border);
+}
+
+.reg-top .seg button {
+    padding: 5px 16px;
+    font-size: 13px;
+}
+
+.map-page {
+    display: grid;
+    grid-template-columns: 1fr 330px;
+    min-width: 0;
+    min-height: 0;
+}
+
+.map-box {
+    position: relative;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--accent) 9%, var(--bg)), var(--bg) 70%);
+}
+
+svg.map {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+svg.map:active {
+    cursor: grabbing;
+}
+
+.t-done { --tone: var(--ok); }
+.t-released { --tone: var(--accent); }
+.t-ready { --tone: var(--accent); }
+.t-open { --tone: var(--warn); }
+.t-old { --tone: var(--faint); }
+
+.map-node {
+    cursor: pointer;
+    outline: none;
+}
+
+.map-node .shape {
+    fill: color-mix(in srgb, var(--tone) 20%, var(--panel));
+    stroke: var(--tone);
+    stroke-width: 2.5;
+}
+
+.map-node.k-type .shape {
+    stroke-width: 5;
+}
+
+.map-node.k-registry .shape {
+    fill: var(--warn);
+    stroke: var(--warn);
+}
+
+.map-node .halo {
+    fill: var(--tone);
+    opacity: .13;
+}
+
+.map-node.k-registry .halo {
+    fill: var(--warn);
+}
+
+.map-node.t-open .shape {
+    stroke-dasharray: 5 3;
+}
+
+.map-node.k-request.t-open .shape,
+.map-legend .t-open .shape {
+    stroke-dasharray: 3 2;
+}
+
+.map-node .hit {
+    fill: transparent;
+}
+
+.map-node .sign {
+    fill: none;
+    stroke: var(--tone);
+    stroke-width: 2;
+}
+
+.map-node .sign.dot {
+    fill: var(--tone);
+    stroke: none;
+}
+
+.map-node:hover .halo,
+.map-node.sel .halo {
+    opacity: .38;
+}
+
+.map-node:hover .shape,
+.map-node.sel .shape {
+    stroke: var(--text);
+}
+
+.map-node:focus-visible .shape {
+    stroke: var(--in-use);
+    stroke-width: 6;
+}
+
+.map text {
+    fill: var(--text);
+    font: 600 12px Inter, 'Segoe UI', system-ui, sans-serif;
+    pointer-events: none;
+}
+
+.map .map-name,
+.map .map-id {
+    paint-order: stroke;
+    stroke: var(--bg);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+    font-size: calc(12px * var(--small));
+}
+
+.map .map-id {
+    pointer-events: auto;
+    font-weight: 500;
+}
+
+.map .sel .map-id {
+    font-weight: 700;
+}
+
+.map .map-note {
+    font-weight: 400;
+    fill: var(--muted);
+}
+
+.map .big {
+    font-size: 22px;
+}
+
+.map .k-registry .map-in {
+    fill: #1b1405;
+    font-size: 15px;
+}
+
+[data-theme='light'] .map .k-registry .map-in {
+    fill: #fff;
+}
+
+.map-count circle {
+    fill: var(--raised);
+    stroke: var(--border-strong);
+}
+
+.map-warn circle {
+    fill: var(--warn);
+}
+
+.map .map-warn text {
+    fill: var(--bg);
+}
+
+.map-line line {
+    stroke: color-mix(in srgb, var(--tone) 45%, var(--border-strong));
+    stroke-width: 1.5;
+}
+
+.map-line.on line {
+    stroke: var(--text);
+    stroke-width: 2.5;
+}
+
+.map-line .flow,
+.map-line.on .flow {
+    stroke: var(--warn);
+    stroke-width: 7;
+    stroke-linecap: round;
+    stroke-dasharray: 0 1;
+    animation: map-flow 3.2s linear infinite;
+}
+
+@keyframes map-flow {
+    to {
+        stroke-dashoffset: -1;
+    }
+}
+
+.map-wait,
+.map-error {
+    position: absolute;
+    inset: 16px 16px auto;
+}
+
+.map-zoom {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: grid;
+    gap: 4px;
+}
+
+.map-zoom button {
+    background: var(--raised);
+}
+
+.map-legend ul {
+    display: grid;
+    gap: 3px;
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.map-legend summary {
+    cursor: pointer;
+}
+
+.map-legend {
+    position: absolute;
+    left: 12px;
+    bottom: 10px;
+    padding: 8px 12px;
+    font-size: 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--panel) 88%, transparent);
+}
+
+.map-legend li {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.map-moving {
+    width: 8px;
+    height: 8px;
+    margin: 0 5px;
+    border-radius: 50%;
+    background: var(--warn);
+}
+
+.map-side {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    overflow: auto;
+    border-left: 1px solid var(--border);
+}
+
+.map-side p {
+    margin: 0;
+}
+
+.map-side .map-kind {
+    margin-bottom: -10px;
+    color: var(--muted);
+}
+
+.map-badges {
+    display: flex;
+    gap: 6px;
+}
+
+.map-list,
+.map-steps {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.map-list li {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.map-steps li {
+    display: grid;
+    grid-template-columns: 18px 1fr auto;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+}
+
+.map-steps .done svg {
+    color: var(--ok);
+}
+
+.map-steps .now {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.map-steps .now svg {
+    color: var(--warn);
+}
+
+.map-next {
+    padding: 10px 12px;
+    border-left: 3px solid var(--accent);
+    border-radius: 4px;
+    background: var(--accent-soft);
+}
+
+.map-facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 16px;
+    margin: 0;
+}
+
+.map-facts dt {
+    color: var(--muted);
+}
+
+.map-facts dd {
+    margin: 0;
+}
+
+.map-asked h2 {
+    margin: 0 0 4px;
+    font-size: 13px;
+}
+
+.map-side .btn-row {
+    flex-wrap: wrap;
+}
+
+/* ── Subscribers of all schemas ────────────────────────── */
+.people-add {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px;
+}
+
+.people-add label {
+    display: grid;
+    gap: 4px;
+    color: var(--muted);
+}
+
+.people-page .files-filter {
+    max-width: 360px;
+}
+
+.people-page p {
+    margin: 0;
+}
+
+.people-wrap {
+    overflow-x: auto;
+    flex-shrink: 0;
+}
+
+.people-table {
+    width: auto;
+}
+
+.people-table th > span,
+.people-table th > strong {
+    display: block;
+}
+
+.people-table th > span {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--muted);
+}
+
+.people-table tbody th {
+    text-align: left;
+    padding: 6px 24px 6px 10px;
+    color: var(--text);
+    border-bottom: 1px solid var(--border);
+}
+
+.people-table td label {
+    display: inline-flex;
+    padding: 6px 20px 6px 0;
+    cursor: pointer;
+}
+
+@media (max-width: 1000px) {
+    .map-page {
+        grid-template: minmax(260px, 1fr) minmax(0, auto) / 1fr;
+    }
+
+    .map-side {
+        max-height: 42vh;
+        border-left: none;
+        border-top: 1px solid var(--border);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .map-line .flow,
+    .map-line.on .flow {
+        animation: none;
+        stroke-dashoffset: -.5;
+    }
 }
