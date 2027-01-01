@@ -11,6 +11,8 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
+import logoDark from '../../images/ApplicationLogo-DarkMode.png';
+import logoLight from '../../images/ApplicationLogo-LightMode.png';
 import { Braces, Eye, File, FileJson, Moon, PanelRight, Search, Settings, Sun, Wrench, type LucideIcon } from 'lucide-react';
 import type { Page } from '../hooks/use-layout';
 import { MenuButton, type MenuItem } from './MenuButton';
@@ -50,7 +52,7 @@ export function Toolbar(p: ToolbarProps) {
 
   return (
     <header className="toolbar">
-      <button className="brand" onClick={() => p.onPage('start')} title="Start page"><span className="logo">{'{ }'}</span><span className="lbl">Viasat Schema Hub</span></button>
+      <button className="brand" onClick={() => p.onPage('start')} title="Start page" aria-label="Viasat Schema Hub, start page"><img className="logo" src={p.theme === 'dark' ? logoDark : logoLight} width={46} height={32} alt="" /><span className="lbl">Viasat Schema Hub</span></button>
       <nav className="pages" aria-label="Pages">
         <button aria-current={p.page === 'work' ? 'page' : undefined} className={p.page === 'work' ? 'on' : ''} onClick={() => p.onPage('work')}>Workspace</button>
         <button aria-current={p.page === 'airlines' ? 'page' : undefined} className={p.page === 'airlines' ? 'on' : ''} onClick={() => p.onPage('airlines')}>Airline files</button>

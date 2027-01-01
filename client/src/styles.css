@@ -216,11 +216,10 @@ input {
 }
 
 .logo {
-    background: var(--accent-fill);
-    color: #fff;
-    font: 700 11px monospace;
-    padding: 4px 6px;
-    border-radius: 6px;
+    display: block;
+    flex: none;
+    width: 46px;
+    height: 32px;
 }
 
 .group {
@@ -2926,6 +2925,18 @@ kbd {
     }
 }
 
+@media (max-width: 860px) {
+    .logo {
+        width: 35px;
+        height: 24px;
+    }
+
+    .pages button {
+        padding: 6px 8px;
+        white-space: nowrap;
+    }
+}
+
 /* One panel at a time: its tabs replace the open files in the top bar. */
 @media (max-width: 1000px) {
     .open-files {
@@ -4295,7 +4306,8 @@ button.small {
 
 /* ── Start page ────────────────────────────────────────── */
 button.brand {
-    padding: 4px 6px;
+    flex: none;
+    padding: 0 6px;
     border-color: transparent;
     background: none;
     font-weight: 650;
