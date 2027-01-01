@@ -11,7 +11,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, FolderOpen, ListRestart, Plus, Search } from 'lucide-react';
+import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, FolderOpen, ListRestart, Plus, Printer, Search } from 'lucide-react';
 import type { Candidates, CandidatesView } from '../hooks/use-candidates';
 import type { RegistryState } from '../hooks/use-registry';
 import type { Finding } from '../lib/candidate-check';
@@ -31,6 +31,7 @@ import { LandDialog } from './LandDialog';
 import { MoveDialog } from './MoveDialog';
 import { NewRequestDialog } from './NewRequestDialog';
 import { PlainMarkdown } from './PlainMarkdown';
+import { ReviewDialog } from './ReviewDialog';
 
 // ── Types ──────────────────────────────────────────────────
 interface Props {
@@ -54,6 +55,7 @@ export function CandidatesPage(p: Props) {
 
   const { cand, root } = p;
   const [making, setMaking] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
 
   return (
     <main className="start top">
@@ -63,12 +65,14 @@ export function CandidatesPage(p: Props) {
           {!!cand.groups?.length && (
             <div className="btn-row">
               <button disabled={cand.busy} title="Makes a change request with the next free number" onClick={() => setMaking(true)}><Plus size={14} /> New SCR…</button>
+              <button disabled={cand.busy} title="Prints the change requests that are not decided yet" onClick={() => setReviewing(true)}><Printer size={14} /> Steering Review…</button>
               <button disabled={cand.busy} title="Checks every request again, also the completed ones" onClick={cand.fullReview}><ListRestart size={14} /> Full Review</button>
             </div>
           )}
         </div>
         {root.ws && root.ready && cand.groups?.length ? <List {...p} groups={cand.groups} /> : <Gate {...p} />}
         {making && <NewRequestDialog cand={cand} onClose={() => setMaking(false)} />}
+        {reviewing && <ReviewDialog cand={cand} onClose={() => setReviewing(false)} />}
       </div>
     </main>
   );

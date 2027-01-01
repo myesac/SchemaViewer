@@ -875,6 +875,18 @@ input {
     color: var(--warn);
 }
 
+.review-items {
+    max-height: 200px;
+    margin: 0;
+    padding: 8px 12px;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.6;
+    list-style: none;
+}
+
 .modal > header {
     display: flex;
     justify-content: space-between;
