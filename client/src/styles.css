@@ -4109,6 +4109,147 @@ button.small {
     vertical-align: top;
 }
 
+/* ── Notifying subscribers ────────────────────────────── */
+.tool-body.notify {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.notify-cols {
+    flex: 1 0 300px;
+    display: grid;
+    grid-template-columns: minmax(280px, 2fr) 3fr;
+    gap: 16px;
+    min-height: 0;
+}
+
+.notify-side {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    margin: 0;
+    padding: 0 4px 0 0;
+    overflow: auto;
+    border: 0;
+}
+
+.notify-side > * {
+    flex: none;
+}
+
+.notify-side p {
+    margin: 0;
+}
+
+.notify-side > label:not(.check),
+.paste-people > label {
+    display: grid;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.notify-side > .notify-text {
+    flex: 1 0 200px;
+    grid-template-rows: auto 1fr;
+}
+
+.notify-text textarea {
+    resize: none;
+    font: 13px/1.55 'JetBrains Mono', Consolas, monospace;
+}
+
+.notify-people {
+    display: grid;
+    gap: 4px;
+    max-height: 200px;
+    padding: 8px 4px;
+    overflow: auto;
+}
+
+.to-left {
+    align-self: flex-start;
+}
+
+.actions .to-left {
+    margin-right: auto;
+}
+
+.fill-ins {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.mail-shown {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.mail-subject {
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--border);
+    overflow-wrap: anywhere;
+}
+
+.mail-subject span {
+    margin-right: 6px;
+    color: var(--muted);
+}
+
+.mail-shown iframe {
+    flex: 1;
+    width: 100%;
+    min-height: 220px;
+    border: 0;
+    background: #fff;
+}
+
+.notify-next {
+    padding: 10px 14px;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    background: var(--accent-soft);
+}
+
+.notify-next ol {
+    margin: 6px 0;
+    padding-left: 20px;
+    line-height: 1.7;
+}
+
+.notify-next p {
+    margin: 0;
+}
+
+.paste-people {
+    display: grid;
+    gap: 8px;
+}
+
+.count-dot {
+    min-width: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: var(--warn-soft);
+    color: var(--warn);
+    font-size: 12px;
+    text-align: center;
+}
+
+.reg-issue.untold {
+    background: var(--panel-2);
+}
+
 /* ── Settings ─────────────────────────────────────────── */
 .settings {
     display: grid;

@@ -15,6 +15,7 @@
 //   • SPLIT_FOLDER                 → string
 //   • OWN_FORMATS, ERROR_EXPORT, TICKS_FORMAT → strings
 //   • TICKS_FILE, DRAFT_FOLDER     → strings
+//   • ANNOUNCED_FORMAT, ANNOUNCED_FILE, EMAILS_FOLDER → strings
 //   • MAIN_BRANCH                  → string
 // ----------------------------------------------------------------------------------
 
@@ -53,3 +54,8 @@ export const DRAFT_FOLDER = 'schema';
 
 // The git branch that the change candidates are edited on.
 export const MAIN_BRANCH = 'main';
+
+// Beside the catalog: what the subscribers were told, and the folder with the templates of the emails.
+export const ANNOUNCED_FORMAT = `${OWN_FORMATS}announced`;
+export const ANNOUNCED_FILE = 'announced.json';
+export const EMAILS_FOLDER = 'email-templates';

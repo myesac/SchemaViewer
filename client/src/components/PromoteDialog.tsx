@@ -12,9 +12,10 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useEffect, useState } from 'react';
-import { AlertTriangle, CircleCheck, CircleX, Plane, Rocket } from 'lucide-react';
+import { AlertTriangle, Bell, CircleCheck, CircleX, Plane, Rocket } from 'lucide-react';
 import { CommitBox } from './CommitBox';
 import { Modal } from './Dialogs';
+import { NotifyDialog } from './NotifyDialog';
 import { EditTextDialog } from './EditTextDialog';
 import { RegistryGate } from './RegistryGate';
 import { ReleaseRequests } from './ReleaseRequests';
@@ -95,9 +96,10 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [hasNotes, setHasNotes] = useState(false);              // there are release notes for it already
+  const [notifying, setNotifying] = useState(false);
   const [withNotes, setWithNotes] = useState(true);
   const [editing, setEditing] = useState<string | null>(null);         // the text of the release notes, as they are on disk
-  const [done, setDone] = useState<{ paths: string[]; name: string; notes: string } | null>(null);
+  const [done, setDone] = useState<{ id: string; paths: string[]; name: string; notes: string } | null>(null);
 
   const promotion: Promotion = { schema: target, details: { id, title, description, owner, source_path: folder ?? `${id}-schemas` }, version, released, breaking, latest, subscribers };
   const next = promote(catalog, promotion);
@@ -162,7 +164,7 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
       }) }] : [];
 
       await writeRelease(reg.ws, path, schemaText.endsWith('\n') ? schemaText : `${schemaText}\n`, replace, () => reg.save(released), examples, notes);
-      setDone({ notes: notes[0]?.path ?? '', paths: [path, file.path, ...examples.map((x) => x.path), ...notes.map((x) => x.path)], name: `${next.schemas[at].id} ${version}` });
+      setDone({ id: next.schemas[at].id, notes: notes[0]?.path ?? '', paths: [path, file.path, ...examples.map((x) => x.path), ...notes.map((x) => x.path)], name: `${next.schemas[at].id} ${version}` });
       onPromoted(next.schemas[at].id, `${next.schemas[at].id} ${version}`);
 
     } catch (e) {
@@ -196,6 +198,7 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
 
   if (done && reg.ws) {
 
+    const told = catalog.schemas.find((s) => s.id === done.id)?.subscribers.length ?? 0;
     return (
       <div className="tool-body">
         <p className="done-line"><CircleCheck size={16} /> {done.name} is in the registry.</p>
@@ -203,6 +206,8 @@ function Form({ reg, places, file, doc, schemaText, schemaValue, valid, checking
         {done.notes && <div className="btn-row"><span className="hint">The release notes are a draft.</span><button onClick={openNotes}>Edit the release notes…</button></div>}
         {error && <div className="err-text" role="alert">{error}</div>}
         <CommitBox ws={reg.ws} paths={done.paths} suggested={`Promote ${done.name}`} />
+        {told > 0 && <div className="btn-row"><button onClick={() => setNotifying(true)}><Bell size={14} /> Tell {count(told, 'subscriber')}…</button><span className="hint">Do this after the release notes are complete and everything is pushed.</span></div>}
+        {notifying && <NotifyDialog ws={reg.ws} file={file} schema={done.id} onClose={() => setNotifying(false)} />}
         <div className="actions"><button onClick={onOpenRegistry}>Open the registry</button><button onClick={onClose}>Done</button></div>
         {editing !== null && <EditTextDialog title={`Release notes of ${done.name}`} path={`${reg.ws.name}/${done.notes}`} text={editing} onClose={() => setEditing(null)} onSave={async (text) => {
 

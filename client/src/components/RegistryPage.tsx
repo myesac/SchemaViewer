@@ -12,12 +12,15 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ChevronDown, ChevronRight, CircleCheck, CircleX, FolderOpen, Plus, Trash2, Undo2, WandSparkles } from 'lucide-react';
+import { AlertTriangle, Bell, ChevronDown, ChevronRight, CircleCheck, CircleX, FolderOpen, Plus, Trash2, Undo2, WandSparkles } from 'lucide-react';
 import { CommitBox } from './CommitBox';
 import { DiffDialog } from './DiffDialog';
+import { NotifyDialog } from './NotifyDialog';
 import { RegistryGate } from './RegistryGate';
 import { SubscribersTable } from './SubscribersTable';
+import { useNotices, type Notices } from '../hooks/use-notices';
 import type { RegistryState } from '../hooks/use-registry';
+import { schemaOfFolder } from '../lib/notices';
 import {
   checkCatalog, findMissing, highestVersion, needsAttention, nextVersion, otherVersion, serializeCatalog, today, versionDefaults,
   type Catalog, type CatalogFile, type CatalogIssue, type CatalogSchema, type CatalogTab, type CatalogVersion,
@@ -35,6 +38,9 @@ interface Props {
   onDirty(dirty: boolean): void;
   onOpenVersion(schema: CatalogSchema, version: CatalogVersion): void;
 }
+
+// Subscribers that were added to a schema with the last save.
+interface Added { id: string; title: string; emails: string[] }
 
 // A version taken out of the catalog, to put it back.
 interface Removed { schema: number; at: number; version: CatalogVersion }
@@ -57,7 +63,9 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
   const [sel, setSel] = useState(file.catalog.schemas.length === 1 ? 0 : -1);      // -1 = the overview
   const [tab, setTab] = useState<CatalogTab>('versions');
   const [review, setReview] = useState(false);
-  const [saved, setSaved] = useState<{ text: string; paths: string[]; message: string } | null>(null);
+  const [saved, setSaved] = useState<{ text: string; paths: string[]; message: string; added: Added[] } | null>(null);
+  const [notify, setNotify] = useState<{ schema: string; only?: string[] } | null>(null);
+  const notices = useNotices(reg.ws, file, active);
   const [error, setError] = useState('');
   const [removed, setRemoved] = useState<Removed | null>(null);
   const dirty = draft !== file.catalog;
@@ -146,10 +154,11 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
 
   const update = (patch: Partial<CatalogSchema>) => change({ ...draft, schemas: draft.schemas.map((s, i) => (i === sel ? { ...s, ...patch } : s)) });
 
-  const addSchema = () => {
+  // @param folder - a folder of schemas that is not in the catalog yet; its subscribers come next
+  const addSchema = (folder = '') => {
 
-    change({ ...draft, schemas: [...draft.schemas, { id: '', title: '', description: '', owner: '', status: 'draft', deprecated: false, source_path: '', documentation_url: '', subscribers: [], versions: [] }] });
-    setSel(draft.schemas.length); setTab('details');
+    change({ ...draft, schemas: [...draft.schemas, folder ? schemaOfFolder(folder) : { id: '', title: '', description: '', owner: '', status: 'draft', deprecated: false, source_path: '', documentation_url: '', subscribers: [], versions: [] }] });
+    setSel(draft.schemas.length); setTab(folder ? 'subscribers' : 'details');
 
   };
 
@@ -219,10 +228,19 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
 
   const save = async () => {
 
+    // Those who are new to a schema do not know its versions yet.
+    const added = stamped.schemas.flatMap((s): Added[] => {
+
+      const old = new Set(file.catalog.schemas.find((x) => x.id === s.id)?.subscribers.map((x) => x.email.toLowerCase()));
+      const emails = s.subscribers.map((x) => x.email).filter((e) => !old.has(e.toLowerCase()));
+      return emails.length && s.versions.length ? [{ id: s.id, title: s.title, emails }] : [];
+
+    });
+
     try {
 
       await reg.save(stamped);
-      setSaved({ text: serializeCatalog(stamped, file.text), paths: [file.path], message: 'Update the ADF schemas catalog' }); setError('');
+      setSaved({ text: serializeCatalog(stamped, file.text), paths: [file.path], message: 'Update the ADF schemas catalog', added }); setError('');
 
     } catch (e) {
 
@@ -233,6 +251,9 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
     setReview(false);
 
   };
+
+  const told = (id: string) => notices.pending[id]?.length ?? 0;
+  const cannotNotify = (s: CatalogSchema) => dirty || !s.subscribers.length;
 
   const mark = (i: number, t?: CatalogTab) => {
 
@@ -251,7 +272,7 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
             <span>{s.latest_version ?? 'no version'} · {count(s.subscribers.length, 'subscriber')}</span>
           </button>
         ))}
-        <button className="reg-add" onClick={addSchema}><Plus size={14} /> New schema</button>
+        <button className="reg-add" onClick={() => addSchema()}><Plus size={14} /> New schema</button>
         <div className="spacer" />
         <button className="ghost" title={`Reading ${reg.ws?.name}/${file.path}`} onClick={async () => {
 
@@ -265,7 +286,7 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
       </nav>
 
       <section className="reg-main">
-        {!schema && <Overview catalog={draft} issues={issues} onFix={fix} onSelect={(i, t) => {
+        {!schema && <Overview catalog={draft} issues={issues} notices={notices} dirty={dirty} onNotify={(id) => setNotify({ schema: id })} onAddFolder={addSchema} onFix={fix} onSelect={(i, t) => {
 
           setSel(i); setTab(t ?? 'versions');
 
@@ -277,6 +298,9 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
               {schema.status && <span className="badge yes">{schema.status}</span>}
               {schema.deprecated && <span className="badge old">deprecated</span>}
               <div className="spacer" />
+              <button disabled={cannotNotify(schema)} title={dirty ? 'Save your changes first' : !schema.subscribers.length ? 'Add subscribers first' : 'Tell them what changed, or what the current versions are'} onClick={() => setNotify({ schema: schema.id })}>
+                <Bell size={13} /> Notify subscribers…{told(schema.id) > 0 && <span className="count-dot" title={`${count(told(schema.id), 'change')} not announced yet`}>{told(schema.id)}</span>}
+              </button>
               <button className="ghost" onClick={removeSchema}><Trash2 size={13} /> Remove</button>
             </div>
             <div className="problems-tabs" role="tablist">
@@ -311,6 +335,10 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
           <>
             <p className="done-line"><CircleCheck size={15} /> Saved {reg.ws.name}/{file.path}</p>
             <CommitBox ws={reg.ws} paths={offer.paths} suggested={offer.message} />
+            <div className="btn-row">
+              {file.catalog.schemas.filter((s) => told(s.id) && s.subscribers.length).map((s) => <button key={s.id} onClick={() => setNotify({ schema: s.id })}><Bell size={13} /> Tell the subscribers of {s.title}: {count(told(s.id), 'change')}…</button>)}
+              {offer.added.map((a) => <button key={a.id} onClick={() => setNotify({ schema: a.id, only: a.emails })}><Bell size={13} /> Send the current versions of {a.title} to {count(a.emails.length, 'new subscriber')}…</button>)}
+            </div>
           </>
         )}
         {!offer && (
@@ -323,6 +351,7 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
         )}
       </footer>
 
+      {notify && reg.ws && file.catalog.schemas.some((s) => s.id === notify.schema) && <NotifyDialog ws={reg.ws} file={file} schema={notify.schema} only={notify.only} onChange={notices.reload} onClose={() => setNotify(null)} />}
       {review && <DiffDialog title="Review changes to catalog.json" theme={theme} left={{ label: 'On disk', text: file.text }} right={{ label: 'Your changes', text: serializeCatalog(stamped, file.text) }}
         action={{ label: 'Save catalog.json', run: save }} onClose={() => setReview(false)} />}
     </div>
@@ -331,10 +360,14 @@ function Editor({ reg, file, active, theme, confirm, onOpenVersion, onDirty }: P
 }
 
 // ── Overview ───────────────────────────────────────────────
-function Overview({ catalog, issues, onFix, onSelect }: { catalog: Catalog; issues: CatalogIssue[]; onFix(i: CatalogIssue): void; onSelect(i: number, tab?: CatalogTab): void }) {
+function Overview({ catalog, issues, notices, dirty, onNotify, onAddFolder, onFix, onSelect }: {
+  catalog: Catalog; issues: CatalogIssue[]; notices: Notices; dirty: boolean; onNotify(id: string): void; onAddFolder(folder: string): void; onFix(i: CatalogIssue): void; onSelect(i: number, tab?: CatalogTab): void;
+}) {
 
   const todo = useMemo(() => needsAttention(issues), [issues]);
   const heading = useRef<HTMLHeadingElement>(null);
+  const untold = catalog.schemas.filter((s) => notices.pending[s.id]?.length);
+  const folders = notices.folders.filter((f) => !catalog.schemas.some((s) => s.source_path === f));
 
   const people = new Set(catalog.schemas.flatMap((s) => s.subscribers.map((x) => x.email.toLowerCase())));
   const versions = catalog.schemas.reduce((n, s) => n + s.versions.length, 0);
@@ -372,6 +405,32 @@ function Overview({ catalog, issues, onFix, onSelect }: { catalog: Catalog; issu
               );
 
             })}
+          </ul>
+        </section>
+      )}
+      {(untold.length > 0 || folders.length > 0 || notices.error) && (
+        <section className="attention" aria-labelledby="untold">
+          <h2 id="untold">Subscribers</h2>
+          {notices.error && <div className="err-text">{notices.error}</div>}
+          <ul>
+            {untold.map((s) => (
+              <li key={s.id} className="reg-issue untold">
+                <Bell size={14} />
+                <div>
+                  <button className="link" onClick={() => onSelect(catalog.schemas.indexOf(s), 'subscribers')}>{s.title || s.id}</button>
+                  <ul><li>Not announced yet: {notices.pending[s.id].map((c) => c.short).join(', ')}</li></ul>
+                </div>
+                {s.subscribers.length ? <button className="small" disabled={dirty} title={dirty ? 'Save your changes first' : undefined} onClick={() => onNotify(s.id)}>Notify {count(s.subscribers.length, 'subscriber')}…</button>
+                  : <button className="small" onClick={() => onSelect(catalog.schemas.indexOf(s), 'subscribers')}>Add subscribers</button>}
+              </li>
+            ))}
+            {folders.map((f) => (
+              <li key={f} className="reg-issue untold">
+                <FolderOpen size={14} />
+                <div><span>The folder <code>{f}</code> is not in the registry, so it has no subscribers.</span></div>
+                <button className="small" onClick={() => onAddFolder(f)}>Add to the registry</button>
+              </li>
+            ))}
           </ul>
         </section>
       )}

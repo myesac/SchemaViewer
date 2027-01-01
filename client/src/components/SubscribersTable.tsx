@@ -3,15 +3,16 @@
 //  Author:  Mark Casey
 //
 //  Purpose: Editable table of the people who follow a schema: add, change and remove
-//           them, or copy them from another schema.
+//           them, paste a list, or copy them from another schema.
 //
 //  Exported API:
 //   • SubscribersTable()           → function
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useEffect, useRef } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ClipboardPaste, Plus, Trash2 } from 'lucide-react';
+import { peopleIn } from '../lib/people';
 import { isEmail, type CatalogSchema, type Subscriber } from '../lib/registry';
 
 // ── Component ──────────────────────────────────────────────
@@ -22,6 +23,7 @@ export function SubscribersTable({ value, onChange, others }: { value: Subscribe
 
   const box = useRef<HTMLDivElement>(null);
   const adding = useRef(false);
+  const [pasted, setPasted] = useState<string | null>(null);       // null = no list is being pasted
   const set = (i: number, patch: Partial<Subscriber>) => onChange(value.map((s, n) => (n === i ? { ...s, ...patch } : s)));
   const from = others.filter((s) => s.subscribers.length);
 
@@ -45,13 +47,11 @@ export function SubscribersTable({ value, onChange, others }: { value: Subscribe
 
   };
 
-  const copyFrom = (id: string) => {
-
-    const have = new Set(value.map((s) => s.email.toLowerCase()));
-    const more = from.find((s) => s.id === id)?.subscribers.filter((s) => !have.has(s.email.toLowerCase())) ?? [];
-    onChange([...value, ...more.map((s) => ({ ...s }))]);
-
-  };
+  const have = new Set(value.map((s) => s.email.toLowerCase()));
+  const notYet = (list: Subscriber[]) => list.filter((s) => !have.has(s.email.toLowerCase()));
+  const addAll = (list: Subscriber[]) => onChange([...value, ...notYet(list).map((s) => ({ ...s }))]);
+  const copyFrom = (id: string) => addAll(from.find((s) => s.id === id)?.subscribers ?? []);
+  const read = peopleIn(pasted ?? ''), fresh = notYet(read).length;
 
   return (
     <div className="subscribers" ref={box}>
@@ -83,6 +83,7 @@ export function SubscribersTable({ value, onChange, others }: { value: Subscribe
       {value.length === 0 && <p className="hint">No subscribers yet.</p>}
       <div className="btn-row">
         <button type="button" onClick={add}><Plus size={14} /> Add subscriber</button>
+        {pasted === null && <button type="button" onClick={() => setPasted('')}><ClipboardPaste size={14} /> Paste a list…</button>}
         {from.length > 0 && (
           <select aria-label="Copy subscribers from another schema" value="" onChange={(e) => copyFrom(e.target.value)}>
             <option value="">Copy from another schema…</option>
@@ -90,6 +91,20 @@ export function SubscribersTable({ value, onChange, others }: { value: Subscribe
           </select>
         )}
       </div>
+      {pasted !== null && (
+        <div className="paste-people">
+          <label>Paste names and addresses from Outlook or Excel<textarea rows={4} autoFocus value={pasted} placeholder={'Ada Byron <ada@example.com>; bob@example.com'} onChange={(e) => setPasted(e.target.value)} /></label>
+          <div className="btn-row">
+            <button type="button" className="primary" disabled={!fresh} onClick={() => {
+
+              addAll(read); setPasted(null);
+
+            }}>{fresh ? `Add ${fresh}` : 'Add'}</button>
+            <button type="button" onClick={() => setPasted(null)}>Cancel</button>
+            <span className="hint" role="status">{!pasted.trim() ? '' : !read.length ? 'No email address found.' : read.length > fresh ? `${read.length - fresh} already in the list` : ''}</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 
