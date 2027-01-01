@@ -8,7 +8,8 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { describe, expect, it } from 'vitest';
-import { checkFiles, findAirlineLists, loadSource, planSplit, verifyAligned, writeSplit } from '../airline-files';
+import { checkFiles, loadSource, planSplit, verifyAligned, writeSplit } from '../airline-files';
+import { findAirlineLists } from '../find-airlines';
 import { inferSchema } from '../infer';
 import { Workspace } from '../workspace';
 import { fakeFolder } from './fake-folder';

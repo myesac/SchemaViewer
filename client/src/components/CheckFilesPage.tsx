@@ -21,6 +21,7 @@ import { summaryHtml, summaryName } from '../lib/summary-page';
 import { count, fileName } from '../lib/text';
 import type { FileCause, FileResult } from '../lib/check-files';
 import { dataFiles, isSplit } from '../lib/split-files';
+import { AirlineResults } from './AirlineResults';
 import { CommitBox } from './CommitBox';
 import { ChangeParts } from './ChangeParts';
 import { ExportButton } from './ExportButton';
@@ -132,7 +133,7 @@ function SinceLast({ since, label, onOpen, onForget }: { since: Since; label(pat
 
 function Results({ several: s, workspace, done, onOpen }: Props & { done: NonNullable<CheckFiles['done']> }) {
 
-  const { files, causes, schema } = done;
+  const { files, causes, airlines, schema } = done;
   const [fixing, setFixing] = useState<FileCause | null>(null);
   const wrong = files.filter((f) => !f.ok);
 
@@ -177,6 +178,7 @@ function Results({ several: s, workspace, done, onOpen }: Props & { done: NonNul
           </ul>
         </section>
       )}
+      {airlines.length > 0 && <AirlineResults airlines={airlines} label={label} onOpen={(path) => onOpen(path, schema)} />}
       <section className="files-part" aria-labelledby="files-all">
         <h2 id="files-all">Files</h2>
         <p className="hint">Click a file to see its errors. Come back here with “Check data files” in the File menu.</p>

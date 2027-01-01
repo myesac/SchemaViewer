@@ -12,11 +12,12 @@
 
 // ── Imports ─────────────────────────────────────────────
 import type { SchemaToCheck } from './airline-files';
+import { AirlineTally, type AirlineResult } from './airline-results';
 import { fixFor, rowsFor, type Fix } from './fix-all';
 import type { ErrorRow } from './last-results';
 import { groupProblems, type ProblemGroup } from './problem-groups';
 import { exportedErrors, type ExportedFile } from './results-json';
-import { findSampleLists, listFor, withAlike } from './sample-lists';
+import { findSampleLists, listEntries, listFor, withAlike } from './sample-lists';
 import { fileName } from './text';
 import { parseJson, validateAll, type Problem, type ValidationResult } from './validator';
 
@@ -45,6 +46,7 @@ export interface FileCause extends Omit<ProblemGroup, 'problems'> {      // the 
 export interface FilesCheck {
   files:  FileResult[];
   causes: FileCause[];
+  airlines: AirlineResult[];           // none when the files are not about several airlines
   errors: Record<string, ErrorRow[]>;  // by path, without the files that could not be read
   exported: ExportedFile[];            // every error, for the export
 }
@@ -67,6 +69,7 @@ export async function checkDataFiles({ files, schema: s, listId }: FilesToCheck,
   const results: FileResult[] = [], problems: Problem[] = [], exported: ExportedFile[] = [];
   const errors: FilesCheck['errors'] = {};
   const fixes = new Map<string, Fix | null>();      // by the key of the cause
+  const airlines = new AirlineTally();
 
   for (const [i, { path, text }] of files.entries()) {
 
@@ -98,9 +101,12 @@ export async function checkDataFiles({ files, schema: s, listId }: FilesToCheck,
 
     if (note) {
 
-      problems.push({ id: path, severity: 'error', message: note, path: '', entry: path, offset: 0, length: 0 });
+      const unread: Problem = { id: path, severity: 'error', message: note, path: '', entry: path, offset: 0, length: 0 };
+      problems.push(unread); airlines.add(path, undefined, [], [unread]);
 
     } else {
+
+      airlines.add(path, data, list ? listEntries(data, list) : [], r.dataProblems);
 
       for (const p of r.dataProblems) {
 
@@ -132,6 +138,6 @@ export async function checkDataFiles({ files, schema: s, listId }: FilesToCheck,
 
   }
 
-  return { files: results, errors, causes: groupProblems(problems).map(({ problems: found, ...c }) => ({ ...c, errors: found.length, fix: fixes.get(c.key) ?? null })), exported };
+  return { files: results, errors, airlines: airlines.results(), causes: groupProblems(problems).map(({ problems: found, ...c }) => ({ ...c, errors: found.length, fix: fixes.get(c.key) ?? null })), exported };
 
 }

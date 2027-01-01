@@ -4490,6 +4490,27 @@ button.small {
     margin: 0;
 }
 
+.airline-table td:nth-child(-n + 3) {
+    white-space: nowrap;
+}
+
+.airline-table .airline-first {
+    overflow-wrap: anywhere;
+}
+
+.airline-table .airline-first code {
+    color: var(--muted);
+}
+
+.airline-table td[colspan] {
+    padding: 4px 10px 10px 32px;
+    white-space: normal;
+}
+
+.files-part .airline-files {
+    margin-top: 8px;
+}
+
 .compare p {
     margin: 0;
 }
@@ -4828,6 +4849,12 @@ button.link {
     color: var(--accent);
     text-align: left;
     text-decoration: underline;
+}
+
+/* No background, as the text is hard to read on it. */
+button.link:hover:not(:disabled) {
+    background: none;
+    text-decoration-thickness: 2px;
 }
 
 .no-schema {

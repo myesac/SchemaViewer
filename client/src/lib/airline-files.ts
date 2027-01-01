@@ -7,9 +7,8 @@
 //           schema agree.
 //
 //  Exported API:
-//   • AirlineList, Source, SplitItem, SplitPlan, FileCheck, SchemaToCheck, Link → interfaces
+//   • Source, SplitItem, SplitPlan, FileCheck, SchemaToCheck, Link → interfaces
 //   • CheckFiles                   → type
-//   • findAirlineLists()           → AirlineList[]
 //   • folderFor()                  → string
 //   • loadSource()                 → Promise<Source>
 //   • planSplit()                  → SplitPlan
@@ -22,21 +21,14 @@
 // ── Imports ─────────────────────────────────────────────
 import { schemaTrouble } from './check-files';
 import type { Draft } from './drafts';
+import { findAirlineLists, type AirlineList } from './find-airlines';
 import { groupProblems, type ProblemGroup } from './problem-groups';
 import type { External } from './refs';
-import { isObj, type Obj } from './schema-model';
 import { count, fileName, pretty } from './text';
 import { parseJson, validateAll, type Problem } from './validator';
 import type { Workspace } from './workspace';
 
 // ── Types ──────────────────────────────────────────────────
-export interface AirlineList {
-  id:       string;                                   // the path to the list, as JSON
-  label:    string;                                   // for people, e.g. "airlines"
-  entries:  { name: string; value: unknown }[];
-  ignored:  string[];                                 // ICAOs without any data, e.g. "AAL": null
-}
-
 export interface Source {
   main:    string;                                    // the main file
   folder:  string;                                    // where the airline files are
@@ -85,95 +77,12 @@ export interface Link {
 
 // ── Constants ──────────────────────────────────────────────
 const LINKS_KEY = 'schema-explorer.airlines.v1';
-const MAX_DEPTH = 3;
-// An ICAO, with a suffix in some files: "AAL", "aal", "ETD_FFF", "ana-domestic". Demo airlines have four letters.
-const ICAO = /^([A-Z]{3,4}|[a-z]{3})([-_].+)?$/;
-// The property with the ICAO, in a list of airlines.
-const ICAO_KEY = /^(airline_?)?icao(_?code)?$|^airline_?(id|code)$/i;
-// The share of keys that has to look like an ICAO.
-const MOST = 0.8;
 // Names that Windows does not allow for files, with any extension. Some are possible ICAOs.
 const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/i;
 // Integers of this many digits can be too large for JavaScript.
 const BIG_NUMBER = /[:[,]\s*-?\d{16,}/;
 // Shows progress and lets the page respond after this many files.
 const PAUSE_EVERY = 5;
-
-// ── Finding the airlines ───────────────────────────────────
-function keyedAirlines(v: Obj): Pick<AirlineList, 'entries' | 'ignored'> | null {
-
-  // Values such as "lastRun" beside the airlines are not entries.
-  const all = Object.entries(v), entries = all.filter(([, x]) => typeof x === 'object' && x !== null);
-  const codes = entries.filter(([k]) => ICAO.test(k));
-  const enough = codes.length > 1 || (codes.length === 1 && /^[A-Z]/.test(codes[0][0]));
-
-  if (!enough || codes.length < entries.length * MOST) {
-
-    return null;
-
-  }
-
-  return { entries: entries.map(([name, value]) => ({ name, value })), ignored: all.filter(([k, x]) => ICAO.test(k) && (typeof x !== 'object' || x === null)).map(([k]) => k) };
-
-}
-
-function listedAirlines(v: unknown[]): Pick<AirlineList, 'entries' | 'ignored'> | null {
-
-  const items = v.filter(isObj);
-  const key = items.length && items.length === v.length ? Object.keys(items[0]).find((k) => ICAO_KEY.test(k)) : undefined;
-
-  if (!key || !items.every((x) => typeof x[key] === 'string' && ICAO.test(x[key]))) {
-
-    return null;
-
-  }
-
-  const byName = new Map<string, unknown[]>();
-
-  for (const x of items) {
-
-    byName.set(x[key] as string, [...(byName.get(x[key] as string) ?? []), x]);
-
-  }
-
-  // When an airline has several items, every file holds a list, so that one schema fits them all.
-  const single = byName.size === items.length;
-  return { entries: [...byName].map(([name, values]) => ({ name, value: single ? values[0] : values })), ignored: [] };
-
-}
-
-//
-// The places in a document that hold a set of airlines: an object keyed by ICAO, or a list
-// whose items have an ICAO property. The most likely one comes first.
-//
-export function findAirlineLists(value: unknown): AirlineList[] {
-
-  const found: (AirlineList & { rank: number })[] = [];
-
-  const visit = (v: unknown, path: string[]) => {
-
-    const here = Array.isArray(v) ? listedAirlines(v) : isObj(v) ? keyedAirlines(v) : null;
-
-    if (here) {
-
-      const name = path[path.length - 1];
-      found.push({ id: JSON.stringify(path), label: path.length ? path.join(' › ') : 'the top level', ...here, rank: path.length - (name && /airline|icao|carrier/i.test(name) ? MAX_DEPTH : 0) });
-      return;
-
-    }
-
-    if (isObj(v) && path.length < MAX_DEPTH) {
-
-      Object.entries(v).forEach(([k, x]) => visit(x, [...path, k]));
-
-    }
-
-  };
-
-  visit(value, []);
-  return found.sort((a, b) => a.rank - b.rank).map(({ rank: _, ...l }) => l);
-
-}
 
 // ── Splitting ──────────────────────────────────────────────
 // "data/all-prospects.json" → "data/all-prospects"
