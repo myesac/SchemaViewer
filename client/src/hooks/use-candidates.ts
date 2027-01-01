@@ -15,10 +15,12 @@
 // ── Imports ─────────────────────────────────────────────
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { checkCandidate, findSchema, readCheckWith, type CheckWith, type Finding, type SchemaFile } from '../lib/candidate-check';
-import { INDEX_FILE, planLanded, planMove, saveLanded, saveMove, targetsFor, type MovePlan } from '../lib/candidate-files';
+import { nextId, planEdit, planLanded, saveEdit, saveLanded, saveNew, targetsFor, type Edit, type EditPlan } from '../lib/candidate-files';
+import { INDEX_FILE } from '../lib/candidate-index';
 import { browserMarks, byHand, changeTicks, checked, forgetBrowserMarks, markKey, readTicks, reviewText, toCheck, type Mark, type Marks } from '../lib/candidate-marks';
+import type { NewRequest } from '../lib/candidate-text';
 import { readCandidates, type Candidate, type CandidateGroup } from '../lib/candidates';
-import { DRAFT_FOLDER, TICKS_FILE } from '../lib/config';
+import { DRAFT_FOLDER, MAIN_BRANCH, TICKS_FILE } from '../lib/config';
 import { GitRepo, loadGitSettings } from '../lib/git/git';
 import { joinPath, type Places } from '../lib/places';
 import { isVersion, today } from '../lib/registry';
@@ -36,6 +38,7 @@ export interface CandidatesView {
   show:   'all' | 'todo' | 'done';
   open:   string[];                // the requests that are opened, by key
   closed: string[];                // the groups that are closed, by folder
+  goTo?:  string;                  // a request to scroll to, by key
 }
 
 interface Read {
@@ -47,12 +50,14 @@ interface Read {
   problems: Record<string, string>;              // why a version could not be checked
   blocked:  string;                              // why the ticks cannot be saved; '' = they can
   index:    string;                              // the text of the index; '' = there is none
+  branch:   string | null;                       // when the files are not on the main branch: where they are, '' = on none
 }
 
 interface Changed { paths: string[]; notes: string[] }
 
 // ── Constants ──────────────────────────────────────────────
 const NOTHING: Changed = { paths: [], notes: [] };
+const firstName = (name: string) => name.trim().split(/\s+/)[0];
 const unique = (list: string[]) => [...new Set(list)];
 
 // ── Hook ───────────────────────────────────────────────────
@@ -67,6 +72,8 @@ export function useCandidates({ active, registry, places, messages: { attempt } 
   const [report, setReport] = useState('');                         // of the last full review
   const [changed, setChanged] = useState<Changed>(NOTHING);         // the files that are not on GitHub yet
   const [view, setView] = useState<CandidatesView>({ filter: '', show: 'all', open: [], closed: ['closed'] });
+  const [decidedBy, setDecidedBy] = useState('');                   // who decided last
+  const [unfinished, setUnfinished] = useState<NewRequest | null>(null);          // a new request whose window was closed
   const turn = useRef(0);
   const sets = useRef(new Map<string, Promise<CheckWith>>());       // the schemas that were read, by version
 
@@ -96,6 +103,9 @@ export function useCandidates({ active, registry, places, messages: { attempt } 
       const groups = await readCandidates(ws, folder), index = joinPath(folder, INDEX_FILE);
       const schemas: Read['schemas'] = {}, problems: Read['problems'] = {}, findings: Read['findings'] = {}, ids = new Map<string, string>(), drafts = new Set<string>();
       let before: Marks = {}, blocked = '';
+
+      const repo = new GitRepo((await ws.folder(base) ?? ws).root);
+      const isRepo = await repo.isRepo(), on = isRepo ? await repo.branch() ?? '' : MAIN_BRANCH, branch = on === MAIN_BRANCH ? null : on;
 
       try {
 
@@ -155,7 +165,7 @@ export function useCandidates({ active, registry, places, messages: { attempt } 
 
       // What was found, beside what others have saved in the meantime.
       const add = (now: Marks | null) => ({ ...now ?? browserMarks(place), ...Object.fromEntries([...ids.keys()].map((k) => [k, checked((now ?? before)[k], findings[k], drafts.has(k))])) });
-      let marks = before, written = false;
+      let marks: Marks | null = null, written = false;
 
       // Another review was started in the meantime, e.g. for another folder.
       if (mine !== turn.current) {
@@ -164,7 +174,8 @@ export function useCandidates({ active, registry, places, messages: { attempt } 
 
       }
 
-      if (!blocked && groups?.length) {
+      // What the check finds is not saved on another branch: nobody asked for that change there.
+      if (!blocked && groups?.length && branch === null) {
 
         try {
 
@@ -179,20 +190,18 @@ export function useCandidates({ active, registry, places, messages: { attempt } 
 
       }
 
-      if (blocked) {
+      if (!marks) {
 
         marks = Object.fromEntries(Object.entries(add(before)).flatMap(([k, m]) => (m ? [[k, m]] : [])));
 
       }
 
       const versions = (await (await ws.folder(released))?.topFolders() ?? []).filter(isVersion);
-      setRead({ groups, marks, findings, schemas, problems, blocked, released: versions, index: await ws.has(index) ? await ws.read(index) : '' });
+      setRead({ groups, marks, findings, schemas, problems, blocked, branch, released: versions, index: await ws.has(index) ? await ws.read(index) : '' });
       setReport(full ? reviewText(ids, before, marks, findings) : '');
 
       // Ticks that were saved before, but never sent, are offered too. Without git there is nothing to send.
-      const repo = new GitRepo(ws.root);
-
-      if (written || (await ws.has(ticks) && await repo.isRepo().then((yes) => (yes ? repo.changes([ticks]) : [])).then((c) => c.length > 0, () => false))) {
+      if (written || (isRepo && !base && branch === null && await ws.has(ticks) && await repo.changes([ticks]).then((c) => c.length > 0, () => false))) {
 
         note([ticks], 'ticks');
 
@@ -206,7 +215,7 @@ export function useCandidates({ active, registry, places, messages: { attempt } 
 
     }
 
-  }, [ws, ready, known, folder, released, ticks, place, attempt, withSchema, note]);
+  }, [ws, ready, known, base, folder, released, ticks, place, attempt, withSchema, note]);
 
   useEffect(() => {
 
@@ -289,38 +298,62 @@ export function useCandidates({ active, registry, places, messages: { attempt } 
 
   };
 
-  const move = async (plan: MovePlan) => {
+  // Shows a request, in whatever group it is.
+  const goTo = (key: string, before = key) => setView((v) => ({ filter: '', show: 'all', open: [...v.open.filter((k) => k !== before && k !== key), key], closed: v.closed.filter((f) => !key.startsWith(`${f}/`)), goTo: key }));
 
-    note(await saveMove(ws!, plan), `${plan.c.id} to ${plan.to}`);
+  const edit = async (plan: EditPlan, decision?: NonNullable<Edit['decision']>) => {
 
-    const key = markKey(plan.c);
+    const key = markKey(plan.c), moves = plan.to !== plan.c.folder;
+    note(await saveEdit(ws!, plan), [plan.c.id, decision?.outcome.toLowerCase(), moves && `to ${plan.to}`].filter(Boolean).join(' '));
 
-    if (read?.marks[key]) {
+    if (decision) {
+
+      setDecidedBy(decision.who);
+
+    }
+
+    if (moves && read?.marks[key]) {
 
       await changeTicks(ws!, ticks, (now) => ({ ...now, [key]: undefined }));
       note([ticks], 'ticks');
 
     }
 
-    setView((v) => ({ ...v, open: v.open.filter((k) => k !== key), closed: v.closed.filter((f) => f !== plan.to) }));
     await review(false);
+    goTo(markKey({ ...plan.c, folder: plan.to }), key);
+
+  };
+
+  const create = async (r: NewRequest) => {
+
+    note(await saveNew(ws!, folder, r), `add ${r.id}`);
+    setUnfinished(null);
+    await review(false);
+    goTo(markKey(r));
 
   };
 
   const toCommit = useMemo(() => ({ paths: changed.paths, message: `Change candidates: ${changed.notes.join(', ')}` }), [changed]);
 
   return {
-    folder, busy, report, view, look, setDone, toLand, land, move, toCommit,
+    folder, busy, report, view, look, setDone, toLand, land, edit, create, unfinished, setUnfinished, toCommit,
     groups:    read ? read.groups : undefined,
     marks:     read?.marks ?? {},
     findings:  read?.findings ?? {},
     schemas:   read?.schemas ?? {},
     problems:  read?.problems ?? {},
     blocked:   read?.blocked ?? '',
+    index:     read?.index ?? '',
+    otherBranch: read?.branch ?? null,
+    openFolder:   read?.groups?.find((g) => g.kind === 'open')?.folder ?? 'unassigned',
+    closedFolder: read?.groups?.find((g) => g.kind === 'closed')?.folder ?? 'closed',
+    me:        firstName(loadGitSettings().name),
+    decider:   decidedBy || firstName(loadGitSettings().name),
     change:    (to: Partial<CandidatesView>) => setView((v) => ({ ...v, ...to })),
     fullReview: () => review(true),
-    targets:   (c: Candidate) => targetsFor(c, read?.groups?.map((g) => g.folder) ?? [], read?.released ?? []),
-    planMove:  (c: Candidate, to: string) => planMove(ws!, folder, released, c, to),
+    nextId:    () => nextId(read?.groups?.flatMap((g) => g.items.map((c) => c.id)) ?? [], read?.index ?? ''),
+    targets:   (c: Pick<Candidate, 'folder' | 'breaking'>) => targetsFor(c, read?.groups?.map((g) => g.folder) ?? [], read?.released ?? []),
+    planEdit:  (c: Candidate, to: Edit) => planEdit(ws!, folder, released, c, to),
     pushed:    () => setChanged(NOTHING),
   };
 

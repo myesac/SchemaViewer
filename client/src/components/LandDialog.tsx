@@ -11,10 +11,12 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { useState } from 'react';
-import { INDEX_FILE, type StatusChange } from '../lib/candidate-files';
+import type { StatusChange } from '../lib/candidate-files';
+import { INDEX_FILE } from '../lib/candidate-index';
 import { markKey } from '../lib/candidate-marks';
 import type { Candidate } from '../lib/candidates';
 import { count } from '../lib/text';
+import { BranchNote } from './CandidateNotes';
 import { Modal } from './Dialogs';
 
 // ── Helpers ────────────────────────────────────────────────
@@ -26,9 +28,10 @@ function Change({ of, none }: { of: StatusChange['file']; none: string }) {
 
 // ── Dialog ─────────────────────────────────────────────────
 //
+// @param branch - see BranchNote()
 // @param onSave - changes the files; throws when nothing was saved
 //
-export function LandDialog({ items, onSave, onClose }: { items: StatusChange[]; onSave(items: Candidate[]): Promise<void>; onClose(): void }) {
+export function LandDialog({ items, branch, onSave, onClose }: { items: StatusChange[]; branch: string | null; onSave(items: Candidate[]): Promise<void>; onClose(): void }) {
 
   const [rows] = useState(items);                          // the list does not change while it is saved
   const [off, setOff] = useState<string[]>([]);
@@ -56,6 +59,7 @@ export function LandDialog({ items, onSave, onClose }: { items: StatusChange[]; 
   return (
     <Modal wide title="Update the status to “Landed”" onClose={onClose}>
       <div className="tool-body fix-all">
+        <BranchNote branch={branch} />
         <p>These requests are in a released schema, but do not say so yet. What a longer status says now is kept behind the new one.</p>
         <div className="fix-table land-table">
           <table>

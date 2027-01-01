@@ -86,7 +86,10 @@ In the design tree: arrows to move around, Insert to add a property, F2 to renam
   - The ticks are in `change-candidates/applied.json`, so everyone who uses the repository has the same ones. The app makes this file at the first visit and offers **Commit & push** when it has changed. A tick you set or remove yourself has the name from your Git settings and the date.
   - A version that is not released yet is checked against its draft, `change-candidates/<version>/schema/…schema.json`, if that is in the folder. It says **In the draft**; the tick follows when the version is released.
   - **Update the status…** writes `Landed (3.0.0)` in the SCR files that are in a released schema, and in the table of `change-candidates/README.md`. You see each change first. What a longer status said is kept behind it.
-  - **Assign…** beside an unassigned request moves it to a version, existing or new, with its row in `README.md` and the links to it. **Move to another version…** in an open request does the same for one that is not applied yet, also back to unassigned.
+  - **Assign…** beside an unassigned request moves it to a version, existing or new, with its row in `README.md` and the links to it. **Move to another version…** in an open request does the same for one that is not applied yet, also back to unassigned. Both can change the status too.
+  - **New SCR…** makes a request with the next free number, from the template in `change-candidates/README.md`, and adds its row there. A question gets the headings for questions. Parts you leave empty keep the words of the template.
+  - **Record a decision…** in an open request writes the decision, who made it and when, in the file and in the table of `README.md`. An approval also fills the column Approved. Deferred and rejected requests can leave their version at the same time.
+  - The change requests are edited on the branch `main` only. On another branch the page says so, and the ticks that the check finds are not saved there.
 - **$ref**: definitions show how many references they have. The inspector lists "Used by". External refs are resolved from the open folder: by relative path (`../common/address.schema.json`) or by a schema's `$id`. Remote URLs are not fetched. Click a reference to open that file.
 
 ## Screen sizes

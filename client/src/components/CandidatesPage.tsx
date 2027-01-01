@@ -10,8 +10,8 @@
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, FolderOpen, ListRestart, Search } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, FolderOpen, ListRestart, Plus, Search } from 'lucide-react';
 import type { Candidates, CandidatesView } from '../hooks/use-candidates';
 import type { RegistryState } from '../hooks/use-registry';
 import type { Finding } from '../lib/candidate-check';
@@ -19,9 +19,12 @@ import { markKey, type Mark } from '../lib/candidate-marks';
 import { askedIn, sectionOf, type Candidate, type CandidateGroup } from '../lib/candidates';
 import type { Seg } from '../lib/schema-model';
 import type { Workspace } from '../lib/workspace';
+import { BranchNote } from './CandidateNotes';
 import { CommitBox } from './CommitBox';
+import { DecideDialog } from './DecideDialog';
 import { LandDialog } from './LandDialog';
 import { MoveDialog } from './MoveDialog';
+import { NewRequestDialog } from './NewRequestDialog';
 import { PlainMarkdown } from './PlainMarkdown';
 
 // ── Types ──────────────────────────────────────────────────
@@ -33,7 +36,7 @@ interface Props {
   onShow(version: string, path: Seg[]): void;      // opens the schema of a version at a place
 }
 
-type Shared = Pick<Props, 'cand' | 'onShow'> & { onMove(c: Candidate): void };
+type Shared = Pick<Props, 'cand' | 'onShow'> & { onMove(c: Candidate): void; onDecide(c: Candidate): void };
 type RowProps = Shared & { c: Candidate; group: CandidateGroup };
 
 // ── Constants ──────────────────────────────────────────────
@@ -45,15 +48,22 @@ const PLACE_PARTS = 3;           // how much of a place is shown
 export function CandidatesPage(p: Props) {
 
   const { cand, root } = p;
+  const [making, setMaking] = useState(false);
 
   return (
     <main className="start top">
       <div className="start-in candidates">
         <div className="cand-head">
           <h1>Candidates</h1>
-          {!!cand.groups?.length && <button disabled={cand.busy} title="Checks every request again, also the completed ones" onClick={cand.fullReview}><ListRestart size={14} /> Full Review</button>}
+          {!!cand.groups?.length && (
+            <div className="btn-row">
+              <button disabled={cand.busy} title="Makes a change request with the next free number" onClick={() => setMaking(true)}><Plus size={14} /> New SCR…</button>
+              <button disabled={cand.busy} title="Checks every request again, also the completed ones" onClick={cand.fullReview}><ListRestart size={14} /> Full Review</button>
+            </div>
+          )}
         </div>
         {root.ws && root.ready && cand.groups?.length ? <List {...p} groups={cand.groups} /> : <Gate {...p} />}
+        {making && <NewRequestDialog cand={cand} onClose={() => setMaking(false)} />}
       </div>
     </main>
   );
@@ -105,6 +115,7 @@ function List({ cand, root, groups, onSettings, onShow }: Props & { groups: Cand
   const { view, marks, change, toLand, toCommit } = cand;
   const [landing, setLanding] = useState(false);
   const [moving, setMoving] = useState<Candidate | null>(null);
+  const [deciding, setDeciding] = useState<Candidate | null>(null);
   const q = view.filter.trim().toLowerCase();
   const isDone = (c: Candidate) => !!marks[markKey(c)]?.done;
   // A draft can still change, so it does not count yet.
@@ -123,6 +134,7 @@ function List({ cand, root, groups, onSettings, onShow }: Props & { groups: Cand
         <strong>{!inVersions.length ? 'None is in a released version yet' : done === inVersions.length ? `All ${done} are in their schema` : `${done} of ${inVersions.length} are in their schema`}</strong>
         <span className="hint">{cand.busy ? 'Checking…' : cand.report || 'A completed one is not checked again until a Full Review.'}</span>
       </p>
+      <BranchNote branch={cand.otherBranch} />
       {cand.blocked && <p className="hint cand-problem" role="alert"><CircleAlert size={14} /> {cand.blocked}</p>}
       {toLand.length > 0 && <p className="cand-note">{toLand.length === 1 ? '1 applied request does' : `${toLand.length} applied requests do`} not have the status “Landed” yet. <button disabled={cand.busy} onClick={() => setLanding(true)}>Update the status…</button></p>}
       {toCommit.paths.length > 0 && <CommitBox ws={root.ws!} paths={toCommit.paths} suggested={toCommit.message} quiet wait={cand.busy} onPushed={cand.pushed} />}
@@ -134,17 +146,18 @@ function List({ cand, root, groups, onSettings, onShow }: Props & { groups: Cand
           <option value="done">Applied</option>
         </select></label>
       </div>
-      {shown.map(({ g, items }) => <Group key={g.folder} g={g} items={items} forced={!!q} cand={cand} onShow={onShow} onMove={setMoving} />)}
+      {shown.map(({ g, items }) => <Group key={g.folder} g={g} items={items} forced={!!q} cand={cand} onShow={onShow} onMove={setMoving} onDecide={setDeciding} />)}
       {!shown.length && <p className="hint">{q ? 'Nothing matches the filter.' : view.show === 'todo' ? 'Everything is applied.' : 'Nothing is applied yet.'}</p>}
-      {landing && <LandDialog items={toLand} onSave={cand.land} onClose={() => setLanding(false)} />}
+      {landing && <LandDialog items={toLand} branch={cand.otherBranch} onSave={cand.land} onClose={() => setLanding(false)} />}
       {moving && <MoveDialog c={moving} cand={cand} onClose={() => setMoving(null)} />}
+      {deciding && <DecideDialog c={deciding} cand={cand} onClose={() => setDeciding(null)} />}
     </>
   );
 
 }
 
 // @param forced - open, whatever the user chose, because something is searched for
-function Group({ g, items, forced, cand, onShow, onMove }: Shared & { g: CandidateGroup; items: Candidate[]; forced: boolean }) {
+function Group({ g, items, forced, cand, onShow, onMove, onDecide }: Shared & { g: CandidateGroup; items: Candidate[]; forced: boolean }) {
 
   const { closed } = cand.view, open = forced || !closed.includes(g.folder), id = `cand-${g.folder}`;
   const draft = !!cand.schemas[g.folder]?.draft;
@@ -159,7 +172,7 @@ function Group({ g, items, forced, cand, onShow, onMove }: Shared & { g: Candida
         </button>
       </h2>
       {open && cand.problems[g.folder] && <p className="hint cand-problem"><CircleAlert size={14} /> {cand.problems[g.folder]}</p>}
-      {open && <ul>{items.map((c) => <Row key={c.id + c.file} c={c} group={g} cand={cand} onShow={onShow} onMove={onMove} />)}</ul>}
+      {open && <ul>{items.map((c) => <Row key={c.id + c.file} c={c} group={g} cand={cand} onShow={onShow} onMove={onMove} onDecide={onDecide} />)}</ul>}
     </section>
   );
 
@@ -168,16 +181,29 @@ function Group({ g, items, forced, cand, onShow, onMove }: Shared & { g: Candida
 // A tick without a name was made before the name was in the settings.
 const who = (by: string) => (by === 'hand' ? 'by hand' : `by ${by}`);
 
-function Row({ c, group, cand, onShow, onMove }: RowProps) {
+function Row({ c, group, cand, onShow, onMove, onDecide }: RowProps) {
 
+  const line = useRef<HTMLLIElement>(null);
   const key = markKey(c), mark = cand.marks[key], { open } = cand.view, isOpen = open.includes(key);
   const short = c.status.split(/[(.;,]/)[0].trim(), version = group.kind === 'version';
   const finding = cand.findings[key], draft = !!cand.schemas[c.folder]?.draft, inDraft = draft && !mark?.by && finding?.verdict === 'applied';
   const result = !version ? '' : mark?.by ? `${mark.done ? 'Applied' : 'Not applied'}, ${who(mark.by)}` : mark?.done ? 'Applied' : finding ? (draft ? IN_DRAFT : VERDICTS)[finding.verdict] : 'Not checked';
   const why = cand.blocked ? 'The ticks cannot be saved now' : inDraft ? 'It gets its tick when the version is released' : mark?.done ? 'Applied. Click to remove the tick.' : 'Click to tick it yourself';
 
+  const wanted = cand.view.goTo === key, { change } = cand;
+
+  useEffect(() => {
+
+    if (wanted) {
+
+      line.current?.scrollIntoView({ block: 'center' }); change({ goTo: undefined });
+
+    }
+
+  }, [wanted, change]);
+
   return (
-    <li className={isOpen ? 'open' : ''}>
+    <li ref={line} className={isOpen ? 'open' : ''}>
       <div className="cand-row">
         {version ? <input type="checkbox" checked={!!mark?.done} disabled={!!cand.blocked || inDraft} aria-label={`${c.id} is applied`} title={why} onChange={(e) => cand.setDone(c, e.target.checked)} /> : <span />}
         <button className="cand-name" aria-expanded={isOpen} onClick={() => cand.change({ open: isOpen ? open.filter((x) => x !== key) : [...open, key] })}><code>{c.id}</code><span>{c.title.replace(/[`*]/g, '')}</span></button>
@@ -188,7 +214,7 @@ function Row({ c, group, cand, onShow, onMove }: RowProps) {
           {group.kind === 'open' && <button disabled={cand.busy} aria-label={`Assign ${c.id} to a version`} onClick={() => onMove(c)}>Assign…</button>}
         </span>
       </div>
-      {isOpen && <Details c={c} version={version} mark={mark} finding={finding} cand={cand} onShow={onShow} onMove={onMove} />}
+      {isOpen && <Details c={c} group={group} mark={mark} finding={finding} cand={cand} onShow={onShow} onMove={onMove} onDecide={onDecide} />}
     </li>
   );
 
@@ -202,8 +228,9 @@ const placeText = (path: Seg[]) => {
 
 };
 
-function Details({ c, version, mark, finding, cand, onShow, onMove }: Shared & { c: Candidate; version: boolean; mark?: Mark; finding?: Finding }) {
+function Details({ c, group, mark, finding, cand, onShow, onMove, onDecide }: RowProps & { mark?: Mark; finding?: Finding }) {
 
+  const version = group.kind === 'version', open = group.kind !== 'closed' && !mark?.done && !/^landed/i.test(c.status);          // it can still change
   const asked = askedIn(c.text), decision = sectionOf(c.text, 'decision'), schema = cand.schemas[c.folder];
   const [failed, setFailed] = useState('');
   const { look } = cand, missing = version && !!schema && !finding && !failed;
@@ -233,7 +260,12 @@ function Details({ c, version, mark, finding, cand, onShow, onMove }: Shared & {
       )}
       {asked && <div><h3>What is asked</h3><PlainMarkdown text={asked} /></div>}
       {decision && <div><h3>Decision</h3><PlainMarkdown text={decision} /></div>}
-      {version && !mark?.done && <div><button disabled={cand.busy} onClick={() => onMove(c)}>Move to another version…</button></div>}
+      {open && (
+        <div className="btn-row">
+          <button disabled={cand.busy} onClick={() => onDecide(c)}>Record a decision…</button>
+          {version && <button disabled={cand.busy} onClick={() => onMove(c)}>Move to another version…</button>}
+        </div>
+      )}
       <details><summary>The whole file, {c.folder}/{c.file}</summary><PlainMarkdown text={c.text} /></details>
       {(c.priority || c.breaking) && <p className="hint">{[c.priority && `Priority: ${c.priority}`, c.breaking && `Breaking: ${c.breaking}`, c.status && `Status: ${c.status}`].filter(Boolean).join(' · ')}</p>}
     </div>

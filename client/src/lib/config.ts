@@ -15,6 +15,7 @@
 //   • SPLIT_FOLDER                 → string
 //   • OWN_FORMATS, ERROR_EXPORT, TICKS_FORMAT → strings
 //   • TICKS_FILE, DRAFT_FOLDER     → strings
+//   • MAIN_BRANCH                  → string
 // ----------------------------------------------------------------------------------
 
 // Where the schema repositories live, until the user sets another root in the Git settings.
@@ -49,3 +50,6 @@ export const TICKS_FORMAT = `${OWN_FORMATS}candidates`;
 // In the change candidates folder: the ticks, and for each version the folder with its draft schema.
 export const TICKS_FILE = 'applied.json';
 export const DRAFT_FOLDER = 'schema';
+
+// The git branch that the change candidates are edited on.
+export const MAIN_BRANCH = 'main';

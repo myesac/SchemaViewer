@@ -3,25 +3,29 @@
 //  Author:  Mark Casey
 //
 //  Purpose: The changes this app makes to the files of the change requests: the status "Landed" for
-//           those that are in a released schema, and moving one to another version. The index
-//           (README.md) and the links in other files go along. Everything else in a file stays as
-//           it is, and either all files are changed or none.
+//           those that are in a released schema, another version or status for one of them, the
+//           decision on it, and a new one. The index (README.md) and the links in other files go
+//           along. Everything else in a file stays as it is, and either all files are changed or none.
 //
 //  Exported API:
-//   • INDEX_FILE                   → string
-//   • landedStatus()               → string | null
 //   • StatusChange                 → interface
 //   • planLanded()                 → StatusChange[]
 //   • saveLanded()                 → Promise<string[]>
 //   • isBreaking()                 → boolean
 //   • Target, targetsFor()         → interface, Target[]
-//   • MovePlan                     → interface
-//   • planMove()                   → Promise<MovePlan>
-//   • saveMove()                   → Promise<string[]>
+//   • Edit, EditPlan               → interfaces
+//   • approvalAfter()              → string
+//   • planEdit()                   → Promise<EditPlan>
+//   • saveEdit()                   → Promise<string[]>
+//   • nextId()                     → string
+//   • saveNew()                    → Promise<string[]>
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
-import type { Candidate } from './candidates';
+import { addRow, INDEX_FILE, moveRow, rowOf, setCells, type RowChange } from './candidate-index';
+import { decisionLine, fileFor, landedIn, landedStatus, newText, setStatus, statusAfter, templateIn, withDecision, type Decision, type NewRequest } from './candidate-text';
+import { parseCandidate, type Candidate } from './candidates';
+import { relink } from './md-links';
 import { joinPath } from './places';
 import { compareVersions, isVersion, nextVersion } from './registry';
 import type { Workspace } from './workspace';
@@ -43,98 +47,44 @@ export interface Target {
   note:   string;
 }
 
-export interface MovePlan {
+// What to change in a request; what is left out stays.
+export interface Edit {
+  to?:       string;               // the folder it goes to
+  status?:   string;
+  decision?: Decision;             // also sets the status
+}
+
+export interface EditPlan {
   c:       Candidate;
-  to:      string;                 // the folder it goes to
-  from:    string;                 // the paths of the file
+  to:      string;
+  from:    string;                 // the paths of the file, the same when it does not move
   path:    string;
-  row:     'moves' | 'new table' | 'none';         // what happens to its row in the index
-  moved:   { before: string; after: string };
+  row:     RowChange;              // what happens to its row in the index when it moves
+  status:  Change | null;
+  text:    { before: string; after: string };
   changes: TextChange[];           // the other files, with the index
 }
 
 // ── Constants ──────────────────────────────────────────────
-export const INDEX_FILE = 'README.md';
 const OPEN = 'unassigned';
-const STATUS = /^(- \*\*Status:?\*\*:? *)(.*(?:\n {2,}\S.*)*)/mi;
-const SEPARATOR = /^\|[\s:|-]+\|\s*$/;
-const LINK = /\]\(([^)\s#]+)(#[^)\s]*)?\)/g;
 
 const pathOf = (c: Candidate) => `${c.folder}/${c.file}`;
-const numberIn = (row: string) => Number(/SCR-(\d+)/i.exec(row)?.[1] ?? 0);
+const changedMeanwhile = (path: string) => new Error(`${path} was changed by something else in the meantime. Nothing was saved. Try again.`);
 
-// ── Status ─────────────────────────────────────────────────
-// The version a status says it is in; undefined = it does not say.
-const landedIn = (status: string) => /landed (?:in |\()(\d+\.\d+\.\d+)/i.exec(status)?.[1];
-
-//
-// The status of a request that is in a released schema. What it said before is kept behind it, unless
-// it was only "Approved", and the version is the one the status already names, if any.
-// @returns null when it says so already
-//
-export function landedStatus(status: string, version: string): string | null {
-
-  const was = status.trim();
-
-  if (/^landed\b/i.test(was)) {
-
-    return null;
-
-  }
-
-  const landed = `Landed (${landedIn(was) ?? version})`;
-  return !was || /^approved$/i.test(was) ? landed : `${landed}. Earlier: ${was}`;
-
-}
-
-// A row of a table; a "|" in a cell is written as "\|".
-const cellsOf = (row: string) => row.split(/(?<!\\)\|/);
-
-// Where the row about a file is in the index, and the column with the status; -1 = there is none.
-function findRow(lines: string[], path: string): { at: number; status: number } {
-
-  const at = lines.findIndex((l) => l.startsWith('|') && l.includes(`](${path})`));
-  let head = at;
-
-  while (head > 0 && !SEPARATOR.test(lines[head])) {
-
-    head--;
-
-  }
-
-  const status = at < 0 || head < 1 ? -1 : cellsOf(lines[head - 1]).findIndex((c) => c.trim().toLowerCase() === 'status');
-  return { at, status: status >= 0 && cellsOf(lines[at]).length === cellsOf(lines[head - 1]).length ? status : -1 };
-
-}
-
+// ── Landed ─────────────────────────────────────────────────
 function indexLanded(index: string, c: Candidate): { text: string; change: Change | null } {
 
-  const lines = index.split('\n'), { at, status } = findRow(lines, pathOf(c));
-
-  if (status < 0) {
-
-    return { text: index, change: null };
-
-  }
-
-  const cells = cellsOf(lines[at]), was = cells[status].trim(), after = landedStatus(was, landedIn(c.status) ?? c.folder);          // the same as in the file
-
-  if (after === null) {
-
-    return { text: index, change: null };
-
-  }
-
-  cells[status] = ` ${after} `; lines[at] = cells.join('|');
-  return { text: lines.join('\n'), change: { was, after } };
+  const was = rowOf(index, pathOf(c))?.status, after = was === undefined ? null : landedStatus(was, landedIn(c.status) ?? c.folder);          // the same as in the file
+  return after === null ? { text: index, change: null } : { text: setCells(index, pathOf(c), { status: after }), change: { was: was!, after } };
 
 }
 
-function fileLanded(text: string, version: string): { text: string; change: Change | null } {
+const fileLanded = (c: Candidate) => setStatus(c.text, (was) => landedStatus(was, c.folder) ?? was);
 
-  const was = STATUS.exec(text)?.[2], after = was === undefined ? null : landedStatus(was, version);
-  const plain = (s: string) => s.replace(/\s*\n\s*/g, ' ').trim();
-  return after === null ? { text, change: null } : { text: text.replace(STATUS, (_, head: string) => head + after), change: { was: plain(was!), after: plain(after) } };
+// The status before and after, when a file is changed.
+function statusChange(c: Candidate, after: string): Change | null {
+
+  return after === c.text ? null : { was: c.status, after: parseCandidate(after, c.folder, c.file).status };
 
 }
 
@@ -144,7 +94,7 @@ function fileLanded(text: string, version: string): { text: string; change: Chan
 //
 export function planLanded(items: Candidate[], index: string): StatusChange[] {
 
-  return items.map((c) => ({ c, file: fileLanded(c.text, c.folder).change, index: indexLanded(index, c).change })).filter((x) => x.file || x.index);
+  return items.map((c) => ({ c, file: statusChange(c, fileLanded(c)), index: indexLanded(index, c).change })).filter((x) => x.file || x.index);
 
 }
 
@@ -155,21 +105,7 @@ export function planLanded(items: Candidate[], index: string): StatusChange[] {
 //
 export async function saveLanded(ws: Workspace, folder: string, items: Candidate[]): Promise<string[]> {
 
-  const changes: TextChange[] = [], indexPath = joinPath(folder, INDEX_FILE);
-
-  for (const c of items) {
-
-    const path = joinPath(folder, pathOf(c)), before = await ws.read(path);
-
-    if (before !== c.text) {
-
-      throw new Error(`${path} was changed by something else in the meantime. Nothing was saved. Try again.`);
-
-    }
-
-    changes.push({ path, before, after: fileLanded(before, c.folder).text });
-
-  }
+  const changes: TextChange[] = items.map((c) => ({ path: joinPath(folder, pathOf(c)), before: c.text, after: fileLanded(c) })), indexPath = joinPath(folder, INDEX_FILE);
 
   if (await ws.has(indexPath)) {
 
@@ -184,85 +120,15 @@ export async function saveLanded(ws: Workspace, folder: string, items: Candidate
 
 }
 
-// ── Links ──────────────────────────────────────────────────
-const dirOf = (path: string) => path.split('/').slice(0, -1);
-
-// The path a link in a folder goes to; null when that is outside the root folder.
-function resolve(dir: string[], link: string): string | null {
-
-  const out = [...dir];
-
-  for (const part of link.split('/')) {
-
-    if (part === '..') {
-
-      if (!out.length) {
-
-        return null;
-
-      }
-
-      out.pop();
-
-    } else if (part && part !== '.') {
-
-      out.push(part);
-
-    }
-
-  }
-
-  return out.join('/');
-
-}
-
-function relative(dir: string[], path: string): string {
-
-  const to = path.split('/');
-  let same = 0;
-
-  while (same < dir.length && same < to.length - 1 && dir[same] === to[same]) {
-
-    same++;
-
-  }
-
-  return [...dir.slice(same).map(() => '..'), ...to.slice(same)].join('/');
-
-}
-
-//
-// Corrects the links in a file when another file, or the file itself, moves.
-// @param at, then - where the file with the links is now, and will be
-// @param from, to - the file that moves
-//
-function relink(text: string, at: string, then: string, from: string, to: string): string {
-
-  return text.replace(LINK, (all, link: string, anchor: string | undefined) => {
-
-    const path = /^([a-z][a-z0-9+.-]*:|\/)/i.test(link) ? null : resolve(dirOf(at), link);
-
-    if (path === null || (path !== from && at === then)) {
-
-      return all;
-
-    }
-
-    return `](${relative(dirOf(then), path === from ? to : path)}${link.endsWith('/') ? '/' : ''}${anchor ?? ''})`;
-
-  });
-
-}
-
 // ── Where it can go ────────────────────────────────────────
-export const isBreaking = (c: Candidate) => /^\W*breaking/i.test(c.breaking);
+export const isBreaking = (c: Pick<Candidate, 'breaking'>) => /^\W*breaking/i.test(c.breaking);
 
 //
 // The versions a request can be for; the most likely one first.
 // @param folders  - the folders that have requests now
 // @param released - the versions that are released
 //
-export function targetsFor(c: Candidate, folders: string[], released: string[]): Target[] {
+export function targetsFor(c: Pick<Candidate, 'folder' | 'breaking'>, folders: string[], released: string[]): Target[] {
 
   const all = [...new Set([...folders.filter(isVersion), ...released])].sort(compareVersions);
   const next = all.filter((v) => !released.includes(v)).map((folder): Target => ({ folder, kind: 'next', note: 'not released yet' }));
@@ -279,81 +145,70 @@ export function targetsFor(c: Candidate, folders: string[], released: string[]):
 
 }
 
-// ── Moving ─────────────────────────────────────────────────
-// Moves the row about a file to the table of another folder, in the order of the numbers.
-function moveRow(index: string, path: string, to: string): { text: string; row: MovePlan['row'] } {
+// ── Changing one request ───────────────────────────────────
+// What the "Approved" column says after an approval: who and when, behind what was there.
+export function approvalAfter(was: string, { outcome, who, on }: Decision): string {
 
-  const lines = index.split('\n'), { at } = findRow(lines, path);
+  const old = was.replace('🟥', '').trim();
+  return /^approved/i.test(outcome) ? `${old && `${old}; `}${who.trim()} ${on}` : was;
 
-  if (at < 0) {
+}
 
-    return { text: index, row: 'none' };
+// All Markdown files that can link to a request.
+async function notesIn(ws: Workspace, folder: string, released: string): Promise<string[]> {
 
-  }
-
-  let head = at;
-
-  while (head > 0 && !SEPARATOR.test(lines[head])) {
-
-    head--;
-
-  }
-
-  const top = lines.slice(Math.max(0, head - 1), head + 1), [row] = lines.splice(at, 1);
-  const titleAt = (i: number) => /^## +(\S+)/.exec(lines[i])?.[1] ?? '';
-  const section = lines.findIndex((_, i) => titleAt(i).toLowerCase() === to.toLowerCase());
-  const next = lines.findIndex((l, i) => i > section && l.startsWith('## ')), end = next < 0 ? lines.length : next;
-  const table = section < 0 ? -1 : lines.findIndex((l, i) => i > section && i < end && SEPARATOR.test(l));
-
-  if (table >= 0) {
-
-    let place = table + 1;
-
-    while (lines[place]?.startsWith('|') && numberIn(lines[place]) < numberIn(row)) {
-
-      place++;
-
-    }
-
-    lines.splice(place, 0, row);
-    return { text: lines.join('\n'), row: 'moves' };
-
-  }
-
-  if (section >= 0) {
-
-    lines.splice(end, 0, ...top, row, '');
-    return { text: lines.join('\n'), row: 'new table' };
-
-  }
-
-  // A new section, before the first higher version or the requests without one.
-  const before = lines.findIndex((_, i) => (isVersion(titleAt(i)) && isVersion(to) ? compareVersions(titleAt(i), to) > 0 : /^(unassigned|closed)$/i.test(titleAt(i))));
-  lines.splice(before < 0 ? lines.length : before, 0, `## ${to}`, '', ...top, row, '');
-  return { text: lines.join('\n'), row: 'new table' };
+  const inside = async (dir: string) => ['', ...await (await ws.folder(dir))?.topFolders() ?? []].map((d) => joinPath(dir, d));
+  const dirs = [...new Set([...await inside(folder), ...await inside(released)])];
+  return (await Promise.all(dirs.map(async (d) => (await ws.list(d)).filter((f) => /\.md$/i.test(f)).map((f) => joinPath(d, f))))).flat();
 
 }
 
 //
-// What moving a request to another folder changes. Nothing is written yet.
+// What a change to a request does to all files. Nothing is written yet.
 // @param folder   - the change candidates folder, in the root folder
 // @param released - the folder with the released schemas: their release notes link to requests
 //
-export async function planMove(ws: Workspace, folder: string, released: string, c: Candidate, to: string): Promise<MovePlan> {
+export async function planEdit(ws: Workspace, folder: string, released: string, c: Candidate, { to = c.folder, status, decision }: Edit): Promise<EditPlan> {
 
-  const from = joinPath(folder, pathOf(c)), path = joinPath(folder, to, c.file), indexPath = joinPath(folder, INDEX_FILE);
-  const inside = async (dir: string) => ['', ...await (await ws.folder(dir))?.topFolders() ?? []].map((d) => joinPath(dir, d));
-  const dirs = [...new Set([...await inside(folder), ...await inside(released)])];
-  const files = (await Promise.all(dirs.map(async (d) => (await ws.list(d)).filter((f) => /\.md$/i.test(f)).map((f) => joinPath(d, f))))).flat();
-  const before = await ws.read(from), changes: TextChange[] = [];
-  let row: MovePlan['row'] = 'none';
+  const from = joinPath(folder, pathOf(c)), path = joinPath(folder, to, c.file), indexPath = joinPath(folder, INDEX_FILE), moves = to !== c.folder;
+  const before = await ws.read(from), changes: TextChange[] = [], next = decision?.outcome ?? status;
+  let row: RowChange = 'none', own = before;
+
+  if (before !== c.text) {
+
+    throw changedMeanwhile(from);
+
+  }
+
+  if (next) {
+
+    own = setStatus(own, (was) => statusAfter(was, next));
+
+  }
+
+  if (decision) {
+
+    own = withDecision(own, decisionLine(decision));
+
+  }
+
+  const files = moves ? await notesIn(ws, folder, released) : await ws.has(indexPath) ? [indexPath] : [];
 
   for (const file of files.filter((f) => f !== from)) {
 
     const text = await ws.read(file);
-    let after = relink(text, file, file, from, path);
+    let after = text;
 
     if (file === indexPath) {
+
+      const cells = rowOf(text, pathOf(c));
+      after = setCells(text, pathOf(c), { ...(next && { status: statusAfter(cells?.status ?? '', next) }), ...(decision && { approved: approvalAfter(cells?.approved ?? '', decision) }) });
+
+    }
+
+    after = moves ? relink(after, file, file, from, path) : after;
+
+    if (file === indexPath && moves) {
 
       ({ text: after, row } = moveRow(after, `${to}/${c.file}`, to));
 
@@ -367,15 +222,23 @@ export async function planMove(ws: Workspace, folder: string, released: string, 
 
   }
 
-  return { c, to, from, path, row, moved: { before, after: relink(before, from, path, from, path) }, changes };
+  return { c, to, from, path, row, status: next ? statusChange(c, own) : null, text: { before, after: moves ? relink(own, from, path, from, path) : own }, changes };
 
 }
 
 //
-// @returns the paths of all files that were changed, with the old and the new one
-// @throws when something is not as it was planned, or cannot be written; nothing is moved then
+// @returns the paths of all files that were changed, with the old and the new one of a file that moved
+// @throws when something is not as it was planned, or cannot be written; nothing is changed then
 //
-export async function saveMove(ws: Workspace, { from, path, moved, changes }: MovePlan): Promise<string[]> {
+export async function saveEdit(ws: Workspace, { from, path, text, changes }: EditPlan): Promise<string[]> {
+
+  if (from === path) {
+
+    const all = [{ path, ...text }, ...changes].filter((x) => x.before !== x.after);
+    await writeTexts(ws, all);
+    return all.map((x) => x.path);
+
+  }
 
   if (await ws.has(path)) {
 
@@ -383,9 +246,9 @@ export async function saveMove(ws: Workspace, { from, path, moved, changes }: Mo
 
   }
 
-  if (await ws.read(from) !== moved.before) {
+  if (await ws.read(from) !== text.before) {
 
-    throw new Error(`${from} was changed by something else in the meantime. Nothing was moved. Try again.`);
+    throw changedMeanwhile(from);
 
   }
 
@@ -393,7 +256,7 @@ export async function saveMove(ws: Workspace, { from, path, moved, changes }: Mo
 
     // Copied first, so that it keeps its line endings.
     await ws.copy(from, path);
-    await ws.write(path, moved.after);
+    await ws.write(path, text.after);
     await writeTexts(ws, changes);
 
   } catch (e) {
@@ -416,5 +279,51 @@ export async function saveMove(ws: Workspace, { from, path, moved, changes }: Mo
   }
 
   return [from, path, ...changes.map((x) => x.path)];
+
+}
+
+// ── A new request ──────────────────────────────────────────
+//
+// The next free number. A number in the index counts too, as its file can be on another branch.
+//
+export function nextId(ids: string[], index: string): string {
+
+  const used = [...ids, ...[...index.matchAll(/\bSCR-\d+/gi)].map((m) => m[0])].map((id) => Number(id.slice(4)));
+  return `SCR-${String(Math.max(0, ...used) + 1).padStart(3, '0')}`;
+
+}
+
+//
+// Makes the file of a new request, and its row in the index.
+// @returns the paths of the files that were written
+// @throws when its number is taken in the meantime, or a file cannot be written; nothing is left then
+//
+export async function saveNew(ws: Workspace, folder: string, r: NewRequest): Promise<string[]> {
+
+  const dirs = await (await ws.folder(folder))?.topFolders() ?? [], indexPath = joinPath(folder, INDEX_FILE);
+  const taken = (await Promise.all(dirs.map((d) => ws.list(joinPath(folder, d))))).flat().find((f) => new RegExp(`^${r.id}\\b`, 'i').test(f));
+
+  if (taken) {
+
+    throw new Error(`${r.id} is taken in the meantime, by ${taken}. Nothing was made. Close this window and try again.`);
+
+  }
+
+  const file = fileFor(r), path = joinPath(folder, r.folder, file), index = await ws.has(indexPath) ? await ws.read(indexPath) : '';
+  const { text } = addRow(index, r.folder, { id: `[${r.id}](${r.folder}/${file})`, change: r.title.trim(), 'breaking?': r.breaking, priority: r.priority, status: r.question ? 'Question' : 'Proposed' });
+
+  try {
+
+    await ws.write(path, newText(templateIn(index), r));
+    await writeTexts(ws, text === index ? [] : [{ path: indexPath, before: index, after: text }]);
+
+  } catch (e) {
+
+    await ws.remove(path).catch(() => undefined);
+    throw e;
+
+  }
+
+  return text === index ? [path] : [path, indexPath];
 
 }

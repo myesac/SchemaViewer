@@ -2,13 +2,14 @@
 //  Name:    candidate-files.test.ts
 //  Author:  Mark Casey
 //
-//  Purpose: Tests the changes to the files of change requests: the status "Landed", and moving one
-//           to another version.
+//  Purpose: Tests the changes to the files of change requests: the status "Landed", moving one to
+//           another version, the decision on one, and a new one.
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
 import { describe, expect, it } from 'vitest';
-import { landedStatus, planLanded, planMove, saveLanded, saveMove, targetsFor } from '../candidate-files';
+import { approvalAfter, nextId, planEdit, planLanded, saveEdit, saveLanded, saveNew, targetsFor } from '../candidate-files';
+import { landedStatus, type Decision, type NewRequest } from '../candidate-text';
 import { parseCandidate } from '../candidates';
 import { Workspace } from '../workspace';
 import { fakeFolder } from './fake-folder';
@@ -129,11 +130,11 @@ describe('moving a request', () => {
   it('takes its row and all links along, and can be taken back', async () => {
 
     const { f, ws, all, read } = open(), before = all();
-    const plan = await planMove(ws, 'cc', 'rel', await read('unassigned', 'SCR-007-q.md'), '3.1.0');
+    const plan = await planEdit(ws, 'cc', 'rel', await read('unassigned', 'SCR-007-q.md'), { to: '3.1.0' });
     expect([plan.row, plan.changes.map((x) => x.path)]).toEqual(['new table', ['cc/README.md', 'cc/2.1.0/SCR-001-a.md', 'cc/2.1.0/review.md', 'rel/2.1.0/RELEASE-NOTES.md']]);
     expect(all()).toEqual(before);
 
-    await saveMove(ws, plan);
+    await saveEdit(ws, plan);
     expect(f.text('cc/unassigned/SCR-007-q.md')).toBeUndefined();
     expect(f.text('cc/3.1.0/SCR-007-q.md')).toBe(win('# SCR-007 — Q\n\n- **Status:** Question\n\n[one](../2.1.0/SCR-001-a.md) [nine](../unassigned/SCR-009-r.md#x) [me](SCR-007-q.md) [up](../README.md) [top](#what) [folder](../closed/)\n'));
     expect(f.text('cc/2.1.0/review.md')).toBe('See [SCR-007](../3.1.0/SCR-007-q.md) and [the web](https://x.y/SCR-007-q.md).\n');
@@ -141,9 +142,9 @@ describe('moving a request', () => {
     expect(f.text('rel/2.1.0/RELEASE-NOTES.md')).toBe('From [SCR-007](../../cc/3.1.0/SCR-007-q.md).\n');
     expect(f.text('cc/README.md')).toBe(INDEX.replace('| [SCR-007](unassigned/SCR-007-q.md) | Q | Question | |\r\n', '').replace('## Unassigned', win(`## 3.1.0\n\n${HEAD}| [SCR-007](3.1.0/SCR-007-q.md) | Q | Question | |\n\n## Unassigned`)));
 
-    const back = await planMove(ws, 'cc', 'rel', await read('3.1.0', 'SCR-007-q.md'), 'unassigned');
+    const back = await planEdit(ws, 'cc', 'rel', await read('3.1.0', 'SCR-007-q.md'), { to: 'unassigned' });
     expect(back.row).toBe('moves');
-    await saveMove(ws, back);
+    await saveEdit(ws, back);
     expect({ ...all(), 'cc/README.md': '' }).toEqual({ ...before, 'cc/README.md': '' });
     expect(f.text('cc/README.md')).toBe(INDEX.replace('## Unassigned', win(`## 3.1.0\n\n${HEAD}\n## Unassigned`)));
 
@@ -152,8 +153,8 @@ describe('moving a request', () => {
   it('works without an index, and never replaces a file', async () => {
 
     const { f, ws, all, read } = open({ 'cc/README.md': '', 'cc/2.1.0/SCR-009-r.md': 'there' }), before = all();
-    expect((await planMove(ws, 'cc', 'rel', await read('unassigned', 'SCR-007-q.md'), '2.1.0')).row).toBe('none');
-    await expect(saveMove(ws, await planMove(ws, 'cc', 'rel', await read('unassigned', 'SCR-009-r.md'), '2.1.0'))).rejects.toThrow('is there already');
+    expect((await planEdit(ws, 'cc', 'rel', await read('unassigned', 'SCR-007-q.md'), { to: '2.1.0' })).row).toBe('none');
+    await expect(saveEdit(ws, await planEdit(ws, 'cc', 'rel', await read('unassigned', 'SCR-009-r.md'), { to: '2.1.0' }))).rejects.toThrow('is there already');
     expect([all(), f.text('cc/2.1.0/SCR-009-r.md')]).toEqual([before, 'there']);
 
   });
@@ -163,7 +164,7 @@ describe('moving a request', () => {
     for (const broken of ['write', 'remove'] as const) {
 
       const { ws, all, read } = open(), before = all();
-      const plan = await planMove(ws, 'cc', 'rel', await read('unassigned', 'SCR-007-q.md'), '2.1.0');
+      const plan = await planEdit(ws, 'cc', 'rel', await read('unassigned', 'SCR-007-q.md'), { to: '2.1.0' });
       const real = (path: string, text: string) => (broken === 'write' ? Workspace.prototype.write.call(ws, path, text) : Workspace.prototype.remove.call(ws, path));
       let failed = false;
 
@@ -180,10 +181,105 @@ describe('moving a request', () => {
 
       };
 
-      await expect(saveMove(ws, plan)).rejects.toThrow('locked');
+      await expect(saveEdit(ws, plan)).rejects.toThrow('locked');
       expect(all()).toEqual(before);
 
     }
+
+  });
+
+});
+
+describe('a decision', () => {
+
+  const ok: Decision = { outcome: 'Approved', who: 'Mark', on: '2027-01-01', reason: '' };
+
+  it('is in the file and the index, and nothing else changes', async () => {
+
+    const { f, ws, all, read } = open({ 'cc/unassigned/SCR-009-r.md': win('# SCR-009 — R\n\n- **Status:** Question\n\n## Decision\n\nPending: review.\n\n---\n\n## More detail\n\nText\n') }), before = all();
+    const plan = await planEdit(ws, 'cc', 'rel', await read('unassigned', 'SCR-009-r.md'), { decision: ok });
+    expect([plan.status, plan.from === plan.path]).toEqual([{ was: 'Question', after: 'Approved' }, true]);
+    expect(await saveEdit(ws, plan)).toEqual(['cc/unassigned/SCR-009-r.md', 'cc/README.md']);
+    expect(all()).toEqual({
+      ...before,
+      'cc/unassigned/SCR-009-r.md': before['cc/unassigned/SCR-009-r.md']!.replace('Question', 'Approved').replace('Pending: review.', '**Approved**, Mark, 2027-01-01.'),
+      'cc/README.md': INDEX.replace('| R | Question | |', '| R | Approved | Mark 2027-01-01 |'),
+    });
+    expect(f.text('cc/README.md')).not.toBe(INDEX);
+
+  });
+
+  it('can move the request at the same time', async () => {
+
+    const { f, ws, read } = open();
+    await saveEdit(ws, await planEdit(ws, 'cc', 'rel', await read('unassigned', 'SCR-007-q.md'), { to: 'closed', decision: { ...ok, outcome: 'Rejected', reason: 'too big' } }));
+    expect(f.text('cc/closed/SCR-007-q.md')).toContain(win('- **Status:** Rejected\n'));
+    expect(f.text('cc/closed/SCR-007-q.md')).toContain('**Rejected**, Mark, 2027-01-01: too big.');
+    expect(f.text('cc/README.md')).toContain(win('| [SCR-003](closed/SCR-003-c.md) | C | Closed | |\n| [SCR-007](closed/SCR-007-q.md) | Q | Rejected | |\n'));
+
+  });
+
+  it('is dated in the Approved column only for an approval, behind earlier ones', () => {
+
+    expect([approvalAfter('', ok), approvalAfter('🟥', ok), approvalAfter('Ann 2026-01-01', ok), approvalAfter('Ann 2026-01-01', { ...ok, outcome: 'Deferred' })]).toEqual(['Mark 2027-01-01', 'Mark 2027-01-01', 'Ann 2026-01-01; Mark 2027-01-01', 'Ann 2026-01-01']);
+
+  });
+
+  it('is not saved over a file that changed', async () => {
+
+    const { f, ws, read } = open(), c = await read('unassigned', 'SCR-007-q.md');
+    f.files.set('cc/unassigned/SCR-007-q.md', { data: new TextEncoder().encode('new'), mtime: 1 });
+    await expect(planEdit(ws, 'cc', 'rel', c, { decision: ok })).rejects.toThrow('was changed by something else');
+
+  });
+
+});
+
+describe('a new request', () => {
+
+  const r: NewRequest = { id: 'SCR-010', question: false, title: 'Links | more', folder: 'unassigned', who: 'Ann', on: '2027-01-01', breaking: 'Non-breaking', priority: 'Low', what: 'A list.', why: '', fallback: '', upgrade: '' };
+
+  it('gets the next number, also after one that only the index has', () => {
+
+    expect([nextId(['SCR-002', 'SCR-009'], 'x SCR-041 y'), nextId(['SCR-099'], ''), nextId([], '')]).toEqual(['SCR-042', 'SCR-100', 'SCR-001']);
+
+  });
+
+  it('is a file and a row in the index', async () => {
+
+    const { f, ws, all } = open(), before = all();
+    expect(await saveNew(ws, 'cc', r)).toEqual(['cc/unassigned/SCR-010-links-more.md', 'cc/README.md']);
+    expect(all()).toEqual({
+      ...before,
+      'cc/unassigned/SCR-010-links-more.md': expect.stringContaining('# SCR-010 — Links | more\n\n- **Identified:** 2027-01-01, Ann\n'),
+      'cc/README.md': INDEX.replace('| R | Question | |\r\n', '| R | Question | |\r\n| [SCR-010](unassigned/SCR-010-links-more.md) | Links \\| more | Proposed |  |\r\n'),
+    });
+    expect(f.text('cc/README.md')).not.toBe(INDEX);
+
+  });
+
+  it('leaves nothing behind when it cannot be made', async () => {
+
+    const { ws, all } = open(), before = all();
+    await expect(saveNew(ws, 'cc', { ...r, id: 'SCR-003' })).rejects.toThrow('SCR-003 is taken in the meantime, by SCR-003-c.md');
+    const real = ws.write.bind(ws);
+    let failed = false;
+
+    ws.write = (path, text) => {
+
+      if (path === 'cc/README.md' && !failed) {
+
+        failed = true;
+        return Promise.reject(new Error('locked'));
+
+      }
+
+      return real(path, text);
+
+    };
+
+    await expect(saveNew(ws, 'cc', r)).rejects.toThrow('locked');
+    expect(all()).toEqual(before);
 
   });
 
