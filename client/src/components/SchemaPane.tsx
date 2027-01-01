@@ -55,6 +55,13 @@ export function SchemaPane({ docs, schema, check, layout, nav, commands, onDraft
         <button onClick={() => selectPath([], true)}>{crumb.length ? '#' : 'top of the schema'}</button>
         {crumb.map((c, i) => <span key={i}><span className="sep">/</span><button onClick={() => selectPath(crumb.slice(0, i + 1), true)}>{String(c)}</button></span>)}
       </nav>
+      {docs.created && !schema.none && (
+        <div className="banner add-offer">
+          <span>This schema is not in the Registry yet.</span>
+          <button onClick={() => commands.run('add-schema')}>Add it…</button>
+          <button className="ghost" onClick={docs.stopOffer}>Not now</button>
+        </div>
+      )}
       {schema.none && (
         <div className="banner no-schema">
           <span>No schema yet.</span>

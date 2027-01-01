@@ -41,7 +41,7 @@ interface Input {
   exportErrors(kind: ExportKind): void;
   openFolder(): void;
   openPalette(): void;
-  openRegistry(what?: 'registry' | 'promote'): void;
+  openRegistry(what?: 'registry' | 'promote' | 'add'): void;
   openAirlines(): void;
   openCandidates(): void;
   openCheck(): void;
@@ -103,6 +103,7 @@ export function useCommands({ docs, schema, layout, nav, hasErrors, canExport, .
     { id: 'registry', group: 'Tools', label: 'ADF Registry', icon: icon(Library), run: () => on.openRegistry() },
     { id: 'candidates', group: 'Tools', label: 'Change candidates', icon: icon(ClipboardCheck), run: on.openCandidates },
     { id: 'promote', group: 'Tools', label: 'Promote schema to the registry…', icon: icon(Rocket), disabled: !schema.usable, run: () => on.openRegistry('promote') },
+    { id: 'add-schema', group: 'Tools', label: 'Add this schema to the Registry…', icon: icon(Library), disabled: !schema.usable, run: () => on.openRegistry('add') },
     { id: 'settings', group: 'Settings', label: 'Folders and repository…', icon: icon(FolderCog), run: () => layout.setDialog('settings') },
     { id: 'git-settings', group: 'Settings', label: 'Git access token and name…', icon: icon(KeyRound), run: () => layout.setDialog('git-settings') },
     ...DRAFTS.filter((d) => d.id !== draft).map((d): Command => ({ id: `draft-${d.id}`, group: 'Draft', label: `Switch to ${d.label}`, icon: icon(ArrowRightLeft), run: () => on.changeDraft(d.id) })),
@@ -142,7 +143,7 @@ export function useCommands({ docs, schema, layout, nav, hasErrors, canExport, .
     settings: [[item('settings'), item('git-settings')]],
     // The "…" menus in the panel headers.
     data:   [[item('format-data', { label: 'Format' })], [item('data', { label: 'Hide the Data panel' })]],
-    schema: [[item('format', { label: 'Format' }), item('download', { label: 'Download' }), item('compare')]],
+    schema: [[item('format', { label: 'Format' }), item('download', { label: 'Download' }), item('compare')], [item('add-schema')]],
   } satisfies Record<string, MenuItem[][]>;
 
   // ── keyboard ────────────────────────────────────────────

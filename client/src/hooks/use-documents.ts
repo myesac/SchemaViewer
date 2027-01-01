@@ -78,6 +78,8 @@ export function useDocuments({ initial, messages, folder, registry, schemas, lay
   const [reloadPath, setReloadPath] = useState(initial.dataReload ? initial.dataPath : undefined);
   // The folder of a schema that is not in the open one.
   const [away, setAway] = useState<{ ws: Workspace; granted: boolean } | null>(null);
+  // The schema was made in the app and is not in the registry yet, so the app offers to add it.
+  const [created, setCreated] = useState(false);
   const { schema, data } = docs;
 
   // Data that is in no file yet, such as pasted text, counts as changed too.
@@ -224,7 +226,7 @@ export function useDocuments({ initial, messages, folder, registry, schemas, lay
 
       const key = listKey(d);
       setDraft(detectDraft(parseJson(text).value) ?? draft);
-      setChosenList(key ? rememberedList(key) : undefined);
+      setChosenList(key ? rememberedList(key) : undefined); setCreated(false);
 
     }
 
@@ -364,12 +366,13 @@ export function useDocuments({ initial, messages, folder, registry, schemas, lay
 
   };
 
-  const newFromTemplate = (id: string) => {
+  // @param example - only to try the app with
+  const newFromTemplate = (id: string, example = false) => {
 
     const t = TEMPLATES.find((x) => x.id === id)!;
     const text = pretty(t.build(draft)), sample = t.sample !== undefined ? pretty(t.sample) : '';
     setDocs({ schema: { text, saved: text, name: 'Untitled' }, data: { text: sample, saved: sample, name: '' } });
-    setChosenList(undefined); setDialog(null); onOpened('schema', false);
+    setChosenList(undefined); setDialog(null); setCreated(!example); onOpened('schema', false);
 
   };
 
@@ -397,7 +400,7 @@ export function useDocuments({ initial, messages, folder, registry, schemas, lay
     }
 
     replace('schema', { text: pretty(value), saved: '', name: (value as { title?: string }).title || 'Untitled' });
-    setChosenList(listId || undefined); setDialog(null); onOpened('schema', false);
+    setChosenList(listId || undefined); setDialog(null); setCreated(true); onOpened('schema', false);
     notify('Schema created as a new document. Save it to write it to a file.');
 
   };
@@ -415,7 +418,7 @@ export function useDocuments({ initial, messages, folder, registry, schemas, lay
 
     const text = first ? await workspace.read(first.path) : '';
     setDocs({ schema: { text: pretty(value), saved: '', name: (value as { title?: string }).title || 'Untitled', from }, data: { text, saved: text, name: first?.name ?? '', path: first?.path } });
-    setChosenList('');
+    setChosenList(''); setCreated(false);
 
   };
 
@@ -530,7 +533,7 @@ export function useDocuments({ initial, messages, folder, registry, schemas, lay
 
     if (await confirmDiscardBoth()) {
 
-      newFromTemplate('person');
+      newFromTemplate('person', true);
 
     }
 
@@ -730,7 +733,7 @@ export function useDocuments({ initial, messages, folder, registry, schemas, lay
   };
 
   return {
-    schema, data, dirty, away: away?.granted ? away.ws : null, setText, draft, setDraft, switchDraft, chosenList, chooseList, reloadPath,
+    created, stopOffer: () => setCreated(false), schema, data, dirty, away: away?.granted ? away.ws : null, setText, draft, setDraft, switchDraft, chosenList, chooseList, reloadPath,
     openWsFile, openVersion, openOutside, openFile, dropFile, newSchema, newFromTemplate, newData, newInferred, newFromFiles, openToCheck, setFrom: (from: string) => patch('schema', { from }), startCheck, openRecent, startCreate, startSample,
     download, askWhere, save, saveAll, saveAs, reloadFromDisk, dataWritten,
   };

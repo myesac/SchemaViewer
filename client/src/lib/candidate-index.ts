@@ -12,6 +12,7 @@
 //   • rowOf()                      → Record<string, string> | null
 //   • setCells()                   → string
 //   • moveRow(), addRow()          → { text, row }
+//   • newIndex()                   → string
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
@@ -31,6 +32,7 @@ interface Found {
 // ── Constants ──────────────────────────────────────────────
 export const INDEX_FILE = 'README.md';
 const SEPARATOR = /^\|[\s:|-]+\|\s*$/;
+const COLUMNS = ['ID', 'Change', 'Breaking?', 'Priority', 'Status', 'Approved'];
 
 // ── Rows ───────────────────────────────────────────────────
 // A "|" in a cell is written as "\|".
@@ -183,3 +185,20 @@ export function addRow(index: string, folder: string, values: Record<string, str
   return insert(lines, lines.slice(like - 1, like + 1), columns.map((name, i) => (i && i < columns.length - 1 ? ` ${written(values[name] ?? '')} ` : '')).join('|'), folder);
 
 }
+
+// ── A new index ────────────────────────────────────────────
+//
+// For a schema that has no change requests yet.
+// @param title - of the schema
+// @param rules - the link to the index that has the words, the statuses and the template
+//
+export const newIndex = (title: string, rules: string) => `# ${title}: change candidates
+
+Proposed changes to this schema, one file per change request (\`SCR-nnn\`), in a folder for the version it is for.
+The words, the statuses and the template are the same as in [the other change candidates](${rules}).
+
+## unassigned
+
+| ${COLUMNS.join(' | ')} |
+|${'---|'.repeat(COLUMNS.length)}
+`;

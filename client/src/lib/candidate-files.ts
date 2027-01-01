@@ -20,8 +20,8 @@
 //   • EditsPlan, planEdits(), saveEdits() → the same for several requests together
 //   • textProblem(), cellsAfter()  → string, Record<string, string>
 //   • saveText()                   → Promise<string[]>
-//   • nextId()                     → string
-//   • saveNew()                    → Promise<string[]>
+//   • nextId(), idsIn()            → string, Promise<string[]>
+//   • Beside, saveNew()            → interface, Promise<string[]>
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
@@ -150,7 +150,7 @@ export function targetsFor(c: Pick<Candidate, 'folder' | 'breaking'>, folders: s
     ...[...next, ...fresh].sort((a, b) => Number(fits(b)) - Number(fits(a))),
     ...[...released].sort((a, b) => compareVersions(b, a)).map((folder): Target => ({ folder, kind: 'released', note: 'released already' })),
     { folder: open, kind: 'open' as const, note: 'no version yet' },
-  ].filter((t) => t.folder !== c.folder);
+  ].filter((t, i, list) => t.folder !== c.folder && list.findIndex((x) => x.folder === t.folder) === i);          // the first version is the same for every kind of change
 
 }
 
@@ -445,14 +445,41 @@ export function nextId(ids: string[], index: string): string {
 }
 
 //
+// The numbers that are in use in a change candidates folder. Each number is used once for all schemas,
+// so that “SCR-012” means one request in a meeting or an email.
+//
+export async function idsIn(ws: Workspace, folder: string): Promise<string[]> {
+
+  const dir = await ws.folder(folder);
+
+  if (!dir) {
+
+    return [];
+
+  }
+
+  const files = (await Promise.all((await dir.topFolders()).map((d) => dir.list(d)))).flat(), index = await dir.has(INDEX_FILE) ? await dir.read(INDEX_FILE) : '';
+  return [...files, ...[...index.matchAll(/\bSCR-\d+/gi)].map((m) => m[0])].flatMap((f) => /^SCR-\d+/i.exec(f)?.[0].toUpperCase() ?? []);
+
+}
+
+// What else is needed for a request of a schema that is not the only one with requests.
+export interface Beside {
+  folders?:  string[];             // the change candidates folders of the other schemas
+  first?:    string;               // the index to start with when there is none
+  template?: string;               // the index with the template, when this one has none
+}
+
+//
 // Makes the file of a new request, and its row in the index.
 // @returns the paths of the files that were written
 // @throws when its number is taken in the meantime, or a file cannot be written; nothing is left then
 //
-export async function saveNew(ws: Workspace, folder: string, r: NewRequest): Promise<string[]> {
+export async function saveNew(ws: Workspace, folder: string, r: NewRequest, { folders = [], first = '', template = '' }: Beside = {}): Promise<string[]> {
 
-  const dirs = await (await ws.folder(folder))?.topFolders() ?? [], indexPath = joinPath(folder, INDEX_FILE);
-  const taken = (await Promise.all(dirs.map((d) => ws.list(joinPath(folder, d))))).flat().find((f) => new RegExp(`^${r.id}\\b`, 'i').test(f));
+  const indexPath = joinPath(folder, INDEX_FILE);
+  const inside = async (dir: string) => (await Promise.all((await (await ws.folder(dir))?.topFolders() ?? []).map((d) => ws.list(joinPath(dir, d))))).flat();
+  const taken = (await Promise.all([folder, ...folders].map(inside))).flat().find((f) => new RegExp(`^${r.id}\\b`, 'i').test(f));
 
   if (taken) {
 
@@ -460,13 +487,22 @@ export async function saveNew(ws: Workspace, folder: string, r: NewRequest): Pro
 
   }
 
-  const file = fileFor(r), path = joinPath(folder, r.folder, file), index = await ws.has(indexPath) ? await ws.read(indexPath) : '';
+  const file = fileFor(r), path = joinPath(folder, r.folder, file), there = await ws.has(indexPath), index = there ? await ws.read(indexPath) : first;
   const { text } = addRow(index, r.folder, { id: `[${r.id}](${r.folder}/${file})`, change: r.title.trim(), 'breaking?': r.breaking, priority: r.priority, status: r.question ? 'Question' : 'Proposed' });
 
   try {
 
-    await ws.write(path, newText(templateIn(index), r));
-    await writeTexts(ws, text === index ? [] : [{ path: indexPath, before: index, after: text }]);
+    await ws.write(path, newText(templateIn(`${index}\n${template}`), r));
+
+    if (there) {
+
+      await writeTexts(ws, text === index ? [] : [{ path: indexPath, before: index, after: text }]);
+
+    } else if (text) {
+
+      await ws.write(indexPath, text);
+
+    }
 
   } catch (e) {
 
@@ -475,6 +511,6 @@ export async function saveNew(ws: Workspace, folder: string, r: NewRequest): Pro
 
   }
 
-  return text === index ? [path] : [path, indexPath];
+  return there ? text === index ? [path] : [path, indexPath] : text ? [path, indexPath] : [path];
 
 }

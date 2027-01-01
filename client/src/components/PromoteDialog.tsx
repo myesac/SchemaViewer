@@ -27,11 +27,12 @@ import type { RegistryState } from '../hooks/use-registry';
 import type { Candidates } from '../hooks/use-candidates';
 import { useReleaseRequests } from '../hooks/use-release-requests';
 import { GitRepo, otherBranch } from '../lib/git/git';
-import { checkCatalog, compareVersions, highestVersion, nextVersion, promote, slug, today, versionBefore, versionDefaults, writeRelease, type CatalogFile, type Promotion } from '../lib/registry';
+import { checkCatalog, compareVersions, highestVersion, nextVersion, promote, schemaLike, slug, today, versionBefore, versionDefaults, writeRelease, type CatalogFile, type Promotion } from '../lib/registry';
 import { reportNames } from '../lib/impact-compare';
 import { lostKey, manyLost, withThem } from '../lib/lost-subscribers';
 import { joinPath, type Places } from '../lib/places';
-import { NOTES_FILE, releaseNotes, titleOf } from '../lib/release-notes';
+import { NOTES_FILE, releaseNotes } from '../lib/release-notes';
+import { typeOf } from '../lib/schema-types';
 import { findRefs } from '../lib/schema-edits';
 import type { Doc } from '../lib/session';
 import type { SchemaToCheck, SplitItem } from '../lib/airline-files';
@@ -83,8 +84,7 @@ function Form({ reg, places, file, doc, schema, schemaValue, valid, checking, da
   const base = (doc.path?.split('/').pop() ?? doc.name).replace(/(\.schema)?\.json$/i, '');
 
   // The schema this most likely belongs to: the one it was opened from, or one with the same file name.
-  const [start] = useState(() => catalog.schemas.findIndex((s) => (doc.released ? s.id === doc.released.schema
-    : s.id === slug(base) || s.versions.some((v) => v.source_path?.split('/').pop()?.replace(/(\.schema)?\.json$/i, '') === base))));
+  const [start] = useState(() => (doc.released ? catalog.schemas.findIndex((s) => s.id === doc.released!.schema) : schemaLike(catalog, doc.path ?? doc.name, info.title)));
   const [target, setTarget] = useState<number | null>(start < 0 ? null : start);
   const existing = target === null ? undefined : catalog.schemas[target];
   const highest = existing && highestVersion(existing);
@@ -119,8 +119,8 @@ function Form({ reg, places, file, doc, schema, schemaValue, valid, checking, da
   const at = target ?? catalog.schemas.length;
   const path = file.root + versionDefaults(catalog, next.schemas[at], version).source_path;
   const errors = checkCatalog(next, reg.missing).filter((i) => i.schema === at && i.severity === 'error').map((i) => i.message);
-  const candidates = joinPath(file.root, places.candidates);
-  const requests = useReleaseRequests(path.startsWith(`${joinPath(file.root, places.released, version)}/`) ? reg.ws : null, candidates, version, schemaValue);
+  const type = typeOf(next, places, next.schemas[at].id), candidates = joinPath(file.root, type?.candidates ?? places.candidates), releasedIn = joinPath(file.root, type?.released ?? places.released);
+  const requests = useReleaseRequests(path.startsWith(`${joinPath(releasedIn, version)}/`) ? reg.ws : null, candidates, version, schemaValue);
   const notesPath = joinPath(path.slice(0, path.lastIndexOf('/')), NOTES_FILE);
   const included = requests?.items.filter((c) => !requests.left.some((x) => x.c === c)) ?? [];
   const canNotes = included.length > 0 && !hasNotes;
@@ -286,7 +286,7 @@ function Form({ reg, places, file, doc, schema, schemaValue, valid, checking, da
             <label>ID<input value={id} required placeholder="e.g. airline-prospects" onChange={(e) => setId(e.target.value)} onBlur={() => setId(slug(id))} /></label>
           </>
         )}
-        {target !== null && (
+        {highest && (
           <div className="full">
             <div className="seg" role="radiogroup" aria-label="Kind of change">
               {([['patch', 'Fix'], ['minor', 'Additions'], ['major', 'Breaking change']] as const).map(([b, label]) => (
@@ -301,8 +301,8 @@ function Form({ reg, places, file, doc, schema, schemaValue, valid, checking, da
 
         }} /></label>
         <label>Released<input type="date" value={released} required onChange={(e) => setReleased(e.target.value)} /></label>
-        {target !== null && <label className="check"><input type="checkbox" checked={breaking} onChange={(e) => setBreaking(e.target.checked)} />Existing data may stop being valid (breaking)</label>}
-        {target !== null && <label className="check"><input type="checkbox" checked={latest} onChange={(e) => setLatest(e.target.checked)} />Make this the latest version</label>}
+        {highest && <label className="check"><input type="checkbox" checked={breaking} onChange={(e) => setBreaking(e.target.checked)} />Existing data may stop being valid (breaking)</label>}
+        {highest && <label className="check"><input type="checkbox" checked={latest} onChange={(e) => setLatest(e.target.checked)} />Make this the latest version</label>}
       </div>
       {older && latest && <div className="reg-issue warning"><AlertTriangle size={14} /> {version} is older than {highest}, but would become the latest version</div>}
 
@@ -335,10 +335,10 @@ function Form({ reg, places, file, doc, schema, schemaValue, valid, checking, da
       </div>
     </form>
     {impactOn && requests && <ImpactDialog data={dataFolder} of={{
-      root: reg.ws!, released: joinPath(file.root, places.released), requests: candidates, version, title: titleOf(catalog, places.released), draft: true, schema, items: requests.items,
+      root: reg.ws!, released: releasedIn, requests: candidates, version, title: next.schemas[at].title || 'Schema', draft: true, schema, items: requests.items,
       branch: impactOn.branch, sending: 'It goes to GitHub with the release, or from the Candidates page.', save: async (text) => {
 
-        const name = await cand.saveReport(version, text);
+        const name = await cand.saveReport(version, text, candidates);
         requests.reload();
         return name;
 

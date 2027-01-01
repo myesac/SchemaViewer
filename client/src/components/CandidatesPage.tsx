@@ -68,6 +68,13 @@ export function CandidatesPage(p: Props) {
       <div className="start-in candidates">
         <div className="cand-head">
           <h1>Candidates</h1>
+          {cand.types.length > 1 && (
+            <label className="cand-type">Schema
+              <select value={cand.type.id} disabled={cand.busy} onChange={(e) => cand.choose(e.target.value)}>
+                {cand.types.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+              </select>
+            </label>
+          )}
           {!!cand.groups?.length && (
             <div className="btn-row">
               <button disabled={cand.busy} title="Makes a change request with the next free number" onClick={() => setMaking(true)}><Plus size={14} /> New SCR…</button>
@@ -79,12 +86,25 @@ export function CandidatesPage(p: Props) {
             </div>
           )}
         </div>
-        {root.ws && root.ready && cand.groups?.length ? <List {...p} groups={cand.groups} /> : <Gate {...p} />}
+        {root.ws && root.ready && cand.groups?.length ? <List {...p} groups={cand.groups} /> : root.ws && root.ready && cand.groups !== undefined && !cand.type.main ? <None cand={cand} onNew={() => setMaking(true)} /> : <Gate {...p} />}
         {making && <NewRequestDialog cand={cand} onClose={() => setMaking(false)} />}
         {reviewing === 'print' && <ReviewDialog cand={cand} onClose={() => setReviewing(null)} />}
         {reviewing === 'enter' && <DecisionsDialog cand={cand} onClose={() => setReviewing(null)} />}
       </div>
     </main>
+  );
+
+}
+
+// A schema that nobody has asked a change for yet.
+function None({ cand, onNew }: { cand: Candidates; onNew(): void }) {
+
+  return (
+    <div className="gate">
+      <p>There are no change requests for {cand.type.title} yet. The first one makes the folder <code>{cand.folder}</code>, with its own index.</p>
+      <div className="btn-row"><button className="primary" disabled={cand.busy} onClick={onNew}><Plus size={14} /> New SCR…</button></div>
+      {cand.toCommit.paths.length > 0 && <p className="hint">Changes to the requests of another schema are not on GitHub yet. Choose that schema above to send them.</p>}
+    </div>
   );
 
 }

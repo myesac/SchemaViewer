@@ -5581,3 +5581,39 @@ button.link:hover:not(:disabled) {
         grid-template-rows: 3fr 2fr;
     }
 }
+
+/* ── Adding a schema to the registry ───────────────────── */
+.add-offer {
+    flex-wrap: wrap;
+}
+
+.cand-type {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.add-choice {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.add-choice > button {
+    display: grid;
+    justify-items: start;
+    align-content: start;
+    gap: 4px;
+    padding: 14px;
+    text-align: left;
+    border: 2px solid var(--border-strong);
+}
+
+.add-choice > button.on {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+}
+
+.add-choice span {
+    color: var(--muted);
+}

@@ -23,6 +23,7 @@ import { FolderOpen, X } from 'lucide-react';
 import { AirlinePage } from './components/AirlinePage';
 import { NewVersionBanner } from './components/AppVersion';
 import { CommandPalette } from './components/CommandPalette';
+import { AddSchemaDialog } from './components/AddSchemaDialog';
 import { CandidatesPage } from './components/CandidatesPage';
 import { CheckFilesPage } from './components/CheckFilesPage';
 import { CompareDialog } from './components/CompareDialog';
@@ -177,7 +178,7 @@ export default function App() {
   // For a new version. The registry page asks by itself when it has unsaved changes.
   const reloadApp = async () => {
 
-    const lost = lostOnReload({ saved: saveSession(session), dirty: docs.dirty, request: !!cand.unfinished, decisions: Object.keys(cand.entered?.rows ?? {}).length });
+    const lost = lostOnReload({ saved: saveSession(session), dirty: docs.dirty, ...cand.kept });
 
     if (!lost.length || await askUser({ title: 'Reload now?', message: `This would lose ${lost.join(', and ')}. Save first, or reload later.`, confirmLabel: 'Reload anyway', danger: true }) === 'confirm') {
 
@@ -196,7 +197,7 @@ export default function App() {
   }, [docs.schema.name, docs.dirty.schema]);
 
   // ── actions ─────────────────────────────────────────────
-  const openRegistry = async (what: 'registry' | 'promote' = 'registry') => {
+  const openRegistry = async (what: 'registry' | 'promote' | 'add' = 'registry') => {
 
     if (!isFolderAccessSupported()) {
 
@@ -217,9 +218,9 @@ export default function App() {
 
     } else if (!registryDirty) {
 
-      setDialog('promote');
+      setDialog(what);
 
-    } else if (await askUser({ title: 'Unsaved registry changes', message: 'Save or undo your changes to the registry before you promote a schema.', confirmLabel: 'Go to the registry' }) === 'confirm') {
+    } else if (await askUser({ title: 'Unsaved registry changes', message: 'Save or undo your changes to the registry before you add or release a schema.', confirmLabel: 'Go to the registry' }) === 'confirm') {
 
       setPage('registry');
 
@@ -267,7 +268,7 @@ export default function App() {
 
     }
 
-    const at = `${joinPath(places.places.released, version)}/`;
+    const at = `${joinPath(cand.type.released, version)}/`;
 
     for (const s of catalog?.schemas ?? []) {
 
@@ -550,7 +551,7 @@ export default function App() {
         }} />}
       </div>
 
-      {dialog === 'new' && <NewDialog draft={docs.draft} onPick={docs.newFromTemplate} onClose={() => setDialog(null)} />}
+      {dialog === 'new' && <NewDialog draft={docs.draft} onPick={(id) => docs.newFromTemplate(id)} onClose={() => setDialog(null)} />}
       {dialog === 'save' && workspace && <SaveDialog kind="schema" workspace={workspace} onClose={() => setDialog(null)}
         initial={docs.schema.path ?? (docs.schema.from && docs.schema.from === air.main ? air.suggestedPath() : docs.schema.name === 'Untitled' ? '' : docs.schema.name.replace(/\s+/g, '-').toLowerCase())}
         onSave={async (path, ws) => {
@@ -589,6 +590,8 @@ export default function App() {
           docs.setText('schema', text); setDialog(null); nav.clearSelection(); notify('The optimised schema is in the editor. Save to keep it, or press Ctrl+Z in the editor to go back.');
 
         }} />}
+      {dialog === 'add' && <AddSchemaDialog reg={registry} suggest={suggestRegistry} name={docs.schema.path ? fileName(docs.schema.path) : docs.schema.name} schemaValue={schema.value} onAdded={docs.stopOffer} onPromote={() => setDialog('promote')}
+        onOpenRegistry={() => openRegistry()} onClose={() => setDialog(null)} />}
       {dialog === 'promote' && <PromoteDialog reg={registry} places={places.places} suggest={suggestRegistry} doc={docs.schema} schemaValue={schema.value} folder={folderProps} cand={cand}
         schema={{ text: docs.schema.text, draft: docs.draft, externals: check.externals, baseUri: schema.baseUri }}
         valid={schema.syntaxOk && check.schemaErrors === 0 && result.schemaUsable}
@@ -605,7 +608,7 @@ export default function App() {
 
           }
 
-          air.onReleased(name);
+          air.onReleased(name); docs.stopOffer();
 
         }} onOpenRegistry={() => openRegistry()} onClose={() => setDialog(null)} />}
       {migrating && <MigrateDialog value={schema.parsed} from={docs.draft} initialTo={migrating.to} onClose={() => setMigrating(null)}

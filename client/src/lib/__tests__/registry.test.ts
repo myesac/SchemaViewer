@@ -8,7 +8,7 @@
 // ── Imports ─────────────────────────────────────────────
 import { describe, expect, it } from 'vitest';
 import {
-  checkCatalog, compareVersions, findMissing, loadCatalog, needsAttention, nextVersion, otherVersion, promote, saveCatalog, serializeCatalog, versionDefaults, writeRelease, type Catalog, type Promotion,
+  addDraft, checkCatalog, compareVersions, findMissing, loadCatalog, needsAttention, nextVersion, otherVersion, promote, saveCatalog, schemaLike, serializeCatalog, versionDefaults, writeRelease, type Catalog, type Promotion,
 } from '../registry';
 import { Workspace } from '../workspace';
 import { fakeFolder } from './fake-folder';
@@ -39,6 +39,37 @@ const promotion: Promotion = { schema: 0, details: { id: '', title: '' }, versio
 const messages = (c: Catalog) => checkCatalog(c, new Set()).map((i) => `${i.severity}: ${i.message}`);
 
 // ── Tests ──────────────────────────────────────────────────
+describe('a schema that is not released yet', () => {
+
+  const withDraft = addDraft(catalog, { id: 'tam-sheet', title: 'TAM Sheet', subscribers: [{ name: 'Bob', email: 'bob@example.com' }] });
+
+  it('is added as a draft without problems, and keeps the others', () => {
+
+    expect(messages(withDraft)).toEqual(messages(catalog));
+    expect(withDraft.schemas[0]).toBe(catalog.schemas[0]);
+    expect(withDraft.schemas[1]).toMatchObject({ status: 'draft', source_path: 'tam-sheet-schemas', versions: [] });
+
+  });
+
+  it('becomes stable with its first release only', () => {
+
+    const first = promote(withDraft, { ...promotion, schema: 1, version: '1.0.0', subscribers: withDraft.schemas[1].subscribers });
+    expect(first.schemas[1]).toMatchObject({ status: 'stable', latest_version: '1.0.0', subscribers: [{ name: 'Bob' }] });
+
+    const beta = { ...first, schemas: first.schemas.map((s) => ({ ...s, status: 'draft' })) };
+    expect(promote(beta, { ...promotion, schema: 1, version: '1.1.0' }).schemas[1].status).toBe('draft');
+
+  });
+
+  it('is found again by its ID, its file or its title', () => {
+
+    expect(['TAM Sheet.schema.json', 'work/tam-sheet.json', 'venue.json', 'other.json'].map((n) => schemaLike(withDraft, n))).toEqual([1, 1, 0, -1]);
+    expect([schemaLike(withDraft, 'x.json', 'tam sheet'), schemaLike(withDraft, 'x.json', 'New'), schemaLike(withDraft, 'Untitled', undefined)]).toEqual([1, -1, -1]);
+
+  });
+
+});
+
 describe('writing a release', () => {
 
   const ok = async () => undefined;

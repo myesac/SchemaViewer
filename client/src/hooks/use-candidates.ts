@@ -16,17 +16,19 @@
 // ── Imports ─────────────────────────────────────────────
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { checkCandidate, findSchema, readCheckWith, type CheckWith, type Finding, type SchemaFile } from '../lib/candidate-check';
-import { nextId, planEdit, planEdits, planLanded, saveEdit, saveEdits, saveLanded, saveNew, saveText, targetsFor, type Edit, type EditPlan } from '../lib/candidate-files';
-import { INDEX_FILE } from '../lib/candidate-index';
+import { idsIn, nextId, planEdit, planEdits, planLanded, saveEdit, saveEdits, saveLanded, saveNew, saveText, targetsFor, type Edit, type EditPlan } from '../lib/candidate-files';
+import { INDEX_FILE, newIndex } from '../lib/candidate-index';
 import { browserMarks, byHand, changeTicks, checked, forgetBrowserMarks, markKey, readTicks, reviewText, toCheck, type Mark, type Marks } from '../lib/candidate-marks';
 import type { NewRequest, Outcome } from '../lib/candidate-text';
 import { parseCandidate, readCandidates, type Candidate, type CandidateGroup } from '../lib/candidates';
 import { DRAFT_FOLDER, TICKS_FILE } from '../lib/config';
 import type { Entry } from '../lib/decisions';
 import { GitRepo, loadGitSettings, otherBranch } from '../lib/git/git';
+import { relativeLink } from '../lib/md-links';
 import { joinPath, type Places } from '../lib/places';
 import { isVersion, today } from '../lib/registry';
-import { NOTES_FILE, releasedAs, releaseNotes, titleOf } from '../lib/release-notes';
+import { NOTES_FILE, releasedAs, releaseNotes } from '../lib/release-notes';
+import { schemaTypes } from '../lib/schema-types';
 import { count } from '../lib/text';
 import { gapsIn } from '../lib/text-gaps';
 import type { Workspace } from '../lib/workspace';
@@ -47,6 +49,9 @@ export interface CandidatesView {
 }
 
 interface Read {
+  place:    string;                              // the folders this was read from
+  others:   string[];                            // the numbers that the requests of other schemas have
+  rules:    string;                              // the index with the words and the template, when it is another one
   groups:   CandidateGroup[] | null;             // null = there is no such folder
   marks:    Marks;
   findings: Record<string, Finding>;             // of the requests that were checked just now
@@ -79,16 +84,24 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
 
   const { ws, ready, file } = registry;
   const base = file?.root ?? '', known = file !== undefined;        // known: it is clear where the repository starts
-  const folder = joinPath(base, places.candidates), released = joinPath(base, places.released), ticks = joinPath(folder, TICKS_FILE);
+  const types = useMemo(() => schemaTypes(file?.catalog, places), [file, places]);
+  const [typeId, setTypeId] = useState('');
+  const type = types.find((t) => t.id === typeId) ?? types[0];      // the schema whose requests are on screen
+  const folder = joinPath(base, type.candidates), released = joinPath(base, type.released), ticks = joinPath(folder, TICKS_FILE);
   const place = ws ? [ws.name, folder, released].join('|') : '';
-  const [read, setRead] = useState<Read | null>(null);              // null until it is read
+  const shared = ws ? [ws.name, joinPath(base, places.candidates)].join('|') : '';         // the same for all schemas
+  const elsewhere = useMemo(() => types.filter((t) => t !== type).map((t) => joinPath(base, t.candidates)), [types, type, base]);
+  const [last, setRead] = useState<Read | null>(null);
+  const read = last?.place === place ? last : null;                 // null until it is read; never that of another schema
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState('');                         // of the last full review
   const [changed, setChanged] = useState<Changed>(NOTHING);         // the files that are not on GitHub yet
   const [view, setView] = useState<CandidatesView>({ filter: '', show: 'all', open: [], closed: ['closed'] });
   const [decidedBy, setDecidedBy] = useState('');                   // who decided last
-  const [unfinished, setUnfinished] = useState<NewRequest | null>(null);          // a new request whose window was closed
-  const [entered, setEntered] = useState<Entered | null>(null);
+  const [started, setStarted] = useState<Record<string, NewRequest | null>>({});        // new requests whose window was closed, by place
+  const [filled, setFilled] = useState<Record<string, Entered | null>>({});
+  const unfinished = started[place] ?? null, entered = filled[place] ?? null;
+  const setUnfinished = (r: NewRequest | null) => setStarted((all) => ({ ...all, [place]: r })), setEntered = (e: Entered | null) => setFilled((all) => ({ ...all, [place]: e }));
   const [editing, setEditing] = useState<Editing | null>(null);
   const turn = useRef(0);
   const sets = useRef(new Map<string, Promise<CheckWith>>());       // the schemas that were read, by version
@@ -219,8 +232,9 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
 
       }))).flat());
 
+      const others = (await Promise.all(elsewhere.map((f) => idsIn(ws, f)))).flat(), main = joinPath(base, places.candidates, INDEX_FILE);
       const versions = (await (await ws.folder(released))?.topFolders() ?? []).filter(isVersion);
-      setRead({ groups, marks, findings, schemas, problems, blocked, branch, notes, released: versions, index: await ws.has(index) ? await ws.read(index) : '' });
+      setRead({ place, others, rules: main !== index && await ws.has(main) ? await ws.read(main) : '', groups, marks, findings, schemas, problems, blocked, branch, notes, released: versions, index: await ws.has(index) ? await ws.read(index) : '' });
       setReport(full ? reviewText(ids, before, marks, findings) : '');
 
       // Ticks that were saved before, but never sent, are offered too. Without git there is nothing to send.
@@ -238,7 +252,7 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
 
     }
 
-  }, [ws, ready, known, base, folder, released, ticks, place, attempt, withSchema, note]);
+  }, [ws, ready, known, base, folder, released, ticks, place, places.candidates, elsewhere, attempt, withSchema, note]);
 
   useEffect(() => {
 
@@ -250,8 +264,8 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
 
   }, [active, review]);
 
-  // Another folder has other files.
-  useEffect(() => setChanged(NOTHING), [place]);
+  // Another root folder has other files. What changed for another schema still has to be sent.
+  useEffect(() => setChanged(NOTHING), [shared]);
 
   // What the schema says about a request that was not checked just now, as it is complete.
   const look = async (c: Candidate) => {
@@ -369,7 +383,8 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
 
   const create = async (r: NewRequest) => {
 
-    note(await saveNew(ws!, folder, r), `add ${r.id}`);
+    const main = joinPath(base, places.candidates, INDEX_FILE), index = joinPath(folder, INDEX_FILE);
+    note(await saveNew(ws!, folder, r, { folders: elsewhere, template: read?.rules, first: type.main ? '' : newIndex(type.title, relativeLink(index, main)) }), `add ${r.id}`);
     setUnfinished(null);
     await review(false);
     goTo(markKey(r));
@@ -392,7 +407,7 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
   const draftNotes = (version: string) => {
 
     const path = joinPath(released, version, NOTES_FILE);
-    setEditing({ version, path, fresh: true, text: releaseNotes({ ...releasedAs(file!.catalog, places.released, version, read!.released), path, catalog: file!.path, folder, items: forNotes(version) }) });
+    setEditing({ version, path, fresh: true, text: releaseNotes({ ...releasedAs(file!.catalog, type.released, version, read!.released), path, catalog: file!.path, folder, items: forNotes(version) }) });
 
   };
 
@@ -433,11 +448,12 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
 
   //
   // Saves an impact report beside the requests of a version. It never replaces an earlier one.
+  // @param requests - the change candidates folder, when it is that of another schema
   // @returns the name of the file
   //
-  const saveReport = async (version: string, text: string) => {
+  const saveReport = async (version: string, text: string, requests = folder) => {
 
-    const names = ['impact-report.md', `impact-report-${today()}.md`], dir = joinPath(folder, version), there = new Set(await ws!.list(dir));
+    const names = ['impact-report.md', `impact-report-${today()}.md`], dir = joinPath(requests, version), there = new Set(await ws!.list(dir));
 
     for (let i = 2; there.has(names.at(-1)!); i++) {
 
@@ -468,7 +484,21 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
     blocked:   read?.blocked ?? '',
     index:     read?.index ?? '',
     notes:     read?.notes ?? {},
-    schemaTitle: titleOf(file?.catalog, places.released),
+    schemaTitle: type.title,
+    types, type,
+    choose:    (id: string, key?: string) => {           // shows the requests of another schema, at one of them
+
+      setTypeId(id); setReport('');
+
+      if (key) {
+
+        goTo(key);
+
+      }
+
+    },
+    // What a reload would lose, for all schemas.
+    kept: { request: Object.values(started).some(Boolean), decisions: Object.values(filled).reduce((n, e) => n + Object.keys(e?.rows ?? {}).length, 0) },
     otherBranch: read?.branch ?? null,
     folders: {                             // the one without a version, and the closed ones
       open:   read?.groups?.find((g) => g.kind === 'open')?.folder ?? 'unassigned',
@@ -478,7 +508,7 @@ export function useCandidates({ active, registry, places, messages: { attempt, n
     decider:   decidedBy || firstName(loadGitSettings().name),
     change:    (to: Partial<CandidatesView>) => setView((v) => ({ ...v, ...to })),
     fullReview: () => review(true),
-    nextId:    () => nextId(read?.groups?.flatMap((g) => g.items.map((c) => c.id)) ?? [], read?.index ?? ''),
+    nextId:    () => nextId([...read?.groups?.flatMap((g) => g.items.map((c) => c.id)) ?? [], ...read?.others ?? []], read?.index ?? ''),
     targets:   (c: Pick<Candidate, 'folder' | 'breaking'>) => targetsFor(c, read?.groups?.map((g) => g.folder) ?? [], read?.released ?? []),
     planEdit:  (c: Candidate, to: Edit) => planEdit(ws!, folder, released, c, to),
     pushed:    () => setChanged(NOTHING),

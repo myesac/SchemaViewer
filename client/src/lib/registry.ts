@@ -26,7 +26,8 @@
 //   • nextVersion()                → string
 //   • versionDefaults()            → Pick<CatalogVersion, …>
 //   • writeRelease()               → Promise<void>
-//   • promote()                    → Catalog
+//   • promote(), addDraft()        → Catalog
+//   • schemaLike()                 → number
 //   • isVersion(), isEmail(), slug(), today() → helpers
 // ----------------------------------------------------------------------------------
 
@@ -449,7 +450,7 @@ export function promote(catalog: Catalog, p: Promotion): Catalog {
   const major = majorOf(p.version);
   const base: CatalogSchema = p.schema === null
     ? { ...p.details, latest_version: p.version, latest_major: major, status: 'stable', deprecated: false, subscribers: [], versions: [] }
-    : catalog.schemas[p.schema];
+    : { ...catalog.schemas[p.schema], ...(catalog.schemas[p.schema].versions.length || catalog.schemas[p.schema].status !== 'draft' ? {} : { status: 'stable' }) };      // its first release
   const d = versionDefaults(catalog, base, p.version);
   const added: CatalogVersion = { version: p.version, major: d.major, url: d.url, source_path: d.source_path, git_tag: d.git_tag,
     released: p.released, deprecated: false, breaking: p.breaking, examples: p.examples ?? [] };
@@ -462,6 +463,30 @@ export function promote(catalog: Catalog, p: Promotion): Catalog {
   const next: CatalogSchema = { ...base, ...(p.latest || p.schema === null ? { latest_version: p.version, latest_major: major } : {}), subscribers: p.subscribers, versions };
   return { ...catalog, generated: `${today()}T00:00:00Z`,
     schemas: p.schema === null ? [...catalog.schemas, next] : catalog.schemas.map((s, i) => (i === p.schema ? next : s)) };
+
+}
+
+//
+// The catalog with a schema that is not released yet.
+//
+export function addDraft(catalog: Catalog, { id, title, description = '', owner = '', subscribers }: Pick<CatalogSchema, 'id' | 'title' | 'description' | 'owner' | 'subscribers'>): Catalog {
+
+  const entry: CatalogSchema = { id, title, description, owner, status: 'draft', deprecated: false, source_path: `${id}-schemas`, documentation_url: '', subscribers, versions: [] };
+  return { ...catalog, generated: `${today()}T00:00:00Z`, schemas: [...catalog.schemas, entry] };
+
+}
+
+//
+// The schema in the catalog that a file most likely belongs to: by its ID, by the name of a released
+// file, or by its title.
+// @param name - of the file
+// @returns its place in the catalog; -1 = it is a new one
+//
+export function schemaLike(catalog: Catalog, name: string, title?: unknown): number {
+
+  const plain = (file: string) => (file.split('/').pop() ?? '').replace(/(\.schema)?\.json$/i, ''), base = plain(name);
+  const at = catalog.schemas.findIndex((s) => s.id && (s.id === slug(base) || s.versions.some((v) => plain(text(v.source_path)) === base)));
+  return at >= 0 ? at : catalog.schemas.findIndex((s) => !!s.title && typeof title === 'string' && s.title.toLowerCase() === title.trim().toLowerCase());
 
 }
 
