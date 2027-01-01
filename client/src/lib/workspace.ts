@@ -23,7 +23,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { idb } from './browser-db';
-import { ERROR_EXPORT } from './config';
+import { ERROR_EXPORT, OWN_FORMATS } from './config';
 
 // ── Types ──────────────────────────────────────────────────
 export type FileKind = 'schema' | 'data';
@@ -44,8 +44,9 @@ interface PermissionHandle { queryPermission(o: { mode: 'readwrite' }): Promise<
 type DirHandle = FileSystemDirectoryHandle & PermissionHandle & { values(): AsyncIterable<FileSystemHandle> };
 type Writable = { write(data: string): Promise<void>; close(): Promise<void> };
 
-// What was found out about a file. A list of errors that was exported is neither data nor a schema, so it is not listed.
-interface Known { stamp: string; info: WorkspaceFile; isExport: boolean }
+// What was found out about a file. One that this app made for itself, such as an export of errors, is
+// neither data nor a schema, so it is not listed.
+interface Known { stamp: string; info: WorkspaceFile; isOwn: boolean }
 
 // ── Constants ──────────────────────────────────────────────
 const SKIP_DIRS   = new Set(['node_modules', '.git', 'dist', 'build']);
@@ -136,7 +137,7 @@ export class Workspace {
           const item = await describe(entry as FileSystemFileHandle, path, this.known.get(path));
           known.set(path, item);
 
-          if (!item.isExport) {
+          if (!item.isOwn) {
 
             found.push(item.info);
 
@@ -197,6 +198,16 @@ export class Workspace {
       }
 
     }
+
+  }
+
+  // Copies a file as it is, with its line endings.
+  async copy(from: string, to: string): Promise<void> {
+
+    const text = await (await (await this.fileHandle(from)).getFile()).text();
+    const out = await (await this.fileHandle(to, true) as unknown as { createWritable(): Promise<Writable> }).createWritable();
+    await out.write(text);
+    await out.close();
 
   }
 
@@ -308,7 +319,7 @@ export class Workspace {
 // ── Helpers ────────────────────────────────────────────────
 async function describe(handle: FileSystemFileHandle, path: string, before?: Known): Promise<Known> {
 
-  let stamp = '', isExport = false;
+  let stamp = '', isOwn = false;
   const info: WorkspaceFile = { path, name: handle.name, kind: /\.schema\.json$/i.test(handle.name) ? 'schema' : 'data', handle };
 
   try {
@@ -340,13 +351,13 @@ async function describe(handle: FileSystemFileHandle, path: string, before?: Kno
 
         }
 
-        isExport = v.format === ERROR_EXPORT;
+        isOwn = typeof v.format === 'string' && v.format.startsWith(OWN_FORMATS);
 
       }
 
     } else {
 
-      isExport = (await file.slice(0, 200).text()).includes(`"format": "${ERROR_EXPORT}"`);
+      isOwn = (await file.slice(0, 200).text()).includes(`"format": "${ERROR_EXPORT}"`);
 
     }
 
@@ -355,7 +366,7 @@ async function describe(handle: FileSystemFileHandle, path: string, before?: Kno
     // Unreadable or invalid JSON: list it by name only.
   }
 
-  return { stamp, info, isExport };
+  return { stamp, info, isOwn };
 
 }
 

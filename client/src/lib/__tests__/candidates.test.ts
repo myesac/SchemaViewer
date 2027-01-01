@@ -7,8 +7,8 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { checkCandidate, mentionsIn, namesIn, readSchemaSet, type CheckWith, type Finding } from '../candidate-check';
-import { byHand, checked, loadMarks, reviewText, saveMarks, toCheck } from '../candidate-marks';
+import { checkCandidate, findSchema, mentionsIn, namesIn, notIn, readCheckWith, type CheckWith, type Finding } from '../candidate-check';
+import { browserMarks, byHand, changeTicks, checked, forgetBrowserMarks, readTicks, reviewText, toCheck, type Mark } from '../candidate-marks';
 import { askedIn, parseCandidate, readCandidates, sectionOf } from '../candidates';
 import { Workspace } from '../workspace';
 import { fakeFolder } from './fake-folder';
@@ -111,12 +111,24 @@ describe('checking a request', () => {
 
     const ws = new Workspace(fakeFolder({
       'rel/2.0.0/v-schema.json': '{"old_name":1}', 'rel/2.1.0/v-schema.json': '{"mid_name":1}', 'rel/3.0.0/v-schema.json': '{"$comment":"SCR-001","new_name":1}', 'rel/3.0.0/a.json': '[]', 'rel/3.0.0/RELEASE-NOTES.md': 'SCR-002', 'rel/4.0.0/v-schema.json': '{',
+      'cc/3.0.0/schema/v-schema.json': '{}', 'cc/3.1.0/schema/v-schema.json': '{"$comment":"SCR-070"}',
     }).root);
-    const set = await readSchemaSet(ws, 'rel', '3.0.0');
-    expect(set).toMatchObject({ file: 'rel/3.0.0/v-schema.json', with: { notes: 'SCR-002' } });
-    expect('with' in set && [[...set.with.mentions.keys()], [...set.with.before!]]).toEqual([['SCR-001'], ['mid_name']]);
-    expect(await readSchemaSet(ws, 'rel', '3.1.0')).toEqual({ problem: 'There is no schema 3.1.0 in “rel” yet, so these cannot be checked.' });
-    expect(await readSchemaSet(ws, 'rel', '4.0.0')).toMatchObject({ problem: expect.stringContaining('rel/4.0.0/v-schema.json cannot be read') });
+    const find = (v: string) => findSchema(ws, 'rel', 'cc', v);
+    expect([await find('3.0.0'), await find('3.1.0'), await find('3.2.0')]).toEqual([{ path: 'rel/3.0.0/v-schema.json', draft: false }, { path: 'cc/3.1.0/schema/v-schema.json', draft: true }, null]);
+
+    const released = await readCheckWith(ws, 'rel', '3.0.0', (await find('3.0.0'))!), draft = await readCheckWith(ws, 'rel', '3.1.0', (await find('3.1.0'))!);
+    expect([[...released.mentions.keys()], released.notes, [...released.before!]]).toEqual([['SCR-001'], 'SCR-002', ['mid_name']]);
+    expect([[...draft.mentions.keys()], draft.notes, draft.before!.has('new_name')]).toEqual([['SCR-070'], '', true]);
+    await expect(readCheckWith(ws, 'rel', '4.0.0', (await find('4.0.0'))!)).rejects.toThrow('rel/4.0.0/v-schema.json cannot be read');
+
+  });
+
+  it('lists what is not in a schema before its release', () => {
+
+    const items = ['SCR-001', 'SCR-002', 'SCR-003', 'SCR-004', 'SCR-005'].map((id) => parse(id)), by: Record<string, boolean> = { 'SCR-004': true, 'SCR-005': false };
+    const left = notIn(items, { $comment: 'SCR-001, 005; parts of 002' }, (c) => by[c.id]);
+    expect(left.map((x) => [x.c.id, x.partly])).toEqual([['SCR-002', true], ['SCR-003', false], ['SCR-005', false]]);
+    expect(notIn(items, null, () => undefined)).toHaveLength(5);
 
   });
 
@@ -125,32 +137,84 @@ describe('checking a request', () => {
 describe('the ticks', () => {
 
   const found = (verdict: Finding['verdict']): Finding => ({ verdict, why: ['Because.'], places: [] });
+  const applied = found('applied'), missing = found('missing'), done: Mark = { done: true }, hand: Mark = { done: true, by: 'Ann', on: '2026-12-01' };
 
   it('leaves completed requests alone until a full review', () => {
 
-    const done = checked(undefined, found('applied'), 1), not = checked(undefined, found('unsure'), 1), hand = byHand(not, false, 2);
-    expect([undefined, done, not, hand].map((m) => toCheck(m, false))).toEqual([true, false, true, false]);
-    expect([undefined, done, not, hand].map((m) => toCheck(m, true))).toEqual([true, true, true, true]);
+    const marks = [undefined, done, hand, { ...hand, done: false }];
+    expect(marks.map((m) => toCheck(m, false))).toEqual([true, false, false, false]);
+    expect(marks.map((m) => toCheck(m, true))).toEqual([true, true, true, true]);
 
   });
 
-  it('keeps what the user decided, with what was found beside it', () => {
+  it('come from the check, but not for a draft, and keep what a person decided', () => {
 
-    const mark = checked(byHand(undefined, true, 5), found('missing'), 9);
-    expect(mark).toEqual({ done: true, by: 'hand', at: 5, verdict: 'missing', why: ['Because.'], places: [] });
+    expect([checked(undefined, applied, false), checked(done, missing, false), checked(undefined, applied, true), checked(hand, missing, false)]).toEqual([done, undefined, undefined, hand]);
 
   });
 
-  it('are remembered for each folder, without those that have to be checked again', () => {
+  it('has a name when a person decides, until that is what the check says', () => {
 
-    saveMarks('repo', { a: checked(undefined, found('applied'), 1), b: checked(undefined, found('missing'), 1), c: byHand(undefined, false, 1) });
-    saveMarks('other', {});
-    expect([Object.keys(loadMarks('repo')), loadMarks('other'), loadMarks('constructor')]).toEqual([['a', 'c'], {}, {}]);
+    expect(byHand(true, ' Ann ', '2026-12-01', missing, false)).toEqual(hand);
+    expect(byHand(true, '', '2026-12-01', undefined, false)).toEqual({ done: true, by: 'hand', on: '2026-12-01' });
+    expect([byHand(false, 'Ann', 'x', missing, false), byHand(true, 'Ann', 'x', applied, false), byHand(false, 'Ann', 'x', applied, true)]).toEqual([undefined, done, undefined]);
+
+  });
+
+  it('are in a file with one line for each, which two people write the same', async () => {
+
+    const f = fakeFolder({}), ws = new Workspace(f.root);
+    expect(await readTicks(ws, 'cc/applied.json')).toBeNull();
+    expect(await changeTicks(ws, 'cc/applied.json', () => ({ 'a/SCR-002': undefined }))).toEqual({ marks: {}, written: false });
+    expect(f.text('cc/applied.json')).toBeUndefined();
+
+    await changeTicks(ws, 'cc/applied.json', () => ({ '10.0.0/SCR-001': done, '2.1.0/SCR-010': { ...hand, by: 'Case,true "x"' }, '2.1.0/SCR-009': done, 'x/SCR-003': { done: false } }));
+    expect(f.text('cc/applied.json')).toBe(`{
+  "format": "viasat-schema-hub/candidates",
+  "version": 1,
+  "applied": {
+    "2.1.0/SCR-009": { "done": true },
+    "2.1.0/SCR-010": { "done": true, "by": "Case,true \\"x\\"", "on": "2026-12-01" },
+    "10.0.0/SCR-001": { "done": true }
+  }
+}
+`);
+    expect(Object.keys((await readTicks(ws, 'cc/applied.json'))!)).toHaveLength(3);
+    expect((await changeTicks(ws, 'cc/applied.json', (now) => ({ ...now }))).written).toBe(false);
+    await ws.scan();
+    expect(ws.files).toEqual([]);
+
+  });
+
+  it('keeps both of two quick changes', async () => {
+
+    const ws = new Workspace(fakeFolder({}).root);
+    await Promise.all(['a', 'b', 'c'].map((k) => changeTicks(ws, 't.json', (now) => ({ ...now, [k]: done }))));
+    expect(await readTicks(ws, 't.json')).toEqual({ a: done, b: done, c: done });
+
+  });
+
+  it('does not replace a file it cannot read', async () => {
+
+    const conflict = '{\n<<<<<<< HEAD\n}', f = fakeFolder({ 't.json': conflict, 'other.json': '{"a":1}' }), ws = new Workspace(f.root);
+    await expect(changeTicks(ws, 't.json', () => ({ a: done }))).rejects.toThrow('cannot be read, so they are not changed');
+    await expect(changeTicks(ws, 'other.json', () => ({ a: done }))).rejects.toThrow('is not a file with ticks');
+    expect([f.text('t.json'), f.text('other.json')]).toEqual([conflict, '{"a":1}']);
+
+  });
+
+  it('takes over the ticks that were in the browser, once', () => {
+
+    const old = { verdict: 'applied', why: [], places: [] };
+    store.set('schema-explorer.candidates.v1', JSON.stringify({ repo: { a: { ...old, done: true, by: 'check', at: 1 }, b: { ...old, done: true, by: 'hand', at: 1 }, c: { ...old, done: false, by: 'check' } }, other: {} }));
+    expect([browserMarks('repo'), browserMarks('constructor')]).toEqual([{ a: done, b: { done: true, by: 'hand' } }, {}]);
+    forgetBrowserMarks('repo');
+    expect([browserMarks('repo'), store.get('schema-explorer.candidates.v1')]).toEqual([{}, '{"other":{}}']);
 
     for (const bad of ['{', '[1]', '{"repo":3}', '{"repo":{"a":{"done":"yes"}}}']) {
 
       store.set('schema-explorer.candidates.v1', bad);
-      expect(loadMarks('repo')).toEqual({});
+      expect(browserMarks('repo')).toEqual({});
 
     }
 
@@ -158,10 +222,10 @@ describe('the ticks', () => {
 
   it('says what a full review changed', () => {
 
-    const done = checked(undefined, found('applied'), 1), not = checked(undefined, found('missing'), 1), hand = checked(byHand(undefined, true, 1), found('missing'), 1);
     const ids = new Map([['a', 'SCR-001'], ['b', 'SCR-002'], ['c', 'SCR-003'], ['d', 'SCR-004']]);
-    expect(reviewText(ids, { a: not, b: done, c: hand, d: done }, { a: done, b: not, c: hand, d: done })).toBe('Full review: 4 requests checked. Now applied: SCR-001. No longer named in the schema: SCR-002. Your own tick differs from what was found: SCR-003.');
-    expect(reviewText(new Map([['a', 'SCR-001']]), { a: done }, { a: done })).toBe('Full review: 1 request checked. Nothing has changed.');
+    expect(reviewText(ids, { b: done, c: hand, d: done }, { a: done, c: hand, d: done }, { a: applied, b: missing, c: missing, d: applied }))
+      .toBe('Full review: 4 requests checked. Now applied: SCR-001. No longer named in the schema: SCR-002. A tick by hand differs from what was found: SCR-003.');
+    expect(reviewText(new Map([['a', 'SCR-001']]), { a: done }, { a: done }, { a: applied })).toBe('Full review: 1 request checked. Nothing has changed.');
 
   });
 

@@ -3347,6 +3347,19 @@ input[aria-invalid='true'] {
     flex: none;
 }
 
+.promote-left {
+    display: grid;
+    gap: 2px;
+    max-height: 130px;
+    margin: 0;
+    padding-left: 38px;
+    overflow: auto;
+}
+
+.promote-checks .promote-left .hint {
+    display: inline;
+}
+
 .promote-checks .ok,
 .done-line {
     color: var(--ok);
@@ -3717,6 +3730,57 @@ button.small {
     gap: 6px;
     margin: 8px 4px;
     color: var(--warn);
+}
+
+.cand-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+}
+
+.cand-facts button {
+    padding: 2px 10px;
+}
+
+.land-table th {
+    white-space: nowrap;
+}
+
+.land-table td:last-child {
+    min-width: 210px;
+}
+
+.land-change {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow-wrap: anywhere;
+}
+
+.land-change > span {
+    color: var(--muted);
+}
+
+.land-change strong {
+    font-weight: 600;
+}
+
+.move-title {
+    margin: 0;
+    font-weight: 600;
+}
+
+.move-plan {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding-left: 18px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
 }
 
 .cand-details {

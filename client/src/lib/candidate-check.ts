@@ -14,13 +14,16 @@
 //   • namesIn()                    → Set<string>
 //   • CheckWith                    → interface
 //   • checkCandidate()             → Finding
-//   • SchemaSet                    → interface
-//   • readSchemaSet()              → Promise<SchemaSet>
+//   • SchemaFile                   → interface
+//   • findSchema()                 → Promise<SchemaFile | null>
+//   • readCheckWith()              → Promise<CheckWith>
+//   • notIn()                      → { c, partly }[]
 // ----------------------------------------------------------------------------------
 
 // ── Imports ─────────────────────────────────────────────
 import { askedIn, type Candidate } from './candidates';
 import type { Seg } from './schema-model';
+import { DRAFT_FOLDER } from './config';
 import { joinPath } from './places';
 import { compareVersions, isVersion } from './registry';
 import { count } from './text';
@@ -50,8 +53,8 @@ export interface CheckWith {
   before:   Set<string> | null;    // the names in the version before; null = there is none
 }
 
-// The schema of a version with what is needed to check requests against it.
-export type SchemaSet = { file: string; with: CheckWith } | { problem: string };
+// Where the schema of a version is. draft: it is not released yet, so it can still change.
+export interface SchemaFile { path: string; draft: boolean }
 
 // ── Constants ──────────────────────────────────────────────
 const MAX_PLACES = 5;
@@ -220,25 +223,31 @@ export function checkCandidate(c: Candidate, { mentions, notes, names, before }:
 
 // ── The schema of a version ────────────────────────────────
 // The schema file in a version's folder; '' when there is none.
-async function schemaFile(ws: Workspace, folder: string): Promise<string> {
+async function schemaIn(ws: Workspace, folder: string): Promise<string> {
 
   const files = (await ws.list(folder)).filter((f) => /\.json$/i.test(f));
-  return files.find((f) => /schema\.json$/i.test(f)) ?? '';
+  const file = files.find((f) => /schema\.json$/i.test(f));
+  return file ? joinPath(folder, file) : '';
 
 }
 
 //
-// @param path - the folder with the released schemas, in the root folder
+// The released schema of a version, or its draft when it is not released yet.
+// @param released   - the folder with the released schemas, in the root folder
+// @param candidates - the folder with the change requests, which has the drafts
 //
-export async function readSchemaSet(ws: Workspace, path: string, version: string): Promise<SchemaSet> {
+export async function findSchema(ws: Workspace, released: string, candidates: string, version: string): Promise<SchemaFile | null> {
 
-  const folder = joinPath(path, version), file = await schemaFile(ws, folder);
+  const file = await schemaIn(ws, joinPath(released, version)), draft = file ? '' : await schemaIn(ws, joinPath(candidates, version, DRAFT_FOLDER));
+  return file || draft ? { path: file || draft, draft: !file } : null;
 
-  if (!file) {
+}
 
-    return { problem: `There is no schema ${version} in “${path || ws.name}” yet, so these cannot be checked.` };
-
-  }
+//
+// Reads a schema, with its release notes and the names of the version before it.
+// @throws when it cannot be read
+//
+export async function readCheckWith(ws: Workspace, released: string, version: string, { path }: SchemaFile): Promise<CheckWith> {
 
   const parse = async (p: string) => {
 
@@ -247,21 +256,30 @@ export async function readSchemaSet(ws: Workspace, path: string, version: string
 
   };
 
-  try {
+  const folder = path.slice(0, path.lastIndexOf('/'));
+  const schema = await parse(path).catch((e: Error) => {
 
-    const schema = await parse(`${folder}/${file}`);
-    const older = ((await (await ws.folder(path))?.topFolders()) ?? []).filter((v) => isVersion(v) && compareVersions(v, version) < 0).sort(compareVersions).pop();
-    const oldFile = older ? await schemaFile(ws, joinPath(path, older)) : '';
-    // Only helps with requests the schema does not name, so an older schema that cannot be read is no problem.
-    const before = oldFile ? await parse(joinPath(path, older!, oldFile)).then(namesIn, () => null) : null;
-    const notes = (await ws.list(folder)).find((f) => /^release-?notes\.md$/i.test(f));
+    throw new Error(`${path} cannot be read: ${e.message}`, { cause: e });
 
-    return { file: `${folder}/${file}`, with: { mentions: mentionsIn(schema), notes: notes ? await ws.read(`${folder}/${notes}`) : '', names: namesIn(schema), before } };
+  });
+  const older = ((await (await ws.folder(released))?.topFolders()) ?? []).filter((v) => isVersion(v) && compareVersions(v, version) < 0).sort(compareVersions).pop();
+  const oldFile = older ? await schemaIn(ws, joinPath(released, older)) : '';
+  // Only helps with requests the schema does not name, so an older schema that cannot be read is no problem.
+  const before = oldFile ? await parse(oldFile).then(namesIn, () => null) : null;
+  const notes = (await ws.list(folder)).find((f) => /^release-?notes\.md$/i.test(f));
 
-  } catch (e) {
+  return { mentions: mentionsIn(schema), notes: notes ? await ws.read(`${folder}/${notes}`) : '', names: namesIn(schema), before };
 
-    return { problem: `${folder}/${file} cannot be read: ${(e as Error).message}` };
+}
 
-  }
+// ── Before a release ───────────────────────────────────────
+//
+// The requests that are not in a schema that is about to be released.
+// @param decided - what a person said about a request; undefined = nothing, so the schema has to name it
+//
+export function notIn(items: Candidate[], schema: unknown, decided: (c: Candidate) => boolean | undefined): { c: Candidate; partly: boolean }[] {
+
+  const all: CheckWith = { mentions: mentionsIn(schema && typeof schema === 'object' ? schema : {}), notes: '', names: new Set(), before: null };
+  return items.map((c) => ({ c, verdict: checkCandidate(c, all).verdict })).filter(({ c, verdict }) => !(decided(c) ?? verdict === 'applied')).map(({ c, verdict }) => ({ c, partly: verdict === 'partly' }));
 
 }

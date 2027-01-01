@@ -40,6 +40,7 @@ The **Git** tab in the sidebar works with GitHub from the browser:
 - **Commit & push**: tick the changed files, write a message. Unsaved editor changes are not included until you save.
 - **History**: commits that changed the open schema; compare any of them with the editor, or load one back.
 - **Git settings** holds a GitHub fine-grained personal access token (Contents: read and write) and your commit name and email. They are remembered in this browser on this computer; use *Forget token* to remove it.
+- Windows line endings in your files are no change: only the lines you changed are committed, as git for Windows does. A repository can say otherwise with `core.autocrlf` in its own configuration.
 - GitHub does not accept git requests from web pages directly, so they go through this app's server (`/git-proxy`), which only forwards to github.com and stores nothing. Without HTTPS to the server, the token crosses the network in plain text.
 
 ## Shortcuts
@@ -82,7 +83,10 @@ In the design tree: arrows to move around, Insert to add a property, F2 to renam
   - Each one is checked against the schema of its version, e.g. `venue-definition-schemas/3.0.0/venue-definition-schema.json`, and gets a tick when **that schema names it**: in the note at the top (`SCR-004, 005, 009; parts of 039`) or in the description or note of one of its parts. Click a request to read it, and click a place to see it in the schema.
   - **Have a look** means that only the release notes, or names that are new or gone since the version before, point to it. Decide yourself, and tick it.
   - A completed request is not checked again. New ones are checked when you open the page; **Full Review** checks all of them again and says what changed. A tick you set or removed yourself stays.
-  - The ticks are kept in this browser; the SCR files are only read.
+  - The ticks are in `change-candidates/applied.json`, so everyone who uses the repository has the same ones. The app makes this file at the first visit and offers **Commit & push** when it has changed. A tick you set or remove yourself has the name from your Git settings and the date.
+  - A version that is not released yet is checked against its draft, `change-candidates/<version>/schema/…schema.json`, if that is in the folder. It says **In the draft**; the tick follows when the version is released.
+  - **Update the status…** writes `Landed (3.0.0)` in the SCR files that are in a released schema, and in the table of `change-candidates/README.md`. You see each change first. What a longer status said is kept behind it.
+  - **Assign…** beside an unassigned request moves it to a version, existing or new, with its row in `README.md` and the links to it. **Move to another version…** in an open request does the same for one that is not applied yet, also back to unassigned.
 - **$ref**: definitions show how many references they have. The inspector lists "Used by". External refs are resolved from the open folder: by relative path (`../common/address.schema.json`) or by a schema's `$id`. Remote URLs are not fetched. Click a reference to open that file.
 
 ## Screen sizes

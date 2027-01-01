@@ -301,6 +301,9 @@ export function useDocuments({ initial, messages, folder, registry, schemas, lay
   // @returns {Promise<boolean>} - whether it is open now
   const openVersion = async (s: CatalogSchema, v: CatalogVersion) => await confirmDiscard('schema') && loadVersion(s, v);
 
+  // Opens a schema from a folder that is not the open one. Save puts it back there.
+  const openOutside = async (file: Pick<WorkspaceFile, 'path' | 'name'>, from: NonNullable<SchemaFolder['from']>) => await confirmDiscard('schema') && loadOutside(file, from);
+
   // A file from anywhere on the computer. It is not in the folder, so Save asks where to put it.
   const openText = (kind: Kind, name: string, text: string) => load(kind, { text, name: name.replace(/\.json$/i, '') });
 
@@ -728,7 +731,7 @@ export function useDocuments({ initial, messages, folder, registry, schemas, lay
 
   return {
     schema, data, dirty, away: away?.granted ? away.ws : null, setText, draft, setDraft, switchDraft, chosenList, chooseList, reloadPath,
-    openWsFile, openVersion, openFile, dropFile, newSchema, newFromTemplate, newData, newInferred, newFromFiles, openToCheck, setFrom: (from: string) => patch('schema', { from }), startCheck, openRecent, startCreate, startSample,
+    openWsFile, openVersion, openOutside, openFile, dropFile, newSchema, newFromTemplate, newData, newInferred, newFromFiles, openToCheck, setFrom: (from: string) => patch('schema', { from }), startCheck, openRecent, startCreate, startSample,
     download, askWhere, save, saveAll, saveAs, reloadFromDisk, dataWritten,
   };
 

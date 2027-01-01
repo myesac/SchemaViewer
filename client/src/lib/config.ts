@@ -13,7 +13,8 @@
 //   • CANDIDATES_FOLDER, REGISTRY_FOLDER, RELEASED_FOLDER → strings
 //   • CANDIDATE_FILE               → RegExp
 //   • SPLIT_FOLDER                 → string
-//   • ERROR_EXPORT                 → string
+//   • OWN_FORMATS, ERROR_EXPORT, TICKS_FORMAT → strings
+//   • TICKS_FILE, DRAFT_FOLDER     → strings
 // ----------------------------------------------------------------------------------
 
 // Where the schema repositories live, until the user sets another root in the Git settings.
@@ -39,5 +40,12 @@ export const CANDIDATE_FILE = /^SCR-\d+.*\.md$/i;
 // Data files in a folder with this name are listed only when asked for. In lower case.
 export const SPLIT_FOLDER = 'splitfiles';
 
-// What an exported list of errors calls itself. Files that were exported before have it too.
-export const ERROR_EXPORT = 'viasat-schema-hub/errors';
+// What the files that this app makes call themselves: a list of errors that was exported, and the
+// ticks of the change candidates. Files that were made before have these names too.
+export const OWN_FORMATS = 'viasat-schema-hub/';
+export const ERROR_EXPORT = `${OWN_FORMATS}errors`;
+export const TICKS_FORMAT = `${OWN_FORMATS}candidates`;
+
+// In the change candidates folder: the ticks, and for each version the folder with its draft schema.
+export const TICKS_FILE = 'applied.json';
+export const DRAFT_FOLDER = 'schema';

@@ -140,7 +140,7 @@ export default function App() {
   const air = useAirlines({ active: page === 'airlines', docs, schema, check, folder, messages });
   const several = useCheckFiles({ workspace, files: wsFiles, registry, schemaFolder, docs, messages });
   const cand = useCandidates({ active: page === 'candidates', registry, places: places.places, messages });
-  const [toShow, setToShow] = useState<{ schema: string; version: string; path: Seg[] } | null>(null);     // a place in a schema that is being opened
+  const [toShow, setToShow] = useState<{ key: string; path: Seg[] } | null>(null);     // a place in a schema that is being opened
   const [showSplit, setShowSplit] = useState(false);          // off again on the next visit
   const [gitSeen, setGitSeen] = useState(0);                 // counts changes to the Git settings made outside the Git panel
   const [startVisit, setStartVisit] = useState(0);
@@ -231,6 +231,23 @@ export default function App() {
   // Opens the schema that change requests are checked with, at one of the places that name them.
   const showInSchema = (version: string, path: Seg[]) => messages.attempt(async () => {
 
+    const draft = cand.schemas[version];
+
+    // A draft is not in the registry. It opens as a file, so that it can be changed and saved.
+    if (draft?.draft && registry.ws) {
+
+      const key = `outside:${registry.ws.name}/${draft.path}`;
+
+      if (listKey(docs.schema) === key || await docs.openOutside({ path: draft.path, name: fileName(draft.path) }, { ws: registry.ws, label: registry.ws.name })) {
+
+        setToShow({ key, path });
+
+      }
+
+      return;
+
+    }
+
     const at = `${joinPath(places.places.released, version)}/`;
 
     for (const s of catalog?.schemas ?? []) {
@@ -241,7 +258,7 @@ export default function App() {
 
         if ((released?.schema === s.id && released.version === version) || await docs.openVersion(s, v)) {
 
-          setToShow({ schema: s.id, version, path });
+          setToShow({ key: `registry:${s.id} ${version}`, path });
 
         }
 
@@ -258,13 +275,15 @@ export default function App() {
   // Once that schema is in the editor.
   useEffect(() => {
 
-    if (toShow && released?.schema === toShow.schema && released.version === toShow.version) {
+    const key = released ? `registry:${released.schema} ${released.version}` : listKey(docs.schema);
+
+    if (toShow && key === toShow.key) {
 
       setToShow(null); setPage('work'); nav.selectPath(toShow.path, true);
 
     }
 
-  }, [toShow, released, nav, setPage]);
+  }, [toShow, released, docs.schema, nav, setPage]);
 
   // Without a data folder yet, the one in the root folder is used too.
   const chooseRoot = () => messages.attempt(async () => {

@@ -31,7 +31,7 @@ ESLint enforces most of it; run `npm run lint:fix`.
   - `use-airlines`: the Airline files page
   - `use-check-files`: the Check data files page, and its last result
   - `use-places`: the folders in the root folder (the one of the registry) that can be chosen in the settings
-  - `use-candidates`: the Candidates page; which change requests (SCR files) are in the schema of their version
+  - `use-candidates`: the Candidates page; which change requests (SCR files) are in the schema of their version, and the ticks, statuses and moves that it saves
   - `use-schema-folder`: the folder the schemas to check with come from. A schema that is not in the open folder has `outside` instead of `path`
   - `use-data-history`: undo and redo in the form
   - `use-recent`: the files used last, for the start page
@@ -47,4 +47,7 @@ ESLint enforces most of it; run `npm run lint:fix`.
 - The Schema Optimiser uses fixed rules, no AI. A change that is on by default must not alter which data is valid; `optimiser-check.ts` tests this before the result can be used.
 - A release writes the schema, its examples and the catalog. Use `writeRelease()`, which puts everything back if one of them fails.
 - A change request counts as applied only when the schema itself names it (`candidate-check.ts`). When you add one to a schema, name its SCR in the schema's first `$comment` or in a description.
+- The ticks are in `applied.json` beside the SCR files, which the team shares through git. Change them only with `changeTicks()`, and write nothing in it that differs from person to person for the same result, or git gets conflicts.
+- The SCR files and their index are changed only after the user saw what changes (`candidate-files.ts`), and everything else in them stays as it is.
+- Git in the browser cannot read the settings of git on the computer. `withLineEndings()` stands in for `core.autocrlf`; without it a commit rewrites every line of a file with Windows line endings.
 - In data files, airlines can be keys (`"AAL": {…}`, also `aal` and `ETD_FFF`) or items with an `icao` property, with other values such as `lastRun` beside them.
