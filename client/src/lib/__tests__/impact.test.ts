@@ -116,7 +116,7 @@ describe('the report', () => {
   it('has the numbers, the causes with links, and every definition', async () => {
 
     const impact = await checkImpact(job({ 'store.json': STORE }, 'ZZ*'));
-    const about: ImpactFor = { impact, title: 'Venue', version: '3.0.0', draft: true, at: new Date(2027, 0, 1, 12).getTime(), data: 'Commair', skip: 'ZZ*', folder: 'cc/3.0.0', requests: 'cc', items };
+    const about: ImpactFor = { impact, title: 'Venue', version: '3.0.0', draft: true, at: new Date(2027, 0, 1, 12).getTime(), print: 'ab12', data: 'Commair', skip: 'ZZ*', folder: 'cc/3.0.0', requests: 'cc', items };
     const text = impactReport(about), tables = blocksOf(text).flatMap((b) => (b.kind === 'table' ? [b.rows] : []));
     expect(text).toContain('# Venue 3.0.0 — impact on the definitions\n\nChecked 2027-01-01: 3 definitions of 2 airlines, from the folder “Commair”.');
     expect(text).toContain('3.0.0, which is a draft.');
@@ -134,7 +134,7 @@ describe('the report', () => {
   it('cannot be broken by what is in the data', async () => {
 
     const impact = await checkImpact(job({ 'x.json': def('ACA', 'A|<b>x</b>\n*y*', '2.0.0') }));
-    const text = impactReport({ impact, title: 'V', version: '3.0.0', draft: false, at: 0, data: '<i>', skip: '', folder: 'cc/3.0.0', requests: 'cc', items: [] }), html = impactHtml('<x>', text);
+    const text = impactReport({ impact, title: 'V', version: '3.0.0', draft: false, at: 0, print: '', data: '<i>', skip: '', folder: 'cc/3.0.0', requests: 'cc', items: [] }), html = impactHtml('<x>', text);
     expect(blocksOf(text).flatMap((b) => (b.kind === 'table' ? b.rows.map((r) => r.length) : []))).toEqual([5, 5, 6, 6]);
     expect(html).toContain('<h1>V 3.0.0 — impact on the definitions</h1>');
     expect([/<b>|<i>|<x>/.test(html), html.includes('<h2>Each definition</h2>')]).toEqual([false, true]);

@@ -19,6 +19,7 @@
 
 // ── Imports ─────────────────────────────────────────────
 import { ANNOUNCED_FILE, ANNOUNCED_FORMAT, DEFAULT_SCHEMA_FOLDER } from './config';
+import { printOf } from './fingerprint';
 import { joinPath } from './places';
 import { compareVersions, today, type Catalog, type CatalogFile, type CatalogSchema, type CatalogVersion } from './registry';
 import { NOTES_FILE } from './release-notes';
@@ -72,22 +73,6 @@ const endOf = (v: CatalogVersion) => (v.eol_date ?? '').slice(0, 10);
 const link = (text: string, url?: string) => (url && /^https?:\/\//i.test(url) ? `[${text}](${url.replace(/[\s()]/g, (c) => `%${c.charCodeAt(0).toString(16).padStart(2, '0')}`)})` : text);
 
 export const versionLink = (v: CatalogVersion) => link(v.version, v.url);
-
-// The same for the same JSON, however it is laid out.
-async function printOf(text: string): Promise<string> {
-
-  let same = text;
-
-  try {
-
-    same = JSON.stringify(JSON.parse(text));
-
-  } catch { /* not JSON: its text counts */ }
-
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(same));
-  return [...new Uint8Array(hash)].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
-
-}
 
 // ── The record ─────────────────────────────────────────────
 // @throws when the file is there but cannot be used, so that it is never overwritten

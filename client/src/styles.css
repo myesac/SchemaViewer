@@ -943,6 +943,17 @@ input {
     color: var(--muted);
 }
 
+.impact-saved,
+.impact-since {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+}
+
 .impact-report {
     flex: 1;
     min-height: 0;

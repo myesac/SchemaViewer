@@ -9,6 +9,8 @@
 //   • Effect, effectOf()           → type, Effect
 //   • requestsFor()                → Candidate[]
 //   • ImpactFor, impactReport()    → interface, string
+//   • CAUSE_HEADS, DEFINITION_HEAD → string[], the names of the columns
+//   • listed(), table()            → string, for Markdown
 //   • impactHtml()                 → string
 // ----------------------------------------------------------------------------------
 
@@ -31,6 +33,7 @@ export interface ImpactFor {
   version:  string;
   draft:    boolean;
   at:       number;
+  print:    string;                    // of the schema, to see later whether it was changed
   data:     string;                    // the folder with the data
   skip:     string;                    // the airlines that were left out
   folder:   string;                    // the folder the report goes in; links start there
@@ -39,6 +42,8 @@ export interface ImpactFor {
 }
 
 // ── Constants ──────────────────────────────────────────────
+export const CAUSE_HEADS = ['What is wrong', 'Where', 'Definitions', 'Errors', 'Named in'];
+export const DEFINITION_HEAD = ['Definition', 'Names version'];
 const MAX_CAUSES = 60;
 const MAX_NAMES = 3;
 const MAX_REQUESTS = 3;
@@ -95,16 +100,17 @@ export function requestsFor({ message, where }: Pick<ImpactCause, 'message' | 'w
 const cell = (text: string) => text.replace(/\s*\n\s*/g, ' ').replace(/\|/g, '\\|');
 // What is in quotes is a name or a value, so it is written as code.
 const message = (text: string) => cell(text.replace(/"([^"`]+)"/g, '`$1`'));
-const table = (heads: string[], rows: string[][]) => [heads, heads.map(() => '---'), ...rows].map((r) => `| ${r.join(' | ')} |`).join('\n');
+export const table = (heads: string[], rows: string[][]) => [heads, heads.map(() => '---'), ...rows].map((r) => `| ${r.join(' | ')} |`).join('\n');
 
-function listed(all: string[]): string {
+// The first few names.
+export function listed(all: string[]): string {
 
   const some = all.slice(0, all.length > MAX_NAMES + 1 ? MAX_NAMES : all.length);
   return some.map(cell).join(', ') + (all.length > some.length ? ` and ${all.length - some.length} more` : '');
 
 }
 
-export function impactReport({ impact, title, version, draft, at, data, skip, folder, requests, items }: ImpactFor): string {
+export function impactReport({ impact, title, version, draft, at, print, data, skip, folder, requests, items }: ImpactFor): string {
 
   const { checked, causes, releases, skipped, unread } = impact, total = checked.length;
   const by = (e: Effect) => checked.filter((c) => effectOf(c) === e), some = (list: Checked[]) => (list.length ? `: ${listed(list.map((c) => c.name))}` : '');
@@ -142,12 +148,13 @@ export function impactReport({ impact, title, version, draft, at, data, skip, fo
     short,
     ...(why.length ? [
       '## What causes the new errors',
-      table(['What is wrong', 'Where', 'Definitions', 'Errors', 'Named in'], why),
+      table(CAUSE_HEADS, why),
       ...(causes.length > MAX_CAUSES ? [`And ${count(causes.length - MAX_CAUSES, 'more cause')}, in fewer definitions.`] : []),
       '“Named in” lists the change requests whose text has the name of the property.',
     ] : []),
     '## Each definition',
-    table(['Definition', 'Names version', 'Errors now', `Errors with ${version}`, 'New', 'Result'], each),
+    table([...DEFINITION_HEAD, 'Errors now', `Errors with ${version}`, 'New', 'Result'], each),
+    `The schema then: \`${print}\`. The app uses this to see whether the schema was changed after this report.`,
   ].join('\n\n')}\n`;
 
 }

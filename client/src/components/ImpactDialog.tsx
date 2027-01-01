@@ -3,7 +3,8 @@
 //  Author:  Mark Casey
 //
 //  Purpose: Makes the impact report of a schema version: which definitions in the data files get new
-//           errors with it. The report can be printed, and saved beside the change requests.
+//           errors with it. The report can be printed, saved beside the change requests, and compared
+//           with an earlier one.
 //
 //  Exported API:
 //   • ImpactDialog()               → function
@@ -37,7 +38,12 @@ export function ImpactDialog({ cand, root, version, data, onClose }: Props) {
   return (
     <Modal full title={`Impact of schema ${version}${draft ? ', a draft' : ''}`} onClose={onClose}>
       <div className="tool-body impact">
-        {!usable ? <FolderGate {...data} /> : done ? <Report cand={cand} version={version} impact={impact} done={done} onClose={onClose} /> : <Choose version={version} impact={impact} data={data} onClose={onClose} />}
+        {done ? <Report cand={cand} version={version} impact={impact} done={done} onClose={onClose} /> : (
+          <>
+            {impact.saved.length > 0 && <p className="impact-saved">Saved reports: {impact.saved.map((name) => <button type="button" key={name} className="link" disabled={!!impact.busy} onClick={() => impact.open(name)}>{name}</button>)}</p>}
+            {usable ? <Choose version={version} impact={impact} data={data} onClose={onClose} /> : <FolderGate {...data} />}
+          </>
+        )}
       </div>
     </Modal>
   );
@@ -76,33 +82,24 @@ function Choose({ version, impact, data, onClose }: { version: string; impact: R
 // ── The result ─────────────────────────────────────────────
 function Report({ cand, version, impact, done, onClose }: { cand: Candidates; version: string; impact: ReturnType<typeof useImpact>; done: NonNullable<ReturnType<typeof useImpact>['done']>; onClose(): void }) {
 
-  const [saved, setSaved] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const { checked, unread, releases, skipped } = done.impact;
+  const { impact: made, name, since = '' } = done;
+  // A saved report is compared with the ones before it.
+  const earlier = made || !name ? impact.saved.filter((n) => n !== name) : impact.saved.slice(impact.saved.indexOf(name) + 1);
 
   const save = async () => {
 
-    setBusy(true); setError('');
-
-    try {
-
-      setSaved(await cand.saveReport(version, done.report));
-
-    } catch (e) {
-
-      setError((e as Error).message);
-
-    }
-
+    setBusy(true);
+    await impact.save();
     setBusy(false);
 
   };
 
-  const back = <button type="button" disabled={busy} onClick={impact.again}><ArrowLeft size={14} /> Choose other files</button>;
+  const back = <button type="button" disabled={busy} onClick={impact.again}><ArrowLeft size={14} /> {made ? 'Choose other files' : 'Back'}</button>;
 
-  if (!checked.length) {
+  if (made && !made.checked.length) {
 
+    const { unread, releases, skipped } = made;
     return (
       <>
         <p role="status">No definitions were found in these files that schema {version} could be for.{releases > 0 && ` There are ${releases} published releases, which are left out.`}{skipped > 0 && ` ${count(skipped, 'definition')} of the airlines you leave out ${skipped === 1 ? 'was' : 'were'} found.`}{unread.length > 0 && ` Not valid JSON: ${unread.join(', ')}.`}</p>
@@ -112,21 +109,33 @@ function Report({ cand, version, impact, done, onClose }: { cand: Candidates; ve
 
   }
 
+  const hint = !made ? <span className="hint">{name}, as it was saved.</span>
+    : name ? <span className="hint done-line" role="status"><CircleCheck size={14} /> Saved as {name}. On the Candidates page you can send it to GitHub.</span>
+      : <span className="hint">Saving makes a new file in {cand.folder}/{version}. An earlier report there stays as it is.</span>;
+
   return (
     <>
+      {earlier.length > 0 && (
+        <label className="impact-since">Show what changed since
+          <select value={since} disabled={busy} onChange={(e) => impact.compareWith(e.target.value)}>
+            <option value="">choose an earlier report</option>
+            {earlier.map((n) => <option key={n}>{n}</option>)}
+          </select>
+        </label>
+      )}
+      {impact.error && <div className="err-text" role="alert">{impact.error}</div>}
       <div className="impact-report" role="region" aria-label="The report" tabIndex={0}><PlainMarkdown text={done.report} /></div>
-      <BranchNote branch={cand.otherBranch} />
-      {error && <div className="err-text" role="alert">{error}</div>}
+      {made && <BranchNote branch={cand.otherBranch} />}
       <div className="actions">
-        {saved ? <span className="hint done-line" role="status"><CircleCheck size={14} /> Saved as {saved}. On the Candidates page you can send it to GitHub.</span> : <span className="hint">Saving makes a new file in {cand.folder}/{version}. An earlier report there stays as it is.</span>}
+        {hint}
         {back}
         <button type="button" title="In the print window you can also choose “Save as PDF”" onClick={() => {
 
-          const name = `Impact of schema ${version}`;
-          printPage(impactHtml(name, done.report), name);
+          const title = `Impact of schema ${version}`;
+          printPage(impactHtml(title, done.report), title);
 
         }}><Printer size={14} /> Print…</button>
-        {saved ? <button type="button" className="primary" onClick={onClose}>Done</button> : <button type="button" className="primary" disabled={busy} onClick={save}><Save size={14} /> {busy ? 'Saving…' : 'Save the report'}</button>}
+        {name ? <button type="button" className="primary" onClick={onClose}>{made ? 'Done' : 'Close'}</button> : <button type="button" className="primary" disabled={busy} onClick={save}><Save size={14} /> {busy ? 'Saving…' : 'Save the report'}</button>}
       </div>
     </>
   );
